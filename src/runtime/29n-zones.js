@@ -112,10 +112,10 @@ try { SZVIEW.on = localStorage.getItem('mme-sz-shown') !== '0'; } catch (err) { 
 segPick('ifTool', 't', iptool, setIptool);   // the buttons were bound before this part existed
 let szAct = null;
 function szPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(szAct, mx, my, bsize); if (!ids.length) return;
   const want = szAct.erase ? '' : szPick;
-  for (const i of brush(h, bsize)) { const was = szAct.ch.has(i) ? szAct.ch.get(i)[0] : ECO.szc[i]; if (ECO.szc[i] === want) continue; if (szAct.erase && ECO.szc[i] !== szPick && szPick) continue; szAct.ch.set(i, [was, want]); ECO.szc[i] = want; }
-  szStamp++; requestDraw();
+  for (const i of ids) { const was = szAct.ch.has(i) ? szAct.ch.get(i)[0] : ECO.szc[i]; if (ECO.szc[i] === want) continue; if (szAct.erase && ECO.szc[i] !== szPick && szPick) continue; szAct.ch.set(i, [was, want]); ECO.szc[i] = want; }
+  szStamp++; requestDrawHexes(ids, mx, my, bsize);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'info' || iptool !== 'zone' || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
@@ -125,7 +125,7 @@ box.addEventListener('pointerdown', e => {
 box.addEventListener('contextmenu', e => { if (mode === 'info' && iptool === 'zone') e.preventDefault(); });
 __on(window, 'pointermove', e => { if (szAct) szPaintAt(e); });
 __on(window, 'pointerup', () => {
-  if (!szAct) return; const ch = [...szAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); szAct = null;
+  if (!szAct) return; requestDraw(); const ch = [...szAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); szAct = null;
   if (ch.length) { pushOp({ k: 'sz', ch }); szChanged(false); }
 });
 

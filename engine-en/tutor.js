@@ -141,6 +141,7 @@
     $('tuPrev').disabled = ci === 0 && si === 0;
     const last = si === ch.steps.length - 1; $('tuNext').textContent = !last ? "Next →" : ci === CH.length - 1 ? "End the lessons" : "Next lesson →";
     setMode(st.mode || ch.mode, st.tab || (st.mode ? '' : ch.tab));
+    if (st.tool) { const b = document.querySelector(`#ifTool button[data-t="${st.tool}"]`); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }   // v0.23.0: a tool of the information mode (the wild animals)
     const bk = !!(MME.backup && !MME.backup.off && MME.backup.on);   // where the page keeps a second copy of the library, the lines about keeping maps say so
     pose(bk && st.poseBk ? st.poseBk : st.pose); say(bk && st.textBk ? st.textBk : st.text);
     taskDone = false; s0 = state();

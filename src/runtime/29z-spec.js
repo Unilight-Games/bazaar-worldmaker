@@ -36,7 +36,7 @@ function specGround(h) {
       if (isSea(b)) { o.sea++; if (d <= 1) o.sea1++; } else if (b === 'L') o.lake++;
       else {
         if (b === 'M') o.M++; if (FOREST.has(b)) o.forest++; if (b === 'f') o.f++; if (b === 'j') o.j++; if (b === 'a') o.a++; if (b === 'o' || b === 'k') o.o++;
-        if (b === 'd') o.d++; if (b === 't' || b === 'n') o.cold++; if (b === 'w' || b === 'm') o.wet++; if ('gsvhe'.includes(b)) o.grass++; if ('scy'.includes(b)) o.dry++; if (b === 'p' || b === 'r') o.farm++; if (b === 'u') o.u++;
+        if (b === 'd') o.d++; if (b === 't' || b === 'n') o.cold++; if (b === 'w' || b === 'm') o.wet++; if ('gsvhex'.includes(b)) o.grass++; if ('scyx'.includes(b)) o.dry++; if (b === 'p' || b === 'r') o.farm++; if (b === 'u') o.u++;
         if ((RV[u] === '1' && shownAt(u)) || URVH.has(u)) o.riv++;
       }
       const fk = ECO.feat ? ECO.feat[u] : '.'; if (fk && fk !== '.' && featAt(u)) o.feat.add(fk);
@@ -52,10 +52,10 @@ function specGround(h) {
 const SPECG = { mine: 'เหมืองและหิน', salt: 'เกลือ', water: 'น้ำ', wood: 'ป่า', crop: 'ไร่สินค้าราคาดี', herd: 'เลี้ยงสัตว์', other: 'อื่น ๆ' , craft: 'ช่างฝีมือและของแปรรูป'};
 const SPEC = {
   iron: ['mine', 'หมู่บ้านเหมืองเหล็ก', ['iron'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
-  copper: ['mine', 'เหมืองทองแดงและดีบุก', ['copper'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  copper: ['mine', 'เหมืองทองแดงและดีบุก', ['copper', 'tin', 'lead'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   gold: ['mine', 'เหมืองทองคำ', ['gold'], g => g.M > 0 || g.riv > 0, 'มีภูเขาหรือแม่น้ำไม่เกินสองช่อง'],
-  silver: ['mine', 'เหมืองเงิน', ['silver'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
-  gems: ['mine', 'เหมืองพลอย', ['gems', 'bloodruby'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  silver: ['mine', 'เหมืองเงิน', ['silver', 'mercury'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  gems: ['mine', 'เหมืองพลอย', ['gems', 'jade', 'bloodruby'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   coal: ['mine', 'เหมืองถ่านหิน', ['coal'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   arcane: ['mine', 'เหมืองแร่เวท', ['mithril', 'hyperium', 'adamant', 'orichalcum', 'umbralite', 'manastone', 'sephine', 'floatstone', 'phantomstone'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   sulfur: ['mine', 'บ่อกำมะถัน', ['sulfur'], g => g.u > 0 || g.feat.has('c') || g.feat.has('m') || g.feat.has('d'), 'มีทุ่งกำมะถัน ดินภูเขาไฟ หรือบ่อน้ำร้อนใกล้ ๆ'],
@@ -63,7 +63,7 @@ const SPEC = {
   potter: ['mine', 'หมู่บ้านช่างปั้น', ['clay'], g => g.riv > 0 || g.lake > 0 || g.wet > 0, 'มีแม่น้ำ ทะเลสาบ หรือที่ลุ่มใกล้ ๆ'],
   seasalt: ['salt', 'นาเกลือทะเล', ['seasalt'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
   rocksalt: ['salt', 'บ่อเกลือสินเธาว์', ['rocksalt', 'minesalt', 'desertsalt', 'plainsalt'], g => g.feat.has('e') || g.d > 0 || g.M > 0, 'มีแหล่งเกลือ ทะเลทราย หรือภูเขาใกล้ ๆ'],
-  seafish: ['water', 'หมู่บ้านประมงทะเล', ['seafish', 'dragonalgae'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
+  seafish: ['water', 'หมู่บ้านประมงทะเล', ['seafish', 'shellfish', 'dragonalgae'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
   lakefish: ['water', 'หมู่บ้านประมงน้ำจืด', ['lakefish'], g => g.lake > 0 || g.riv > 0, 'มีทะเลสาบหรือแม่น้ำใกล้ ๆ'],
   pearl: ['water', 'หมู่บ้านไข่มุก', ['pearl'], g => g.sea1 > 0, 'อยู่ติดทะเล (แนวปะการังหรือลากูนยิ่งดี)'],
   whale: ['water', 'ฐานล่าวาฬ', ['whaleoil'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
@@ -76,17 +76,17 @@ const SPEC = {
   herbs: ['wood', 'หมู่บ้านสมุนไพรและเห็ด', ['herbs', 'crimsonvein', 'cliffmush', 'shadowflora', 'guardian', 'coriander', 'spiritsap'], g => g.forest > 0 || g.M > 0, 'มีป่าหรือภูเขาใกล้ ๆ'],
   peat: ['wood', 'หมู่บ้านขุดพีต', ['peat'], g => g.wet > 0 || g.feat.has('f'), 'มีบึงหรือบึงพรุใกล้ ๆ'],
   tea: ['crop', 'หมู่บ้านไร่ชา', ['tea'], g => g.M > 0, 'มีเนินภูเขาใกล้ ๆ'],
-  spice: ['crop', 'สวนเครื่องเทศ', ['spice'], g => g.j > 0 || g.farm > 0, 'มีป่าดงดิบหรือไร่อาณานิคมใกล้ ๆ'],
+  spice: ['crop', 'สวนเครื่องเทศ', ['spice', 'cinnamon', 'cloves', 'ginger', 'chili', 'saffron'], g => g.j > 0 || g.farm > 0, 'มีป่าดงดิบหรือไร่อาณานิคมใกล้ ๆ'],
   sugar: ['crop', 'ไร่อ้อย', ['sugar'], g => g.farm > 0 || g.j > 0, 'มีนาริมแม่น้ำ ไร่อาณานิคม หรือป่าดงดิบใกล้ ๆ'],
-  wine: ['crop', 'สวนองุ่นและมะกอก', ['wine'], g => g.dry + g.grass > 0, 'มีทุ่งหญ้าหรือทุ่งพุ่มไม้แห้งใกล้ ๆ'],
+  wine: ['crop', 'สวนองุ่นและมะกอก', ['wine', 'olives'], g => g.dry + g.grass > 0, 'มีทุ่งหญ้าหรือทุ่งพุ่มไม้แห้งใกล้ ๆ'],
   silk: ['crop', 'หมู่บ้านเลี้ยงไหม', ['silk', 'manasilk'], g => g.o + g.grass > 0, 'มีป่าผลัดใบหรือทุ่งหญ้าใกล้ ๆ'],
   dyes: ['crop', 'ไร่คราม', ['dyes'], g => g.farm + g.grass > 0, 'มีนา ไร่ หรือทุ่งหญ้าใกล้ ๆ'],
   cotton: ['crop', 'ไร่ฝ้าย', ['cotton'], g => g.dry + g.farm + g.grass > 0, 'มีทุ่งหรือไร่ใกล้ ๆ'],
-  flax: ['crop', 'หมู่บ้านลินิน', ['flax', 'ironvine'], g => g.grass + g.wet > 0, 'มีทุ่งหญ้าหรือที่ลุ่มใกล้ ๆ'],
+  flax: ['crop', 'หมู่บ้านลินินและป่าน', ['flax', 'hemp', 'jute', 'ironvine'], g => g.grass + g.wet > 0, 'มีทุ่งหญ้าหรือที่ลุ่มใกล้ ๆ'],
   dates: ['crop', 'สวนอินทผลัม', ['dates', 'oasisfruit'], g => g.d > 0 || g.feat.has('a'), 'มีทะเลทรายหรือโอเอซิสใกล้ ๆ'],
-  cocoa: ['crop', 'สวนโกโก้และกาแฟ', ['cocoa'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
+  cocoa: ['crop', 'สวนโกโก้และกาแฟ', ['cocoa', 'coffee'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
   incense: ['crop', 'หมู่บ้านกำยาน', ['incense'], g => g.d + g.dry > 0, 'มีทะเลทรายหรือดินแห้งใกล้ ๆ'],
-  sheep: ['herd', 'หมู่บ้านเลี้ยงแกะ', ['wool', 'sheep', 'stonewool'], g => g.grass + g.M > 0, 'มีทุ่งหญ้าหรือภูเขาใกล้ ๆ'],
+  sheep: ['herd', 'หมู่บ้านเลี้ยงแกะและแพะ', ['wool', 'sheep', 'goats', 'cashmere', 'stonewool'], g => g.grass + g.M > 0, 'มีทุ่งหญ้าหรือภูเขาใกล้ ๆ'],
   dairy: ['herd', 'ฟาร์มโคนม', ['cattle', 'amberdairy', 'bison'], g => g.grass > 0, 'มีทุ่งหญ้าใกล้ ๆ'],
   camel: ['herd', 'หมู่บ้านอูฐ', ['camel', 'drake'], g => g.d > 0, 'มีทะเลทรายใกล้ ๆ'],
   reindeer: ['herd', 'หมู่บ้านเลี้ยงเรนเดียร์', ['reindeer'], g => g.cold > 0, 'มีทุนดราหรือแดนหิมะใกล้ ๆ'],
@@ -104,6 +104,22 @@ const SPEC = {
   pickler: ['craft', 'หมู่บ้านของหมักดองและเนื้อเค็ม', [], g => g.sea1 + g.farm + g.grass > 0, 'มีทะเล นา หรือทุ่งใกล้ ๆ', 'food'],
   apothecary: ['craft', 'หมู่บ้านหมอยา', [], g => g.forest + g.M > 0, 'มีป่าหรือภูเขาใกล้ ๆ', 'medicine'],
   goldsmith: ['craft', 'หมู่บ้านช่างทอง', [], g => g.M + g.riv > 0, 'มีภูเขาหรือแม่น้ำใกล้ ๆ', 'jewelry'],
+  // v0.23.0: the new workshops, and the farms of the new goods
+  perfumer: ['craft', 'หมู่บ้านทำน้ำหอม', [], g => g.forest + g.grass + g.dry > 0, 'มีป่า ทุ่งดอกไม้ หรือดินแห้งใกล้ ๆ', 'perfume'],
+  tailor: ['craft', 'หมู่บ้านช่างตัดเสื้อ', [], g => true, 'ตั้งได้ทุกที่', 'clothing'],
+  saddler: ['craft', 'หมู่บ้านช่างหนังและอานม้า', [], g => g.grass > 0, 'มีทุ่งหญ้าใกล้ ๆ', 'leather'],
+  papermill: ['craft', 'หมู่บ้านทำกระดาษ', [], g => (g.riv > 0 || g.lake > 0) && g.forest > 0, 'มีน้ำและป่าใกล้ ๆ', 'paper'],
+  chandler: ['craft', 'หมู่บ้านทำสบู่และเทียน', [], g => g.grass + g.sea1 > 0, 'มีทุ่งหรือทะเลใกล้ ๆ', 'soap'],
+  oilpress: ['craft', 'โรงบีบน้ำมัน', [], g => g.dry + g.grass + g.farm > 0, 'มีสวนมะกอก ทุ่ง หรือไร่ใกล้ ๆ', 'oil'],
+  sugarmill: ['craft', 'โรงหีบอ้อยและเคี่ยวน้ำตาล', [], g => g.farm + g.j > 0, 'มีไร่หรือป่าดงดิบใกล้ ๆ', 'sugar'],
+  rugweaver: ['craft', 'หมู่บ้านทอพรม', [], g => g.grass + g.dry + g.M > 0, 'มีทุ่ง ดินแห้ง หรือภูเขาใกล้ ๆ', 'carpet'],
+  insects: ['herd', 'หมู่บ้านเลี้ยงจิ้งหรีดและหาแมลง', ['insects'], g => g.farm + g.grass + g.j > 0, 'มีนา ทุ่ง หรือป่าดงดิบใกล้ ๆ'],
+  pigs: ['herd', 'หมู่บ้านเลี้ยงหมูและไก่', ['pigs', 'poultry'], g => g.o + g.grass + g.farm > 0, 'มีป่าผลัดใบ ทุ่ง หรือนาใกล้ ๆ'],
+  yak: ['herd', 'หมู่บ้านเลี้ยงจามรี', ['yak', 'cashmere'], g => g.M + g.cold > 0, 'มีภูเขาหรือแดนหนาวใกล้ ๆ'],
+  orchard: ['crop', 'สวนผลไม้', ['fruit', 'citrus', 'nuts', 'coconut'], g => g.grass + g.o + g.farm > 0, 'มีทุ่ง ป่าผลัดใบ หรือไร่ใกล้ ๆ'],
+  tobacco: ['crop', 'ไร่ยาสูบ', ['tobacco'], g => g.farm + g.grass > 0, 'มีไร่หรือทุ่งใกล้ ๆ'],
+  quarrymarble: ['mine', 'บ่อหินอ่อน', ['marble'], g => g.M > 0, 'มีภูเขาใกล้ ๆ'],
+  ivory: ['wood', 'หมู่บ้านพรานงาช้าง', ['ivory', 'elephants'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
   relics: ['other', 'หมู่บ้านขุดซากเมืองเก่า', ['relics'], g => g.ruin > 0, 'มีซากเมืองเก่าใกล้ ๆ'],
 };
 ECO.spec = {};
@@ -132,7 +148,7 @@ function specForm() {
   const c = { id: v.id, x: v.x, y: v.y, h: hexAt(v.x, v.y) }, cur = specOf(sel), ro = editable ? '' : ' disabled';
   // what the ground allows, the trades whose goods its harvest already brings in first, the largest first
   const r0 = ECON ? ECON.cities.findIndex(x => x.id === sel) : -1, P0 = r0 >= 0 ? ECON.prod[r0] : null;
-  const worth = k => { if (!P0) return 0; let w = 0; for (const id of SPEC[k][2]) { const v = P0.get(id) || 0, g = ecoGood(id); if (v > 0 && g && ECAT[g.cat]) w += v * ECAT[g.cat].v; } return w; };
+  const worth = k => { if (!P0) return 0; let w = 0; for (const id of SPEC[k][2]) { const v = P0.get(id) || 0, g = ecoGood(id); if (v > 0 && g && ECAT[g.cat]) w += v * ECAT[g.cat].v * pvOf(id); } return w; };
   const fitAll = Object.keys(SPEC).filter(k => specFits(c, k)), craft = fitAll.filter(k => SPEC[k][5]), fit = fitAll.filter(k => !SPEC[k][5] && worth(k) > 0).sort((a, b) => worth(b) - worth(a)), thin = fitAll.filter(k => !SPEC[k][5] && !(worth(k) > 0));
   const opt = k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(SPEC[k][1])}</option>`;
   let h = `<label>ความชำนาญ <select id="cfSpecSel"${ro}><option value="">ไม่มี (เก็บทุกอย่างรอบตัว)</option>`;

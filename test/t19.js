@@ -38,11 +38,11 @@ const URL = 'http://localhost:8765/index.html?fit=0';
   await page.click('#modes button[data-mode="econ"]'); await page.waitForTimeout(600);
   for (const t of await page.$$eval('#ecoTab button', a => a.map(b => b.dataset.t))) { await page.click(`#ecoTab button[data-t="${t}"]`); await page.waitForTimeout(350); }
   // the dials: no discount at a hub means no load is left with one; then back
-  let v = (await econ()).ver; await page.click('#ecoTab button[data-t="tune"]'); await page.fill('#ecobody input[data-k="hubDisc"]', '1'); await page.dispatchEvent('#ecobody input[data-k="hubDisc"]', 'change'); e = await settle(v);
+  let v = (await econ()).ver; await page.click('#ecoTab button[data-t="tune"]'); await page.evaluate(() => document.querySelectorAll('#ecobody details').forEach(d => d.open = true)); await page.fill('#ecobody input[data-k="hubDisc"]', '1'); await page.dispatchEvent('#ecobody input[data-k="hubDisc"]', 'change'); e = await settle(v);
   console.log('dial hubDisc = 1: hub flows', e.hub, '| kept in the map:', JSON.stringify(await T(() => MME.shell.cur.rt.test.tune())), '| marked on the card:', await page.$$eval('#ecobody .etu.ch', a => a.length));
   v = e.ver; await page.click('#ecobody [data-a="treset"]'); e = await settle(v); console.log('dials reset: hub flows', e.hub, '| kept', JSON.stringify(await T(() => MME.shell.cur.rt.test.tune())));
   // a recipe: tools also take timber
-  v = e.ver; await page.click('#ecoTab button[data-t="cats"]'); await page.selectOption('#ecobody [data-w="tools"] select[data-f="wadd"]', 'timber'); e = await settle(v);
+  v = e.ver; await page.click('#ecoTab button[data-t="cats"]'); await page.evaluate(() => document.querySelectorAll('#ecobody details').forEach(d => d.open = true)); await page.selectOption('#ecobody [data-w="tools"] select[data-f="wadd"]', 'timber'); e = await settle(v);
   await page.waitForTimeout(900); console.log('recipe: tools now take', await page.$$eval('#ecobody [data-w="tools"] [data-i]', a => a.map(x => x.dataset.i).join('+')), '| in the document:', JSON.stringify((await T(() => MME.shell.cur.db.known('economy').work)) || null));
   console.log('economy card tabs drawn | errors', errs.length, errs.slice(0, 4).join(' | '));
   await browser.close();

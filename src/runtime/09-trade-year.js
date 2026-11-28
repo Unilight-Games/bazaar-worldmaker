@@ -2,11 +2,11 @@
 let ECON = null, econDirty = true, econTimer = 0;
 let armyNeed = (c, cat) => 0;                       // v0.19.0: what a garrison's kit asks of its city (29w)
 function econCompute() {
-  const t0 = performance.now();
+  const t0 = performance.now(), PM = [], mark = l => PM.push([l, Math.round(performance.now() - t0)]);   // where the time goes (v0.23.0, for the years to come)
   ensureRoutes();                                    // the roads as they stand, and the river crossings
   eWaterways();
   CL_DIRTY = true; climEnsure();                     // the climate as the map now stands
-  ecoPrep(); ecoScale();
+  ecoPrep(); ecoScale(); mark('routes');
   const cities = visibleCities().map(c => {
     const h = landHex(hexAt(c.x, c.y)), ki0 = KIX[c.kind] != null ? KIX[c.kind] : 1, ki = ecoKi(c.id, c.kind);
     return { id: c.id, name: c.name || 'เมืองไม่มีชื่อ', kind: c.kind, ki, x: c.x, y: c.y, h, zone: h >= 0 ? ZO[h] : '.', pop: ecoPop(c.id, ki0) * comPop(c.id, c.kind), lk: KIK[ki], st: h >= 0 ? ECO.cells[h] : '.', fx: comFx(c.id, c.kind) };
@@ -14,7 +14,7 @@ function econCompute() {
   const LP = landPlan(cities);                       // the land each city takes for its people: how far its fields reach, and how short it falls
   cities.forEach((c, k) => { c.land = LP.rows[k]; c.people = c.pop * ECO.unit; c.reach = Math.max(EREACH[c.ki] * (1 + c.fx.reach), Math.min(landReachHex(), c.land.ring + 1)); });
   { const ps = cities.map(c => c.pop).sort((a, b) => a - b), med = ps.length ? ps[ps.length >> 1] : 1; for (const c of cities) c.claim = clamp(Math.pow(c.pop / Math.max(1e-9, med), TU('claimPow')), 0.6, 2.5); }   // how hard a city presses on its neighbours' land
-  socPrep(cities);
+  mark('land'); socPrep(cities);
   PORTZ.fill(0);
   for (const c of cities) { PORTZ[c.h] = 1; for (let k = 0; k < 6; k++) { const v = NB[c.h * 6 + k]; if (v >= 0 && !WATR[v]) PORTZ[v] = 1; } }
   eLanes(cities);
@@ -23,7 +23,7 @@ function econCompute() {
   const Hs = eStats(cities, own, (i, k) => 1 - 0.5 * dist[i] / cities[k].reach);
   const outer = eHinterland(cities, true).own;
   for (let i = 0; i < N; i++) if (own[i] >= 0) outer[i] = -1;
-  const Ho = eStats(cities, outer, () => 0.5);
+  const Ho = eStats(cities, outer, () => 0.5); mark('hinter');
   cities.forEach((c, k) => { c.cm = climCity(c.h, c.zone); const raw = SB(Hs[k], 'gvhes'); c.cm.grain = raw > 1e-6 ? SBA(Hs[k], 'gvhes') / raw : 1; });
   const n = cities.length;
   ecoCities(cities); orgCities(cities);
@@ -42,7 +42,7 @@ function econCompute() {
   });
   featProd(cities, prod, own, dist);                // what the features of the ground bring in (v0.16.0)
   harvApply(cities, prod, own, dist);                     // how many hands work each hex: the yield of a hex rises and falls with them (v0.15.0)
-  socRich(cities, prod);                            // how the city's money falls between its classes, and what its country brings up: what its people will want
+  socRich(cities, prod); mark('prod');                            // how the city's money falls between its classes, and what its country brings up: what its people will want
   // what each city needs, before its workshops
   const need = cities.map(c => {
     const m = {}; for (const cat of ECATS) m[cat] = ENEED[cat][c.ki] * c.pop * socNeed(c, cat) + armyNeed(c, cat); if (!c.port) m.ships = 0;
@@ -62,14 +62,17 @@ function econCompute() {
       // v0.21.0: farm goods are made in the villages, fine goods in the great towns
       fert: [0.3, 0.4, 0.8, 0.5, 3][c.ki], feed: [0.3, 0.4, 0.8, 1, 3][c.ki], drink: [1, 1, 1, 0.8, 1.5][c.ki], food: [1, 1, 1.1, 1.4, 1.2][c.ki],
       medicine: [1.2, 1, 0.6, 0.6, 0.5][c.ki], jewelry: [1.5, 1, 0.4, 0.2, 0][c.ki], build: [1, 1, 1, 1.2, 0.8][c.ki],
+      // v0.23.0: fine goods in the great towns, oil and sugar where the crop is
+      perfume: [1.5, 1, 0.4, 0.1, 0][c.ki], clothing: [1, 1, 1, 0.6, 0.4][c.ki], leather: [1, 1, 1, 1.3, 0.8][c.ki], paper: [1.3, 1, 0.5, 0.2, 0][c.ki], soap: [1, 1, 1, 0.8, 0.6][c.ki],
+      oil: [0.8, 1, 1.2, 1, 1.5][c.ki] * (prod[k].get('olives') ? 1.6 : 1), sugar: [1, 1, 1, 0.6, 0.8][c.ki] * (prod[k].get('sugar') ? 1.8 : 1), carpet: [1.3, 1, 0.6, 0.2, 0.3][c.ki],
     };
     const sm = c.spec && typeof SPEC !== 'undefined' && SPEC[c.spec] ? SPEC[c.spec][5] : '';   // v0.21.0: a workshop village (29z)
     for (const m of EMADEC) { const v = ind * EWORK[m].base * (spec[m] != null ? spec[m] : 1) * (cn[m] || 1) * orgProd(c, m) * socMake(c, m) * (m === sm ? SPEC_MADE * [1, 1, 1.4, 2, 3.2][c.ki] : 1); if (v > 0.01) p[m] = v; }   // a village that lives by one craft works at it like a town
     for (const m in p) for (const [cat, q] of Object.entries(EWORK[m].in)) need[k][cat] += p[m] * q;
     return p;
   });
-  landYield(cities, prod, need, LP);                // what the city's own fields, felled woods and mines bring in (v0.14.2)
-  const flows = [], links = eNetwork(cities);
+  landYield(cities, prod, need, LP); mark('plan');                // what the city's own fields, felled woods and mines bring in (v0.14.2)
+  const flows = [], links = eNetwork(cities); mark('links');
   // what trade between two cities costs: the cheapest way along the network's lines, through the cities between. A boat that
   // comes in and goes on by water passes a smaller place without unloading; at a centre of rank 2 or up the cargo comes ashore
   // to be sorted and sent on, and pays the quay both ways, as it does wherever it changes between boat and caravan.
@@ -101,11 +104,11 @@ function econCompute() {
   // when nobody wants it to one and three quarters when nobody has it. Goods move only while the price gap between two cities
   // pays for carrying them along the network, a little at a time, so every load narrows the gap it crosses: a mild shortage is
   // filled from close by, a famine draws grain from far away.
-  ecoWays(NT);
+  mark('NT'); ecoWays(NT); mark('ways');
   const got = cities.map(() => ({}));               // what each city has of each category: its own use plus what it bought
   const left = cities.map(() => new Map());         // what each city still has to sell, by good
   const P0 = cities.map(() => ({})), P1 = cities.map(() => ({}));   // prices before and after trade, as a share of the base value
-  const MK = cities.map(() => ({}));                // each category's book in each city: [made, wanted, bought in, sold out]
+  const MK = cities.map(() => ({})), PV = cities.map(() => ({}));   // PV: the worth of a city's own make of each class, by its goods (v0.23.0)                // each category's book in each city: [made, wanted, bought in, sold out]
   let rounds = 0, phase = -1;
   function allocate(cats, goodsOf) {
     for (const cat of cats) {
@@ -113,11 +116,11 @@ function econCompute() {
       const S = new Float64Array(n), B = new Float64Array(n), imp = new Float64Array(n), exp = new Float64Array(n);
       for (let k = 0; k < n; k++) {
         const gs = goodsOf(k, cat), tot = gs.reduce((a, g) => a + g[1], 0), nd = need[k][cat], use = Math.min(tot, nd);
-        S[k] = tot; B[k] = nd; got[k][cat] = use; P0[k][cat] = eShare(nd, tot);
+        S[k] = tot; B[k] = nd; got[k][cat] = use; if (tot > 0) { let w = 0; for (const [id, x] of gs) w += x * pvOf(id); PV[k][cat] = w / tot; } P0[k][cat] = ePrice(cat, nd, tot);
         if (tot - use > 0.01) { const f = (tot - use) / tot; for (const [id, x] of gs) { left[k].set(id, x * f); spare0.set(k + ':' + id, x * f); } sup.push(k); }
         if (nd - use > 0.01) dem.push(k);
       }
-      const price = k => eShare(B[k] + exp[k], S[k] + imp[k]);
+      const price = k => ePrice(cat, B[k] + exp[k], S[k] + imp[k]), want = k => eWant(cat, B[k], price(k));   // v0.23.0: a dear market buys less of what it can do without
       const budget = new Map(), pair = new Map();
       function avail(i, j) {                        // what i may sell to j: the rules of the era hold some goods back
         const zj = cities[j].zone, take = []; let sum = 0;
@@ -162,9 +165,9 @@ function econCompute() {
       }
       const earn = (a, b) => {                      // what a load from the a-th seller to the b-th buyer earns now; nothing when it is out
         const i = sup[a], j = dem[b];
-        if (i === j || S[i] - B[i] - exp[i] <= 0.02 || B[j] - S[j] - imp[j] <= 0.02) return 0;
+        if (i === j || S[i] - B[i] - exp[i] <= 0.02 || want(j) - S[j] - imp[j] <= 0.02) return 0;
         const w = ECOX.on ? ecoWay(i, j, cat) : null, t = w ? w.t : NT[i][j]; if (!isFinite(t)) return 0;
-        return ecoEarn(i, j, cat, price(i), price(j), v, t, bulk, phase, w);
+        return ecoEarn(i, j, cat, price(i), price(j), v * (PV[i][cat] || 1), t, bulk, phase, w);
       };
       for (const ph of ecoPhases()) { phase = ph; hn = 0;      // who may trade with whom, in turn: a lord's due, then the realm, then the world
       for (let a = 0; a < ns; a++) for (let b = 0; b < nd; b++) { const m = earn(a, b); if (m > 0) hput(m, a, b, vS[a], vD[b]); }
@@ -179,7 +182,7 @@ function econCompute() {
         rounds = Math.max(rounds, round + 1);
         if (ta < 0) break;
         const bi = sup[ta], bj = dem[tb];
-        const room = S[bi] - B[bi] - exp[bi], lack = B[bj] - S[bj] - imp[bj], [take, sum] = avail(bi, bj);
+        const room = S[bi] - B[bi] - exp[bi], lack = want(bj) - S[bj] - imp[bj], [take, sum] = avail(bi, bj);
         if (Math.min(room, lack, sum) < 0.03) continue;   // a scrap is not worth a boat: the pair stays out of the heap
         const step = Math.min(room, lack, sum, Math.max(0.05, 0.25 * Math.min(room, lack))), f = step / sum, zj = cities[bj].zone;
         let fl = pair.get(bi * n + bj);
@@ -195,11 +198,11 @@ function econCompute() {
       for (const fl of pair.values()) flows.push(fl);
       for (let k = 0; k < n; k++) {
         P1[k][cat] = price(k); MK[k][cat] = [S[k], B[k], imp[k], exp[k]];
-        const lack = B[k] - S[k] - imp[k]; if (lack > 0.01) (cities[k].short || (cities[k].short = {}))[cat] = lack;
+        const lack = want(k) - S[k] - imp[k]; if (lack > 0.01) (cities[k].short || (cities[k].short = {}))[cat] = lack;   // what it would still pay for and cannot get; what it gave up as too dear is not counted short
       }
     }
   }
-  allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat));
+  allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('trade');
   // the workshops run as far as their scarcest input allows
   cities.forEach((c, k) => {
     for (const m in plan[k]) {
@@ -208,7 +211,7 @@ function econCompute() {
       const v = plan[k][m] * f; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
     }
   });
-  allocate(EMADEC, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat));
+  allocate(EMADEC, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('made');
   // the lines each flow rode, from its source to its market, and what every line carries both ways
   for (const f of flows) {
     const way = ecoRide(f, NWAY); f.way = way;
@@ -226,24 +229,37 @@ function econCompute() {
   for (const f of flows) { const val = f.amt * ECAT[f.cat].v, seen = new Set([f.from]); let at = f.from; for (const [li] of f.way) { const L = links[li]; at = L.ia === at ? L.ib : L.ia; seen.add(at); } for (const k of seen) cities[k].through += val; }
   const top = Math.max(0, ...cities.map(c => c.through));
   for (const c of cities) { c.level = c.rank; c.sug = !(top > 0) ? 0 : c.through >= 0.5 * top ? 3 : c.through >= 0.2 * top ? 2 : c.through >= 0.05 * top ? 1 : 0; }
-  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, rounds, land: LP, hin: own, hout: outer, ms: 0 };
+  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
   LP.ver = ECON.ver; landCompute();
-  try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
-  ECON.bundles = eBundles(links, cities); ECON.ms = performance.now() - t0;
+  mark('econ'); try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
+  mark('society'); ECON.bundles = eBundles(links, cities); mark('bundles'); ECON.ms = performance.now() - t0;
   return ECON;
 }
 const GBY = new Map(EGOODS.map(g => [g.id, g]));
 const catOf = id => { const g = GBY.get(id); if (g) return g.cat; return id.split(':')[0]; };
 const madeId = (m, z) => m + ':' + (EMADE[m][z] ? z : 'def');
-const goodName = id => { const g = GBY.get(id); if (g) return g.name; const [m, z] = id.split(':'); return (EMADE[m] && (EMADE[m][z] || EMADE[m].def)) || id; };
+const goodName = id => { const g = GBY.get(id); if (g) return g.name; const [m, z] = id.split(':'); if (z === 'stock') return 'ของในคลังจากปีก่อน (' + (ECAT[m] ? ECAT[m].name : m) + ')'; return (EMADE[m] && (EMADE[m][z] || EMADE[m].def)) || id; };
 
 // the trade is worked out again a moment after the ground, the rivers, the cities, the roads or the lore points change
+// v0.23.0: not while a button is held on the map, and not until the pointer has been up a little while. The reckoning holds the
+// page for about a second on a map of Gresland's size (183 communities), so one that began between two strokes froze the
+// second stroke: the stutter the owner felt now and then while painting (28 Nov 2026). An edit that asks to show at once
+// (under 100 ms) still runs at once.
+const ECON_QUIET = 900;
+let econHeld = false, econLastUp = 0;
+__on(window, 'pointerdown', e => { if (e.target === cv) econHeld = true; }, true);
+for (const ev of ['pointerup', 'pointercancel']) __on(window, ev, () => { if (econHeld) { econHeld = false; econLastUp = performance.now(); } }, true);
 function scheduleEcon(ms = 350) {
   econDirty = true; clearTimeout(econTimer);
-  econTimer = setTimeout(() => {
-    econTimer = 0; if (!econDirty) return; econDirty = false;
+  const now = ms < 100;
+  const run = () => {
+    econTimer = 0; if (!econDirty) return;
+    const quiet = performance.now() - econLastUp;
+    if (!now && (econHeld || quiet < ECON_QUIET)) { econTimer = setTimeout(run, econHeld ? 250 : ECON_QUIET - quiet + 20); return; }
+    econDirty = false;
     try { econCompute(); } catch (err) { console.error(err); }
     tprev = null; requestDraw(); renderTradeCard(); renderClimCard(); fxKick();
-  }, ms);
+  };
+  econTimer = setTimeout(run, ms);
 }
 

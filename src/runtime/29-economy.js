@@ -41,10 +41,25 @@ const OKIND = {
   faith: ['องค์กรศาสนา', { prod: 0, val: 0.05, well: 0.06, haul: 0, net: 0 }, '#c9a0d0'],
   other: ['องค์กรอื่น', { prod: 0, val: 0, well: 0, haul: 0, net: 0 }, '#b0b0b0'],
 };
+// v0.23.0: a good's worth beside the others of its class (the owner, 28 Nov 2026: one price for wheat and rice, gold and silver).
+// A class still has one market price; a load of a dearer good counts for more where it is made, sold or carried. Claude's ratios.
+const PV0 = { wheat: 1.15, barley: 0.85, rice: 1.05, millet: 0.8, tubers: 0.6, dates: 1.4, plantain: 0.65, pulses: 0.9, vegetables: 0.8, fruit: 1.3, citrus: 1.5, olives: 1.6, nuts: 1.8, coconut: 0.9,
+  cattle: 1.3, sheep: 1.1, goats: 0.9, pigs: 1, poultry: 0.9, lakefish: 0.8, seafish: 0.9, shellfish: 1.4, reindeer: 1, game: 1.2, camel: 1, yak: 1, insects: 0.5,
+  horses: 1.6, oxen: 1, mules: 0.9, elephants: 3, seasalt: 0.9, rocksalt: 1.1,
+  spice: 1.5, cinnamon: 1.8, cloves: 2, ginger: 0.8, chili: 0.6, saffron: 4, herbs: 0.6, honey: 1, tea: 1.3, sulfur: 0.5,
+  softwood: 0.8, hardwood: 1.3, tropicalwood: 1.4, swampwood: 0.9, bamboo: 0.6, cork: 1, charcoal: 1.1, pitch: 1.3, peat: 0.6, dung: 0.4, coal: 1, whaleoil: 1.8,
+  stone: 0.9, marble: 2.5, clay: 0.6, iron: 1, copper: 1.3, tin: 1.6, lead: 0.8, wool: 1, flax: 0.9, hemp: 0.7, jute: 0.6, cotton: 1, hides: 0.9, cashmere: 3,
+  silver: 0.5, gold: 2.5, mercury: 1.2, gems: 2.5,
+  furs: 1.2, sugar: 0.5, cocoa: 0.8, coffee: 0.8, tobacco: 0.7, wine: 0.7, pearl: 2.5, coral: 1.5, amber: 1.3, jade: 2, ivory: 2, silk: 1.5, incense: 1.2, dyes: 1, finewood: 0.9, relics: 1.5 };
+// the ratios are for the goods of our world (a new map): Gresland's own goods share some ids (amber is its grain) and start at 1
+const pvOf = id => { const g = GBY.get(id); return g && g.pv > 0 ? g.pv : 1; };
+const catPV = (E, k, cat) => (E && E.PV && E.PV[k] && E.PV[k][cat]) || 1;   // the worth of a city's own make of a class, by its goods
 const ECAT0 = JSON.parse(JSON.stringify(ECAT)), EGOODS0 = EGOODS.map(g => ({ ...g })), EWORK0 = JSON.parse(JSON.stringify(EWORK));   // as the map's base gives them
 // The model's own numbers, every one of them mine until the owner rules otherwise: [what it starts at, least, most, step, what it is].
 // The owner changes them in the economy card; a map keeps only the ones that differ from these.
 const ETUNE = {
+  priceSteep: [1, 0.3, 3, 0.05, 'ความชันของราคาเมื่อของขาดหรือล้น คูณกับค่าของแต่ละชนิดตลาด (1 คือค่าตั้งต้น)', 'ราคาและอุปสงค์'],
+  priceHi: [1, 0.3, 4, 0.05, 'เพดานราคาเมื่อของขาด คูณกับเพดานของแต่ละชนิดตลาด (ของจำเป็น 6 เท่า ของทั่วไปและของฟุ่มเฟือย 3)', 'ราคาและอุปสงค์'],
   cut: [0.04, 0, 0.5, 0.01, 'ส่วนคนกลางของตลาดทุนนิยม เป็นส่วนของมูลค่าที่ขาย', 'ค้าข้ามรัฐ'],
   hubDisc: [0.9, 0.5, 1, 0.01, 'ค่าขนเมื่อของผ่านตลาดทุนนิยมที่อยู่บนทาง เทียบกับไม่ผ่าน (1 คือไม่ลด)', 'ค้าข้ามรัฐ'],
   hubCut: [0.02, 0, 0.5, 0.005, 'ค่าฝากผ่านตลาดทุนนิยม เป็นส่วนของมูลค่าที่ขาย', 'ค้าข้ามรัฐ'],
@@ -73,6 +88,7 @@ const ETUNE = {
   pop3: [2.4, 0.5, 1000, 0.1, 'ประชากรที่ทำให้ทำงานระดับเมืองเล็ก ต่ำกว่านี้เป็นหมู่บ้าน', 'ประชากร'],
   slaveOut: [0.06, 0, 0.5, 0.005, 'ส่วนของคนในเมืองที่ยากจนที่สุดที่ตกเป็นทาส เมืองที่จนน้อยกว่าได้น้อยลงตามส่วน', 'แรงงานทาส'],
   slaveIn: [0.08, 0, 0.6, 0.005, 'จำนวนทาสที่เมืองมั่งคั่งที่สุดต้องการ เป็นส่วนของประชากรเมือง', 'แรงงานทาส'],
+  slaveMid: [0.05, 0, 0.6, 0.005, 'จำนวนทาสที่ชนชั้นกลางในเมืองต้องการเมื่อรัฐให้ชนชั้นกลางซื้อทาสได้ เป็นส่วนของประชากรเมืองที่รายได้เท่าค่าเฉลี่ย', 'แรงงานทาส'],
   slaveCheap: [100000, 100, 1e9, 1000, 'จำนวนคนของเมืองที่ทำให้แรงงานอิสระถูกจนความต้องการทาสเหลือครึ่ง เมืองยิ่งใหญ่กว่านี้ยิ่งต้องการทาสน้อย', 'แรงงานทาส'],
   slaveGain: [0.5, 0, 2, 0.05, 'รายได้ที่เมืองได้จากทาสหนึ่งคนต่อปี เป็นส่วนของรายได้ต่อหัวเฉลี่ยของแผนที่', 'แรงงานทาส'],
   slavePrice: [3, 0.1, 30, 0.1, 'ราคาทาสหนึ่งคน เป็นจำนวนปีของรายได้ต่อหัวเฉลี่ยของแผนที่', 'แรงงานทาส'],
@@ -111,7 +127,8 @@ function ecoApply() {                              // the tables the year's trad
     EWORK[u.id] = { base: u.base > 0 ? u.base : 0.1, in: Object.keys(ins).length ? ins : { timber: 0.6 } };
   }
   if (tcat && !ECAT[tcat]) tcat = '';
-  for (const c of ECATS) { if (ECAT[c].own) continue; const o = ECO.cats[c] || {}, z = ECAT0[c]; ECAT[c].name = o.name || z.name; ECAT[c].v = o.v > 0 ? o.v : z.v; ECAT[c].bulk = o.bulk > 0 ? o.bulk : z.bulk; }
+  for (const c of ECATS) { if (ECAT[c].own) continue; const o = ECO.cats[c] || {}, z = ECAT0[c]; ECAT[c].name = o.name || z.name; ECAT[c].v = o.v > 0 ? o.v : z.v; ECAT[c].bulk = o.bulk > 0 ? o.bulk : z.bulk; ECAT[c].el = ECLASS[o.el] ? o.el : ECLS0[c] || 'norm'; }
+  for (const u of ECO.ucats) ECAT[u.id].el = ECLASS[u.el] ? u.el : u.basic ? 'need' : 'norm';
   const rawCat = (c, d) => ECAT[c] && !ECAT[c].made ? c : d;
   for (const m of EMADEC) {                          // the workshops' recipes: the base's, or the owner's, fed by any raw class including the owner's own
     if (!EWORK0[m]) continue; const o = ECO.work[m], z = EWORK0[m], ins = {};
@@ -120,10 +137,10 @@ function ecoApply() {                              // the tables the year's trad
   }
   EGOODS.length = 0;
   for (const z of EGOODS0) {
-    const o = ECO.goods[z.id] || {}, g = { ...z, name: o.name || z.name, cat: rawCat(o.cat, z.cat), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: o.far == null ? z.far : !!o.far, terms: z.terms ? (Array.isArray(o.terms) ? o.terms : z.terms) : null, edited: !!ECO.goods[z.id] };
+    const o = ECO.goods[z.id] || {}, g = { ...z, pv: o.pv > 0 ? o.pv : (BLANK && PV0[z.id]) || 1, pv0: (BLANK && PV0[z.id]) || 1, name: o.name || z.name, cat: rawCat(o.cat, z.cat), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: o.far == null ? z.far : !!o.far, terms: z.terms ? (Array.isArray(o.terms) ? o.terms : z.terms) : null, edited: !!ECO.goods[z.id] };
     if (g.terms) g.f = ecoRuleF(g); EGOODS.push(g);
   }
-  for (const o of ECO.custom) { const g = { id: o.id, name: o.name, cat: rawCat(o.cat, 'luxury'), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: !!o.far, terms: o.terms, src: 'owner', custom: true }; g.f = ecoRuleF(g); EGOODS.push(g); }
+  for (const o of ECO.custom) { const g = { id: o.id, pv: o.pv > 0 ? o.pv : 1, pv0: 1, name: o.name, cat: rawCat(o.cat, 'luxury'), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: !!o.far, terms: o.terms, src: 'owner', custom: true }; g.f = ecoRuleF(g); EGOODS.push(g); }
   GBY.clear(); for (const g of EGOODS) GBY.set(g.id, g);
   RULEIX = {};
   for (const g of EGOODS) if (g.terms && !g.off) for (const t of g.terms) { if (t.on[0] === '@') continue; for (const ch of new Set(t.on)) (RULEIX[ch] || (RULEIX[ch] = [])).push({ ...t, g: g.id }); }
@@ -272,13 +289,13 @@ function ecoCleanTerms(a) {
 }
 function ecoLoad(b) {
   b = b && typeof b === 'object' ? b : {};
-  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; ECO.goods[ecoStr(id, 40)] = g; }
-  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [] }); }
-  ECO.cats = {}; for (const c of ECATS) { if (!ECAT0[c]) continue; const o = (b.cats || {})[c]; if (o && typeof o === 'object') { const z = {}; if (o.name) z.name = ecoStr(o.name, 60); if (o.v > 0) z.v = ecoNum(o.v, 0.05, 200, ECAT0[c].v); if (o.bulk > 0) z.bulk = ecoNum(o.bulk, 0.01, 10, ECAT0[c].bulk); ECO.cats[c] = z; } }
+  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.pv > 0) g.pv = ecoNum(o.pv, 0.05, 20, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; ECO.goods[ecoStr(id, 40)] = g; }
+  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), ...(o.pv > 0 ? { pv: ecoNum(o.pv, 0.05, 20, 1) } : {}), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [] }); }
+  ECO.cats = {}; for (const c of ECATS) { if (!ECAT0[c]) continue; const o = (b.cats || {})[c]; if (o && typeof o === 'object') { const z = {}; if (o.name) z.name = ecoStr(o.name, 60); if (o.v > 0) z.v = ecoNum(o.v, 0.05, 200, ECAT0[c].v); if (o.bulk > 0) z.bulk = ecoNum(o.bulk, 0.01, 10, ECAT0[c].bulk); if (ECLASS[o.el]) z.el = o.el; ECO.cats[c] = z; } }
   ECO.ucats = []; for (const u of (Array.isArray(b.ucats) ? b.ucats : []).slice(0, 24)) {
     if (!u || typeof u.id !== 'string' || !/^u[a-z0-9]{2,30}$/.test(u.id) || ECAT0[u.id] || ECO.ucats.some(x => x.id === u.id)) continue;
     const z = { id: u.id, name: ecoStr(u.name, 60) || 'ประเภทใหม่', col: HEXC.test(u.col) ? u.col : '#b0b0b0', v: ecoNum(u.v, 0.05, 200, 3), bulk: ecoNum(u.bulk, 0.01, 10, 0.5), need: ecoNum(u.need, 0, 5, 0.05) };
-    if (u.basic) z.basic = 1;
+    if (u.basic) z.basic = 1; if (ECLASS[u.el]) z.el = u.el;
     if (u.made) { z.made = 1; z.base = ecoNum(u.base, 0.001, 5, 0.1); z.in = {}; if (u.in && typeof u.in === 'object') for (const [c, q] of Object.entries(u.in).slice(0, 8)) if (typeof c === 'string' && c.length <= 40 && q > 0) z.in[c] = ecoNum(q, 0.001, 20, 0.1); }
     ECO.ucats.push(z);
   }
@@ -323,6 +340,7 @@ function ecoChanged(tables) {                      // the owner changed somethin
 const SIDE = {};   // one step back and forward for the documents the engine added: filled in further down
 if (ENV.db) ENV.db.doc('map/economy').onSnapshot(s => {
   if (ecoLoaded && (ecoDirty || ecoSaving)) return false;                 // unsaved work here: the store offers the merged document again
+  if (typeof simBusy === 'function' && simBusy()) return false;          // v0.23.0: another year's map is loaded for a moment (29zl)
   const had = ecoLoaded; ecoLoaded = true; ecoLoad(s && s.exists ? s.data() : null);
   scheduleEcon(had ? 120 : 400); if (had) { ecoRender(); requestDraw(); }
   if (SIDE.eco) sideSeen('eco');
@@ -336,7 +354,7 @@ function ecoBuildPaths() {
   for (const s of ECO.states) ecoPaths.set(s.id, { fill: new Path2D(), edge: new Path2D(), n: 0 });
   for (let i = 0; i < N; i++) {
     const z = ECO.cells[i], P = ecoPaths.get(z); if (!P) continue; P.n++;
-    P.fill.moveTo(CX[i] + R, CY[i]); for (let a = 1; a < 6; a++) P.fill.lineTo(CX[i] + R * COS[a], CY[i] + R * SIN[a]); P.fill.closePath();
+    hexPath(P.fill, i, 1);
     for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v >= 0 && ECO.cells[v] === z) continue; const a = EDGE[k], b = (a + 1) % 6; P.edge.moveTo(CX[i] + R * 0.94 * COS[a], CY[i] + R * 0.94 * SIN[a]); P.edge.lineTo(CX[i] + R * 0.94 * COS[b], CY[i] + R * 0.94 * SIN[b]); }
   }
   ecoPathStamp = ecoStamp;
@@ -358,20 +376,24 @@ function drawBorders() {
 drawUnderNames = drawBorders;                       // the borders go under the names of places and cities (the owner's ruling, v0.9.0)
 
 // painting a state's land and waters
-let ecoTab = 'goods', ecoSel = null, ecoPaint = null, ecoBrushN = 2, ecoPainting = false, ecoPainted = false;
+let ecoTab = 'goods', ecoSel = null, ecoPaint = null, ecoBrushN = 2, ecoPainting = false, ecoPainted = false, ecoStroke = {};
 function ecoPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
-  for (const i of brush(h, ecoBrushN)) if (ECO.cells[i] !== ecoPaint) { ECO.cells[i] = ecoPaint; ecoPainted = true; }
-  if (ecoPainted) { ecoStamp++; requestDraw(); }
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(ecoStroke, mx, my, ecoBrushN); if (!ids.length) return; let any = false; for (const i of ids) if (ECO.cells[i] !== ecoPaint) { ECO.cells[i] = ecoPaint; ecoPainted = true; any = true; }
+  if (any) { ecoStamp++; requestDrawHexes(ids, mx, my, ecoBrushN); }
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || ecoTab !== 'states' || ecoPaint == null || !editable || e.button !== 0 || spaceDown || e.target !== cv) return;
-  e.stopPropagation(); e.preventDefault(); ecoPainting = true; ecoPainted = false; ecoPaintAt(e);
+  e.stopPropagation(); e.preventDefault(); ecoPainting = true; ecoPainted = false; ecoStroke = {}; ecoPaintAt(e);
 }, true);
 __on(window, 'pointermove', e => { if (ecoPainting) ecoPaintAt(e); });
-__on(window, 'pointerup', () => { if (!ecoPainting) return; ecoPainting = false; if (ecoPainted) { ecoChanged(false); ecoRender(); } });
+__on(window, 'pointerup', () => { if (!ecoPainting) return; ecoPainting = false; if (ecoPainted) { ecoChanged(false); ecoRender(); } requestDraw(); });
 
 // ---- the card ----
+// v0.23.0: long lists in the economy card fold (the owner, 28 Nov 2026: the recipes and the numbers took too much scrolling).
+// A fold remembers whether it was open in this browser; foldBtns opens or shuts every fold whose key starts with a prefix.
+const efold = (key, title, sub, body, defOpen, cls) => { const o = GDPV[key] != null ? GDPV[key] === 1 : defOpen; return `<details class="efold${cls ? ' ' + cls : ''}" data-fold="${esc(key)}"${o ? ' open' : ''}><summary>${title}${sub ? ` <small>${sub}</small>` : ''}</summary>${body}</details>`; };
+const foldBtns = p => `<button type="button" class="btn" data-a="foldall" data-p="${p}" data-v="0">พับทั้งหมด</button><button type="button" class="btn" data-a="foldall" data-p="${p}" data-v="1">กางทั้งหมด</button>`;
+$('ecobody').addEventListener('click', e => { const b = e.target.closest('[data-a="foldall"]'); if (!b) return; const v = b.dataset.v === '1'; for (const d of $('ecobody').querySelectorAll('details[data-fold]')) if (d.dataset.fold.startsWith(b.dataset.p)) { d.open = v; GDPV[d.dataset.fold] = v ? 1 : 0; } gdpKeep(); });
 const ecoIn = (label, html) => `<label class="ef"><span>${label}</span>${html}</label>`;
 const ecoGood = id => EGOODS.find(g => g.id === id) || null;
 const ecoOver = id => ECO.goods[id] || (ECO.goods[id] = {});
@@ -396,6 +418,7 @@ function ecoGoodsHTML() {
       + ecoIn('ชื่อ', `<input type="text" data-f="name" maxlength="60" value="${esc(g.name)}">`)
       + ecoIn('ประเภท (กำหนดระดับราคา)', `<select data-f="cat">${ERAW.map(c => `<option value="${c}"${c === g.cat ? ' selected' : ''}>${esc(ECAT[c].name)} · ราคาฐาน ${ECAT[c].v}</option>`).join('')}</select>`)
       + ecoIn(`ความอุดมสมบูรณ์ <b id="ecoPctV">${Math.round(g.pct * 100)}%</b>`, `<input type="range" data-f="pct" min="0" max="300" step="5" value="${Math.round(g.pct * 100)}">`)
+      + ecoIn(`มูลค่าเทียบสินค้าอื่นในประเภทเดียวกัน <small>(ตั้งต้น ${g.pv0} เท่า)</small>`, `<input type="number" data-f="pv" min="0.05" max="20" step="0.05" value="${g.pv}">`)
       + `<div class="erow"><label><input type="checkbox" data-f="off"${g.off ? ' checked' : ''}> ไม่มีสินค้านี้ในแผนที่</label>${g.terms ? `<label><input type="checkbox" data-f="far"${g.far ? ' checked' : ''}> ส่งคนออกไปทำไกลเมืองได้ (เหมือง)</label>` : ''}</div>`
       + `<div class="tr w">ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(yields)} หน่วย</div>`;
     if (g.terms) h += `<h4>เกิดที่ไหน ได้เท่าไร</h4>` + g.terms.map(ecoTermHTML).join('') + `<div class="btns"><button type="button" class="btn" data-a="tadd">เพิ่มเงื่อนไข</button></div>`;
@@ -404,41 +427,45 @@ function ecoGoodsHTML() {
   }
   for (const c of ERAW) {
     const list = EGOODS.filter(x => x.cat === c); if (!list.length) continue;
-    h += `<div class="ecat"><i style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}</div><div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>`;
+    h += efold('g:' + c, `<i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}`, list.length + ' ชนิด', `<div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>`, true, 'sm');
   }
   return h;
 }
 function ecoCatsHTML() {
-  return `<p class="note" style="margin-top:0">ราคาฐานคือราคาของหนึ่งหน่วยเมื่อของพอดีกับที่ต้องการ เมืองที่ขาดจ่ายได้ถึง 1.75 เท่า เมืองที่ล้นขายเหลือ 0.25 เท่า ความเทอะทะคือค่าขนต่อระยะทาง</p><div class="etable"><div class="eth"><span>ประเภท</span><span>ราคาฐาน</span><span>เทอะทะ</span></div>`
-    + ECATS.filter(c => !ECAT[c].own && !ECAT[c].people).map(c => `<div class="etr" data-c="${c}"><span><i style="background:${ECAT[c].col}"></i><input type="text" data-f="cname" maxlength="60" value="${esc(ECAT[c].name)}"></span><input type="number" data-f="cv" min="0.05" max="200" step="0.1" value="${ECAT[c].v}"><input type="number" data-f="cbulk" min="0.01" max="10" step="0.05" value="${ECAT[c].bulk}"></div>`).join('')
-    + `</div><div class="btns"><button type="button" class="btn" data-a="creset">คืนค่าตั้งต้นทุกประเภท</button></div>`
-    + `<h4>ประเภทที่เพิ่มเอง</h4>` + (ECO.ucats.length ? '' : `<p class="note">ยังไม่มี เพิ่มประเภทแล้วย้ายสินค้าเข้ามาได้จากแท็บสินค้า</p>`)
+  const base = ECATS.filter(c => !ECAT[c].own && !ECAT[c].people);
+  return `<p class="note" style="margin-top:0">ราคาฐานคือราคาของหนึ่งหน่วยเมื่อของพอดีกับที่ต้องการ ความเทอะทะคือค่าขนต่อระยะทาง ชนิดตลาดกำหนดว่าราคาขึ้นได้สูงแค่ไหนเมื่อของขาด และคนซื้อน้อยลงแค่ไหนเมื่อของแพง: ของจำเป็นขึ้นได้ถึง 6 เท่าและคนยังซื้อ ของทั่วไปถึง 3 เท่า ของฟุ่มเฟือยราคาแกว่งแรงถึง 3 เท่าแต่คนซื้อน้อยลงมากที่สุดเมื่อแพง เมืองที่ของล้นขายได้ต่ำสุดราว 0.25 ถึง 0.3 เท่า</p>`
+    + efold('fcat', 'ราคาฐานและความเทอะทะ', base.length + ' ประเภท', `<div class="etable gcat"><div class="eth"><span>ประเภท</span><span>ราคาฐาน</span><span>เทอะทะ</span><span>ชนิดตลาด</span></div>`
+    + base.map(c => `<div class="etr" data-c="${c}"><span><i style="background:${ECAT[c].col}"></i><input type="text" data-f="cname" maxlength="60" value="${esc(ECAT[c].name)}"></span><input type="number" data-f="cv" min="0.05" max="200" step="0.1" value="${ECAT[c].v}"><input type="number" data-f="cbulk" min="0.01" max="10" step="0.05" value="${ECAT[c].bulk}"><select data-f="cel" title="${esc(eCls(c).why)}">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[c].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></div>`).join('')
+    + `</div><div class="btns"><button type="button" class="btn" data-a="creset">คืนค่าตั้งต้นทุกประเภท</button></div>`, true)
+    + efold('fucat', 'ประเภทที่เพิ่มเอง', ECO.ucats.length ? ECO.ucats.length + ' ประเภท' : 'ยังไม่มี', (ECO.ucats.length ? '' : `<p class="note">ยังไม่มี เพิ่มประเภทแล้วย้ายสินค้าเข้ามาได้จากแท็บสินค้า</p>`)
     + ECO.ucats.map(u => `<div class="eform" data-u="${u.id}"><div class="erow"><input type="color" data-f="ucol" value="${u.col}" aria-label="สีของประเภท"><input type="text" data-f="uname" maxlength="60" value="${esc(u.name)}" style="flex:1"></div>`
-      + `<div class="erow"><label>ราคาฐาน <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>เทอะทะ <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>ต้องการต่อหัว <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label></div>`
+      + `<div class="erow"><label>ราคาฐาน <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>เทอะทะ <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>ต้องการต่อหัว <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label><label>ชนิดตลาด <select data-f="uel">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[u.id].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label title="ของพื้นฐาน: ขาดแล้วความเป็นอยู่ลดมาก และคนที่ไม่มั่งคั่งชอบของในรัฐ"><input type="checkbox" data-f="ubasic"${u.basic ? ' checked' : ''}> นับเป็นของพื้นฐาน</label></div>`
-      + `<div class="tr w">${u.made ? `สินค้าโรงงาน: ผลิตจากวัตถุดิบตามสูตรใน "สูตรของโรงงาน" ด้านล่าง ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} หน่วย` : `วัตถุดิบ: มีสินค้า ${EGOODS.filter(g => g.cat === u.id).length} ชนิด ย้ายสินค้าเข้ามาได้จากแท็บสินค้า`} ความต้องการต่อหัวเทียบกับธัญพืชซึ่งเท่ากับ 1 ถ้าใส่ 0 จะไม่มีเมืองใดซื้อ</div><div class="btns"><button type="button" class="btn" data-a="udel">ลบประเภทนี้</button></div></div>`).join('')
+      + `<div class="tr w">${u.made ? `สินค้าโรงงาน: ผลิตจากวัตถุดิบตามสูตรใน "สูตรของโรงงาน" ด้านล่าง ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} หน่วย` : `วัตถุดิบ: มีสินค้า ${EGOODS.filter(g => g.cat === u.id).length} ชนิด ย้ายสินค้าเข้ามาได้จากแท็บสินค้า`} ความต้องการต่อหัวเทียบกับธัญพืชซึ่งเท่ากับ 1 ถ้าใส่ 0 จะไม่มีเมืองใดซื้อ</div><div class="btns"><button type="button" class="btn" data-a="udel">ลบประเภทนี้</button></div></div>`).join(''), true)
     + `<div class="btns"><button type="button" class="btn" data-a="unew"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มประเภทวัตถุดิบ</button><button type="button" class="btn" data-a="unewm"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มสินค้าโรงงานและสูตรใหม่</button></div>`;
 }
 // the workshops' recipes: what a head turns out at full supply, and what one load takes
 function ecoWorkHTML() {
-  let h = `<h4 id="ecoWorkHead">สูตรของโรงงาน</h4><p class="note" style="margin-top:0">โรงงานในเมืองเปลี่ยนวัตถุดิบเป็นสินค้าโรงงาน หนึ่งหน่วยที่ผลิตใช้วัตถุดิบตามสูตร วัตถุดิบเลือกได้จากทุกประเภทที่ไม่ใช่สินค้าโรงงาน รวมประเภทที่เพิ่มเอง เมืองที่วัตถุดิบไม่ครบผลิตได้ตามส่วนที่หาได้</p>`;
+  let h = `<h4 id="ecoWorkHead">สูตรของโรงงาน <small>${EMADEC.length} สูตร</small></h4><div class="btns">${foldBtns('w:')}</div><p class="note" style="margin-top:0">โรงงานในเมืองเปลี่ยนวัตถุดิบเป็นสินค้าโรงงาน หนึ่งหน่วยที่ผลิตใช้วัตถุดิบตามสูตร วัตถุดิบเลือกได้จากทุกประเภทที่ไม่ใช่สินค้าโรงงาน รวมประเภทที่เพิ่มเอง เมืองที่วัตถุดิบไม่ครบผลิตได้ตามส่วนที่หาได้</p>`;
   for (const m of EMADEC) {
     const w = EWORK[m], ins = Object.entries(w.in), free = ERAW.filter(c => !(c in w.in));
-    h += `<div class="eform" data-w="${m}"><div class="erow"><b><i class="sdot" style="background:${ECAT[m].col}"></i>${esc(ECAT[m].name)}</b><label>ผลิตต่อหัวเมื่อของครบ <input type="number" data-f="wbase" min="0.001" max="5" step="0.005" value="${w.base}"></label></div>`
+    const sub = 'ผลิต ' + w.base + ' ต่อหัว · ใช้ ' + ins.map(([c, q]) => esc(ECAT[c].name) + ' ' + q).join(', ') + (ECO.work[m] ? ' · แก้แล้ว' : '');
+    h += efold('w:' + m, `<i class="sdot" style="background:${ECAT[m].col}"></i>${esc(ECAT[m].name)}`, sub, `<div class="eform" data-w="${m}"><div class="erow"><label>ผลิตต่อหัวเมื่อของครบ <input type="number" data-f="wbase" min="0.001" max="5" step="0.005" value="${w.base}"></label></div>`
       + ins.map(([c, q]) => `<div class="erow" data-i="${c}"><span style="flex:1"><i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}</span><label>ใช้ <input type="number" data-f="win" min="0.001" max="20" step="0.05" value="${q}"> ต่อหน่วย</label>${ins.length > 1 ? '<button type="button" class="btn warn" data-a="wdel">เอาออก</button>' : ''}</div>`).join('')
-      + `<div class="btns">${free.length && ins.length < 8 ? `<select data-f="wadd"><option value="">เพิ่มวัตถุดิบ</option>${free.map(c => `<option value="${c}">${esc(ECAT[c].name)}</option>`).join('')}</select>` : ''}${ECO.work[m] ? '<button type="button" class="btn" data-a="wreset">คืนสูตรตั้งต้น</button>' : ''}${ECAT[m].own ? '<span class="lbl">สินค้าโรงงานที่เพิ่มเอง แก้ชื่อ ราคา และความต้องการได้ที่ "ประเภทที่เพิ่มเอง" ด้านบน</span>' : ''}</div></div>`;
+      + `<div class="btns">${free.length && ins.length < 8 ? `<select data-f="wadd"><option value="">เพิ่มวัตถุดิบ</option>${free.map(c => `<option value="${c}">${esc(ECAT[c].name)}</option>`).join('')}</select>` : ''}${ECO.work[m] ? '<button type="button" class="btn" data-a="wreset">คืนสูตรตั้งต้น</button>' : ''}${ECAT[m].own ? '<span class="lbl">สินค้าโรงงานที่เพิ่มเอง แก้ชื่อ ราคา และความต้องการได้ที่ "ประเภทที่เพิ่มเอง" ด้านบน</span>' : ''}</div></div>`, !!ECAT[m].own, 'sm');
   }
   return h;
 }
 // every number the model runs on, for the owner to rule on
 function ecoTuneHTML() {
-  let h = '', grp = '';
-  for (const [k, z] of Object.entries(ETUNE)) {
-    if (z[5] !== grp) { if (grp) h += '</div>'; grp = z[5]; h += `<h4>${grp}</h4><div class="etune">`; }
-    const v = TU(k), ch = ECO.tune[k] != null;
-    h += `<label class="etu${ch ? ' ch' : ''}"><span>${z[4]}</span><input type="number" data-f="tune" data-k="${k}" min="${z[1]}" max="${z[2]}" step="${z[3]}" value="${v}"><em>${ch ? 'ตั้งต้น ' + z[0] : ''}</em></label>`;
+  const G = new Map(); for (const [k, z] of Object.entries(ETUNE)) { if (!G.has(z[5])) G.set(z[5], []); G.get(z[5]).push([k, z]); }
+  let h = `<div class="btns" style="margin:0 0 4px">${foldBtns('t:')}</div>`;
+  for (const [grp, L] of G) {
+    const n = L.filter(([k]) => ECO.tune[k] != null).length;
+    h += efold('t:' + grp, esc(grp), L.length + ' ค่า' + (n ? ' · แก้แล้ว ' + n : ''), `<div class="etune">` + L.map(([k, z]) => { const v = TU(k), ch = ECO.tune[k] != null;
+      return `<label class="etu${ch ? ' ch' : ''}"><span>${z[4]}</span><input type="number" data-f="tune" data-k="${k}" min="${z[1]}" max="${z[2]}" step="${z[3]}" value="${v}"><em>${ch ? 'ตั้งต้น ' + z[0] : ''}</em></label>`; }).join('') + `</div>`, false, 'sm');
   }
-  return h + `</div><div class="btns"><button type="button" class="btn" data-a="treset"${Object.keys(ECO.tune).length ? '' : ' disabled'}>คืนค่าตั้งต้นทุกตัว</button></div>`
+  return h + `<div class="btns"><button type="button" class="btn" data-a="treset"${Object.keys(ECO.tune).length ? '' : ' disabled'}>คืนค่าตั้งต้นทุกตัว</button></div>`
     + `<p class="note">ตัวเลขที่ไม่อยู่ในหน้านี้อยู่ที่แท็บอื่น: ราคาฐานและความเทอะทะอยู่ที่หมวดและราคา ความต้องการต่อหัวของประเภทที่เพิ่มเองอยู่ที่เดียวกัน อัตราแลกเงินอยู่ที่รัฐ ค่าที่ยังแก้จากหน้าจอไม่ได้คือความต้องการต่อหัวของประเภทตั้งต้นและผลผลิตต่อช่องของสินค้าตามลอร์เกรสแลนด์</p>`;
 }
 function ecoCapHTML(s) {                            // the city a socialist state gathers and hands out through
@@ -465,7 +492,7 @@ function ecoStatesHTML() {
 function ecoGdp() {
   const E = ECON; if (!E) return [];
   return E.cities.map((c, k) => {
-    let g = 0; for (const cat of ECATS) { const mk = E.MK[k][cat]; if (mk) g += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * (1 + orgVal(c, cat)); }
+    let g = 0; for (const cat of ECATS) { const mk = E.MK[k][cat]; if (mk) g += (mk[0] - (E.prod[k].get(cat + ':stock') || 0)) * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat) * (1 + orgVal(c, cat)); }   // v0.23.0: what came out of store was counted the year it was made
     for (const m in E.plan[k] || {}) { const out = E.prod[k].get(madeId(m, c.zone)) || 0; for (const [cat, q] of Object.entries(EWORK[m].in)) g -= out * q * (E.P1[k][cat] || 1) * ECAT[cat].v; }   // what the workshops used up is not counted twice
     return { c, gdp: Math.max(0, g) * ECO.central.per, people: Math.max(1, Math.round(c.pop * ECO.unit)), s: ECOX.byKey.get(c.st) || null, short: Object.keys(c.short || {}).length };
   });
@@ -557,9 +584,9 @@ $('ecobody').addEventListener('click', e => {
 $('ecobody').addEventListener('input', e => { if (e.target.dataset.f === 'pct') { const v = $('ecoPctV'); if (v) v.textContent = e.target.value + '%'; } });
 $('ecobody').addEventListener('change', e => {
   const el = e.target, f = el.dataset.f; if (!f || !editable) return; const g = ecoSel && ecoGood(ecoSel), num = +el.value;
-  if (g && ['name', 'cat', 'pct', 'off', 'far'].includes(f)) {
+  if (g && ['name', 'cat', 'pct', 'off', 'far', 'pv'].includes(f)) {
     const o = g.custom ? ECO.custom.find(x => x.id === g.id) : ecoOver(g.id);
-    if (f === 'name') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cat') o.cat = el.value; else if (f === 'pct') o.pct = clamp(num / 100, 0, 3); else o[f] = el.checked ? 1 : 0;
+    if (f === 'name') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cat') o.cat = el.value; else if (f === 'pct') o.pct = clamp(num / 100, 0, 3); else if (f === 'pv') { if (!(num > 0) || num === g.pv0) delete o.pv; else o.pv = clamp(num, 0.05, 20); } else o[f] = el.checked ? 1 : 0;
   } else if (g && g.terms && el.closest('.eterm')) {
     const t = ecoTermsOf(g)[+el.closest('.eterm').dataset.k]; if (!t) return;
     if (f === 'src') { if (el.value === 'g') t.on = 'g'; else { t.on = el.value; for (const k of ['f', 'r', 'l', 'o', 'm', 'c']) delete t[k]; t.rate = 0.25; } }
@@ -574,10 +601,10 @@ $('ecobody').addEventListener('change', e => {
     else return;
   } else if (el.closest('[data-u]')) {
     const u = ECO.ucats.find(x => x.id === el.closest('[data-u]').dataset.u); if (!u) return;
-    if (f === 'ubasic') { if (el.checked) u.basic = 1; else delete u.basic; } else if (f === 'uname') u.name = el.value.trim().slice(0, 60) || u.name; else if (f === 'ucol' && HEXC.test(el.value)) u.col = el.value; else if (f === 'uv' && num > 0) u.v = clamp(num, 0.05, 200); else if (f === 'ubulk' && num > 0) u.bulk = clamp(num, 0.01, 10); else if (f === 'uneed' && num >= 0) u.need = clamp(num, 0, 5);
+    if (f === 'ubasic') { if (el.checked) u.basic = 1; else delete u.basic; } else if (f === 'uel' && ECLASS[el.value]) u.el = el.value; else if (f === 'uname') u.name = el.value.trim().slice(0, 60) || u.name; else if (f === 'ucol' && HEXC.test(el.value)) u.col = el.value; else if (f === 'uv' && num > 0) u.v = clamp(num, 0.05, 200); else if (f === 'ubulk' && num > 0) u.bulk = clamp(num, 0.01, 10); else if (f === 'uneed' && num >= 0) u.need = clamp(num, 0, 5);
   } else if (el.closest('[data-c]')) {
     const c = el.closest('[data-c]').dataset.c, o = ECO.cats[c] || (ECO.cats[c] = {});
-    if (f === 'cname') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cv' && num > 0) o.v = clamp(num, 0.05, 200); else if (f === 'cbulk' && num > 0) o.bulk = clamp(num, 0.01, 10);
+    if (f === 'cname') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cv' && num > 0) o.v = clamp(num, 0.05, 200); else if (f === 'cbulk' && num > 0) o.bulk = clamp(num, 0.01, 10); else if (f === 'cel' && ECLASS[el.value]) { if (el.value === (ECLS0[c] || 'norm')) delete o.el; else o.el = el.value; }
   } else if (el.closest('[data-s]')) {
     const s = ECO.states.find(x => x.id === el.closest('[data-s]').dataset.s); if (!s) return;
     if (f === 'sname') s.name = el.value.trim().slice(0, 60) || s.name; else if (f === 'scolor' && HEXC.test(el.value)) s.color = el.value; else if (f === 'ssys' && ESYS[el.value]) s.sys = el.value; else if (f === 'scur') s.cur = el.value.trim().slice(0, 30); else if (f === 'srate' && num > 0) s.rate = clamp(num, 0.01, 1000); else if (f === 'scap') s.cap = el.value;
@@ -671,7 +698,7 @@ function clLoad(b) {
 async function clSaveNow() { if (!ENV.db || !clLoaded || !clDirty || clSaving) return; clSaving = true; clDirty = false; try { await ENV.db.doc('map/climate').set(clSerial()); } catch (err) { clDirty = true; } clSaving = false; if (clDirty) clSaveNow(); }
 function clChanged() { CL_DIRTY = true; CL_BK = null; clDirty = true; clearTimeout(clT); clT = setTimeout(clSaveNow, ENV.saveDelay || 500); sideNote('clim'); scheduleEcon(200); renderClimCard(); requestDraw(); }
 SIDE.clim = { last: '', undo: [], redo: [], ser: () => JSON.stringify(clSerial()), load: b => { clLoad(b); clDirty = true; clearTimeout(clT); clT = setTimeout(clSaveNow, 300); scheduleEcon(200); renderClimCard(); requestDraw(); } };
-if (ENV.db) ENV.db.doc('map/climate').onSnapshot(s => { if (clLoaded && (clDirty || clSaving)) return false; const had = clLoaded; clLoaded = true; clLoad(s && s.exists ? s.data() : null); sideSeen('clim'); scheduleEcon(had ? 200 : 450); if (had) { renderClimCard(); requestDraw(); } return true; }); else clLoaded = true;
+if (ENV.db) ENV.db.doc('map/climate').onSnapshot(s => { if (clLoaded && (clDirty || clSaving)) return false; if (typeof simBusy === 'function' && simBusy()) return false; const had = clLoaded; clLoaded = true; clLoad(s && s.exists ? s.data() : null); sideSeen('clim'); scheduleEcon(had ? 200 : 450); if (had) { renderClimCard(); requestDraw(); } return true; }); else clLoaded = true;
 function clInputs() { for (const [k, , , id] of CLSET) { $(id).value = CLO.set[k] != null ? CLO.set[k] : ''; $(id).placeholder = BLANK && CLB.mean && (k === 'w' || k === 's') ? Math.round(CLB.mean[k]) : k === 'lat0' ? Math.round(CLLAT[0]) : k === 'lat1' ? Math.round(CLLAT[1]) : k === 'wa' ? 0.35 : clSet(k); } $('clWind').value = CLO.set.wind || ''; }
 for (const [k, lo, hi, id] of CLSET) $(id).onchange = () => { if (!editable) return; const v = $(id).value.trim(); if (v === '' || !Number.isFinite(+v)) delete CLO.set[k]; else CLO.set[k] = clamp(+v, lo, hi); clInputs(); clChanged(); };
 function clPaintAt(e) {

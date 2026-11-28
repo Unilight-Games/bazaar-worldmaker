@@ -83,7 +83,7 @@ const EPOL = {
 };
 const EPOL_SYS = { trad: ['aust'], feud: ['tariff', 'aust'], merc: ['tariff', 'subst', 'subsidy'], cap: ['dev', 'subsidy', 'tour'], soc: ['subst', 'aust', 'tariff'], anar: [] };
 const EPOL_COST = { tariff: [3, 0], subsidy: [0, 0.02], dev: [4, 0], subst: [0, 0.02], aust: [6, 0], tour: [0, 0.01] };   // at full strength: points of well-being lost, share of the city's income spent
-const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
+const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
 ECO.regime = {}; ECO.demo = {};
 let SOC = null;
 
@@ -165,7 +165,7 @@ function socApply(rows) {
   // each state's books in goods, at the buyer's price; and what a greater neighbour squeezed out of a smaller one
   for (const f of E.flows) {
     if (f.cat === 'labor') continue; const ra = rows[f.from], rb = rows[f.to], A = ra.s, B = rb.s; if (A === B) continue;
-    let v = f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+    let v = f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
     if (A && B && A.sys !== 'anar' && B.sys !== 'anar' && (A.rel[B.id] || B.rel[A.id]) !== 'ally' && socTouch(A.id, B.id)) {
       const ga = pressPow(A, book(A)), gb = pressPow(B, book(B));   // v0.19.0: the army's strength where both have one (29w), else the economy's size
       if (gb > ga && ga > 0) { const x = clamp(TU('pressStep') * Math.log2(gb / ga), 0, TU('pressMax')) * v; ra.inc -= x; rb.inc += x; v -= x; const ba = book(A), bb = book(B); ba.lost += x; bb.won += x; ba.sq.set(B.id, (ba.sq.get(B.id) || 0) + x); }
@@ -214,7 +214,8 @@ function socApply(rows) {
     if (pen >= 0.5) r.wellWhy.push(['รัฐขาดดุลการค้าหนัก', -pen]); if (bon >= 0.5) r.wellWhy.push(['รัฐค้าสมดุล', bon]);
     const tw = r.trvWell || 0; if (tw >= 0.5) r.wellWhy.push(['เดินทางแสวงบุญได้สะดวก', tw]);
     const cw = r.c.fx ? r.c.fx.well : 0; if (cw) r.wellWhy.push(['ชนิดและคุณลักษณะของชุมชน', cw]);   // v0.18.5 (29k)
-    r.well = clamp(r.well0 - pen + bon + tw + cw, 0, 100);
+    const fw = typeof foodWell === 'function' ? foodWell(r) : 0; if (Math.abs(fw) >= 0.1) r.wellWhy.push([fw > 0 ? 'อาหารหลากหลาย' : 'อาหารซ้ำซาก', fw]);   // v0.23.0 (29zf)
+    r.well = clamp(r.well0 - pen + bon + tw + cw + fw, 0, 100);
     r.sur = b && b.net > 0 && b.out > 0 ? b.net * r.exX / b.out : 0;                                 // the city's part of its state's surplus
   });
   // people on the move
@@ -285,6 +286,13 @@ function fxPlan(E) {
 }
 const __ecSoc = econCompute;
 econCompute = function () {
+  // v0.23.0: in the years worked out on the way to another (29zl), a state answers last year's books in one working, as a
+  // treasury would, and this year's books are kept for the next: half the time a year, the same answer a year late
+  if (typeof simLag !== 'undefined' && simLag) {
+    POL = simLag.pol || null; FXS = simLag.fx || null; HARVL = simLag.lab || null;
+    try { const E = __ecSoc(); E.pol = POL; E.fx = FXS; E.harvL = HARVL; simLag.next = { pol: polPlan(E), fx: fxPlan(E), lab: E.harvN || null }; return E; }
+    finally { POL = null; FXS = null; HARVL = null; }
+  }
   POL = null; FXS = null; HARVL = null; let E = __ecSoc();
   const plan = polPlan(E), fx = fxPlan(E), lab = E.harvN && (plan || fx || harvMoved(E)) ? E.harvN : null;   // the hands on the land counted by class (v0.15.0) go into the second working
   if (plan || fx || lab) { POL = plan; FXS = fx; HARVL = lab; try { E = __ecSoc(); E.pol = plan; E.fx = fx; E.harvL = lab; } finally { POL = null; FXS = null; HARVL = null; } }
@@ -455,7 +463,7 @@ function socRich(cities, prod) {                     // before the year's trade:
   const dom = new Map();
   cities.forEach((c, k) => { const key = c.sto ? c.sto.id : '@' + k; let s = dom.get(key); if (!s) dom.set(key, s = new Set()); for (const [id, v] of prod[k]) if (v > 0.05) s.add(catOf(id)); });
   cities.forEach((c, k) => {
-    let rent = 0; for (const [id, v] of prod[k]) { const cat = catOf(id); if (ECAT[cat]) rent += v * ECAT[cat].v; }
+    let rent = 0; for (const [id, v] of prod[k]) { const cat = catOf(id); if (ECAT[cat]) rent += v * ECAT[cat].v * pvOf(id); }
     const made = c.pop * EIND[c.ki] * 0.5 * (c.work || 1), sp = classSplit(c, { rent, made, comm: 0.03 * (rent + made), slave: 0, surplus: 0 });
     c.rich0 = sp.w.hi + sp.w.mid; c.dom = dom.get(c.sto ? c.sto.id : '@' + k);
   });
@@ -464,7 +472,7 @@ function classApply(rows) {
   const E = ECON; if (!E || !rows.length) return rows; const per = ECO.central.per, S = SLAVE;
   rows.forEach((r, k) => {
     const c = r.c; let rent = 0;
-    for (const cat of ERAW) { const mk = E.MK[k][cat]; if (mk && ECAT[cat]) rent += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v; }
+    for (const cat of ERAW) { const mk = E.MK[k][cat]; if (mk && ECAT[cat]) rent += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat); }
     rent *= per; const made = Math.max(0, r.gdp - rent), held = r.slave ? r.slave.held : 0;
     const slaveInc = held && S ? held * S.mean * TU('slaveGain') * (r.slave.law === 'pat' ? 0.6 : 1) : 0, other = r.inc - r.gdp - slaveInc;
     const free = Math.max(1, r.people - held), H = classHeads(c, free, held, r.metB);
@@ -588,7 +596,7 @@ ecoStatesHTML = function () {
       + `<div class="ssec"><h5>ชื่อ สี และเงิน</h5><div class="erow"><input type="color" data-f="scolor" value="${s.color}" aria-label="สีของรัฐ"${dis}><input type="text" data-f="sname" maxlength="60" value="${esc(s.name)}" style="flex:1"${dis}></div>`
       + (typeof coinStateForm === 'function' && s.sys !== 'anar' ? coinStateForm(s) : '') + `</div>`
       + `<div class="ssec"><h5>ระบอบและกฎหมาย</h5>` + (!anar && typeof govStateForm === 'function' ? govStateForm(s) : '') + ecoIn('ระบอบเศรษฐกิจ', sel('ssys', ESYS, s.sys)) + `<div class="tr w">${ESYS[s.sys][1]}</div>`
-      + (anar ? `<div class="tr w">แรงงานทาส: ดินแดนที่ไม่มีรัฐค้าทาสเสรีเสมอ</div>` : ecoIn('แรงงานทาส', sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>`)
+      + (anar ? `<div class="tr w">แรงงานทาส: ดินแดนที่ไม่มีรัฐค้าทาสเสรีเสมอ</div>` : ecoIn('แรงงานทาส', sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>` + (typeof raidStateHTML === 'function' ? raidStateHTML(s) : '') + ((s.slave || 'abol') !== 'abol' && typeof ESBUY !== 'undefined' ? ecoIn('ผู้ซื้อทาสได้', sel('ssbuy', ESBUY, s.sbuy || 'auto')) + `<div class="tr w">${ESBUY[s.sbuy || 'auto'][1]}${!s.sbuy ? ' ตอนนี้: ' + ESBUY[slaveBuyers(s)][0] : ''}</div>` : ''))
       + (s.sys === 'soc' ? ecoCapHTML(s) : '') + `</div>`
       + (anar ? '' : `<div class="ssec"><h5>ผู้คนและการทำงาน</h5>` + ecoIn('คนย้ายเข้ากระจายตัว', sel('sspread', ESPREAD, s.spread || 'nat')) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
         + ecoIn('ระเบียบงานของโรงงาน', sel('sreg', EREG, s.reg || 'shift')) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} เมืองที่ตั้งระเบียบของตัวเองในการ์ดเมืองใช้ของตัวเอง</div></div>`)

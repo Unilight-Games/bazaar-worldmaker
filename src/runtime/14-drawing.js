@@ -133,18 +133,61 @@ function drawNames(c, px, withLabels, withCities) {
 }
 const citiesShown = () => showNames || mode === 'city' || mode === 'route' || mode === 'trade' || mode === 'climate';
 const labelsShown = () => showNames || mode === 'label';
-let rq = 0;
-function requestDraw() { if (!rq) rq = requestAnimationFrame(() => { rq = 0; draw(); }); }
+let rq = 0, rqFull = false, rqBox = null;
+// v0.23.0: a brush stroke redraws only the part of the map it touched. Every redraw used to paint the whole map, and most of
+// its cost is the painting of pixels, not the drawing code; with the redraw held to a box around the brush the cost falls
+// with the box's area. requestDraw() still asks for the whole map, and a whole-map request in the same frame wins.
+// requestDrawBox takes map units; anything that changes far from the brush (a name that moves) is put right by the whole
+// redraw each stroke ends with.
+function requestDraw() { rqFull = true; drawKick(); }
+function requestDrawBox(x0, y0, x1, y1) {
+  if (!rqFull) { if (!rqBox) rqBox = [x0, y0, x1, y1]; else { rqBox[0] = Math.min(rqBox[0], x0); rqBox[1] = Math.min(rqBox[1], y0); rqBox[2] = Math.max(rqBox[2], x1); rqBox[3] = Math.max(rqBox[3], y1); } }
+  drawKick();
+}
+// the box around some hexes, and around the brush where the pointer is now and where it was last time
+let drawNearLast = null;
+function requestDrawHexes(ids, mx, my, size, margin) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const m = (margin || 3) * R;
+  for (const i of ids || []) { if (CX[i] - m < x0) x0 = CX[i] - m; if (CY[i] - m < y0) y0 = CY[i] - m; if (CX[i] + m > x1) x1 = CX[i] + m; if (CY[i] + m > y1) y1 = CY[i] + m; }
+  if (mx != null) { const r = (Math.max(1, size || 1) + 1.5) * DY; const b = [mx - r, my - r, mx + r, my + r]; if (drawNearLast) requestDrawBox(...drawNearLast); drawNearLast = b; requestDrawBox(...b); }
+  if (x0 <= x1) requestDrawBox(x0, y0, x1, y1); else if (mx == null) requestDraw();
+}
+// v0.23.0: while the map is dragged, pinched or wheeled, each frame moves a picture of the last whole frame instead of drawing
+// the map again; the whole map is drawn once the hand stops (a wheel stops counting 160 ms after its last turn)
+let wheelUntil = 0, snapCv = null, snapOn = false, lastView = null;
+const viewGesture = () => !!((act && act.k === 'pan') || pinch || performance.now() < wheelUntil);
+function drawKick() {
+  if (rq) return;
+  rq = requestAnimationFrame(() => {
+    rq = 0; let full = rqFull || !rqBox; const b = rqBox; rqFull = false; rqBox = null;
+    if (viewGesture() && lastView) {
+      if (!snapOn) { if (!snapCv) snapCv = document.createElement('canvas'); snapCv.width = cv.width; snapCv.height = cv.height; snapCv.getContext('2d').drawImage(cv, 0, 0); snapCv.v = lastView; snapOn = true; }
+      const v0 = snapCv.v, k = view.s / v0.s; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f1114'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(k, 0, 0, k, dpr * (view.x - k * v0.x), dpr * (view.y - k * v0.y)); ctx.drawImage(snapCv, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); return;
+    }
+    if (snapOn) { snapOn = false; full = true; }
+    if (!lastView || lastView.s !== view.s || lastView.x !== view.x || lastView.y !== view.y) full = true;
+    if (full) { draw(); return; }
+    const W = cv.width, H = cv.height, sx0 = Math.max(0, Math.floor(dpr * (view.x + b[0] * view.s)) - 2), sy0 = Math.max(0, Math.floor(dpr * (view.y + b[1] * view.s)) - 2);
+    const sx1 = Math.min(W, Math.ceil(dpr * (view.x + b[2] * view.s)) + 2), sy1 = Math.min(H, Math.ceil(dpr * (view.y + b[3] * view.s)) + 2);
+    if (sx1 <= sx0 || sy1 <= sy0) return;
+    if ((sx1 - sx0) * (sy1 - sy0) > 0.6 * W * H) { draw(); return; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.clip();
+    try { draw(); } finally { ctx.restore(); }
+  });
+}
 function draw() {
+  lastView = { s: view.s, x: view.x, y: view.y };
+  const __P = window.MME_PROF, __pp = __P ? (k => { const t = performance.now(); __P[k] = (__P[k] || 0) + t - __P.__t; __P.__t = t; }) : () => {}; if (__P) __P.__t = performance.now();   // v0.23.0: time by part when the page asks (window.MME_PROF = {})
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f1114'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y);
-  if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, G.w, G.h);
-  if (layerUsed) { ctx.drawImage(layer, 0, 0, G.w, G.h); if (typeof detailDraw === 'function') detailDraw(ctx); }
-  if (drawOverGround) drawOverGround(ctx, G.w, G.h, true);
+  if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, G.w, G.h); __pp('base');
+  if (layerUsed) { ctx.drawImage(layer, 0, 0, G.w, G.h); if (typeof detailDraw === 'function') detailDraw(ctx); } __pp('layer');
+  if (drawOverGround) drawOverGround(ctx, G.w, G.h, true); __pp('overGround');
   const px = 1 / view.s, panning = act && act.k === 'pan';
   if (mode === 'climate') drawClimate(ctx, px);
   if ((mode === 'view' || mode === 'climate') && hot >= 0) { ctx.beginPath(); hexPath(ctx, hot, 1); ctx.lineWidth = 2.2 * px; ctx.strokeStyle = 'rgba(255,240,200,.95)'; ctx.stroke(); }
-  if (mode === 'terrain' && cursor && !panning && !pinch) {
+  if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null)) {
     const h = hexAt(cursor[0], cursor[1]);
     if (h >= 0) {
       ctx.beginPath(); for (const i of brush(h, bsize)) hexPath(ctx, i, 1);
@@ -183,16 +226,16 @@ function draw() {
     ctx.beginPath(); hexPath(ctx, t, 1); ctx.lineWidth = 2 * px; ctx.strokeStyle = ok ? 'rgba(207,169,94,.95)' : 'rgba(230,90,70,.95)'; ctx.stroke();
     if (ok) drawStanther(ctx, t, 0.85);
   }
-  drawLoosePoints(ctx, px);
+  drawLoosePoints(ctx, px); __pp('modes');
   if (mode === 'trade') ctx.globalAlpha = 0.45;
-  drawRoutes(ctx, px, liveRoute()); ctx.globalAlpha = 1;
-  drawTrade(ctx, px, true);
+  drawRoutes(ctx, px, liveRoute()); ctx.globalAlpha = 1; __pp('routes');
+  drawTrade(ctx, px, true); __pp('trade');
   drawHandles(ctx, px);
-  drawFixes(ctx, px);
+  drawFixes(ctx, px); __pp('handles');
   if (mode === 'info' && isel && isel.t === 'hex') { ctx.beginPath(); hexPath(ctx, isel.h, 1); ctx.lineWidth = 2.2 * px; ctx.strokeStyle = 'rgba(255,214,120,.95)'; ctx.stroke(); }
   LBL.clear(); LBX.clear();
-  if (drawUnderNames) { drawUnderNames(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; }
-  drawNames(ctx, px, labelsShown(), citiesShown());
-  if (drawOnTop) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; drawOnTop(ctx, px); }
+  if (drawUnderNames) { drawUnderNames(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; } __pp('underNames');
+  drawNames(ctx, px, labelsShown(), citiesShown()); __pp('names');
+  if (drawOnTop) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; drawOnTop(ctx, px); } __pp('onTop');
 }
 

@@ -22,12 +22,16 @@ for (let id = 0; id < N; id++) {
 }
 const COS = [], SIN = [];
 for (let a = 0; a < 6; a++) { COS.push(Math.cos(a * Math.PI / 3)); SIN.push(Math.sin(a * Math.PI / 3)); }
-function hexPath(c, i, s) { c.moveTo(CX[i] + R * s, CY[i]); for (let a = 1; a < 6; a++) c.lineTo(CX[i] + R * s * COS[a], CY[i] + R * s * SIN[a]); c.closePath(); }
+// v0.23.0: the hexagon ends with a line back to its first corner, not closePath(). On a path of thousands of hexes Chrome's
+// closePath() cost grew with the path (three quarters of a state-painting stroke went into it); a fill closes each shape anyway.
+function hexPath(c, i, s) { const x = CX[i] + R * s, y = CY[i]; c.moveTo(x, y); for (let a = 1; a < 6; a++) c.lineTo(CX[i] + R * s * COS[a], CY[i] + R * s * SIN[a]); c.lineTo(x, y); }
 const BI = D.biome, ZO = D.zone, RV = D.river;   // one character per hex: the map as drawn
 // v0.22.0: on the English page the kinds of ground and of places a map brings with it (Gresland's own) take the English names of
 // the same codes; their notes stay as the map wrote them
 const enKinds = (o, def) => { if (window.MME_LANG !== 'en' || !o || !def) return o; const r = {}; for (const k in o) r[k] = def[k] ? { ...o[k], name: def[k].name } : o[k]; return r; };
 if (window.MME_LANG === 'en' && window.MME && MME.DEFAULTS) { D.biomes = enKinds(D.biomes, MME.DEFAULTS.biomes); D.pointKinds = enKinds(D.pointKinds, MME.DEFAULTS.pointKinds); }
+// v0.23.0: the steppe (the owner's ask, 28 Nov 2026) is a kind every map can paint, Gresland and the maps made before it too
+if (D.biomes && !D.biomes.x && window.MME && MME.DEFAULTS && MME.DEFAULTS.biomes && MME.DEFAULTS.biomes.x) D.biomes.x = { ...MME.DEFAULTS.biomes.x };
 const BIOME = D.biomes, ZONE = D.zones;
 const isW = b => b === 'S' || b === 'L' || b === 'i';
 const isSea = b => b === 'S' || b === 'i';            // the archipelago ('i') is shallow sea strewn with islets

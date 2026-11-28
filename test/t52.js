@@ -28,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const at = async (x, y) => T(([x, y]) => { const r = document.querySelector('#map').getBoundingClientRect(), v = MME.shell.cur.rt.test; return v.admAtScreen ? null : null; }, [x, y]);
   // find two screen points in different counties of the same state
   const pick = await T(() => { const t = MME.shell.cur.rt.test, cv = document.querySelector('#map'), r = cv.getBoundingClientRect(), st = MME.shell.cur.rt.state();
-    const seen = []; for (let y = 250; y < 820; y += 30) for (let x = 150; x < 1100; x += 30) { const m = t.screenToMap(x, y), ch = t.admAt(m[0], m[1]); if (ch && ch[1]) seen.push({ x, y, c: ch[1].id, d: ch[2] && ch[2].id, u: ch[1].up }); }
+    const seen = []; for (let y = 250; y < 820; y += 30) for (let x = 150; x < 1100; x += 30) { if (document.elementFromPoint(x, y) !== cv) continue; /* v0.23.0: a point under a panel is no click on the map */ const m = t.screenToMap(x, y), ch = t.admAt(m[0], m[1]); if (ch && ch[1]) seen.push({ x, y, c: ch[1].id, d: ch[2] && ch[2].id, u: ch[1].up }); }
     for (const a of seen) for (const b of seen) if (a.c !== b.c && a.u !== b.u && a.u && b.u) return [a, b]; return null; });
   ok(!!pick, 'two counties under different duchies found on screen');
   if (pick) {

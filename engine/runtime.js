@@ -38,12 +38,16 @@ for (let id = 0; id < N; id++) {
 }
 const COS = [], SIN = [];
 for (let a = 0; a < 6; a++) { COS.push(Math.cos(a * Math.PI / 3)); SIN.push(Math.sin(a * Math.PI / 3)); }
-function hexPath(c, i, s) { c.moveTo(CX[i] + R * s, CY[i]); for (let a = 1; a < 6; a++) c.lineTo(CX[i] + R * s * COS[a], CY[i] + R * s * SIN[a]); c.closePath(); }
+// v0.23.0: the hexagon ends with a line back to its first corner, not closePath(). On a path of thousands of hexes Chrome's
+// closePath() cost grew with the path (three quarters of a state-painting stroke went into it); a fill closes each shape anyway.
+function hexPath(c, i, s) { const x = CX[i] + R * s, y = CY[i]; c.moveTo(x, y); for (let a = 1; a < 6; a++) c.lineTo(CX[i] + R * s * COS[a], CY[i] + R * s * SIN[a]); c.lineTo(x, y); }
 const BI = D.biome, ZO = D.zone, RV = D.river;   // one character per hex: the map as drawn
 // v0.22.0: on the English page the kinds of ground and of places a map brings with it (Gresland's own) take the English names of
 // the same codes; their notes stay as the map wrote them
 const enKinds = (o, def) => { if (window.MME_LANG !== 'en' || !o || !def) return o; const r = {}; for (const k in o) r[k] = def[k] ? { ...o[k], name: def[k].name } : o[k]; return r; };
 if (window.MME_LANG === 'en' && window.MME && MME.DEFAULTS) { D.biomes = enKinds(D.biomes, MME.DEFAULTS.biomes); D.pointKinds = enKinds(D.pointKinds, MME.DEFAULTS.pointKinds); }
+// v0.23.0: the steppe (the owner's ask, 28 Nov 2026) is a kind every map can paint, Gresland and the maps made before it too
+if (D.biomes && !D.biomes.x && window.MME && MME.DEFAULTS && MME.DEFAULTS.biomes && MME.DEFAULTS.biomes.x) D.biomes.x = { ...MME.DEFAULTS.biomes.x };
 const BIOME = D.biomes, ZONE = D.zones;
 const isW = b => b === 'S' || b === 'L' || b === 'i';
 const isSea = b => b === 'S' || b === 'i';            // the archipelago ('i') is shallow sea strewn with islets
@@ -73,7 +77,7 @@ function setPair(key, on) {
   if (on) { HIDK.add(key); ED.hide[h]++; } else { HIDK.delete(key); ED.hide[h]--; }
   updPainted(h); return true;
 }
-const CODES = 'SLigsvchdtnfokjaewmpryuM';
+const CODES = 'SLigsvxchdtnfokjaewmpryuM';   // v0.23.0: x, the steppe
 const RK = {
   big: { name: 'แม่น้ำใหญ่', w: 4.0, s: 0 }, river: { name: 'แม่น้ำ', w: 2.5, s: 0 },
   stream: { name: 'ลำน้ำเล็ก', w: 1.5, s: 0 }, seasonal: { name: 'ลำน้ำตามฤดูกาล', w: 1.6, s: 1 },
@@ -94,7 +98,7 @@ const CK = {
 };
 
 // ---------- the renderer of repainted hexes: the same palette, noise and glyphs as the Python render of the map ----------
-const RCOL = { g: [167, 176, 110], s: [196, 184, 128], v: [187, 181, 108], c: [205, 185, 136], h: [146, 158, 108], d: [227, 199, 143], t: [183, 189, 172],
+const RCOL = { g: [167, 176, 110], s: [196, 184, 128], v: [187, 181, 108], x: [194, 174, 98], c: [205, 185, 136], h: [146, 158, 108], d: [227, 199, 143], t: [183, 189, 172],
   n: [235, 240, 243], f: [98, 126, 88], o: [118, 144, 90], k: [62, 76, 66], a: [78, 110, 74], e: [152, 170, 104], w: [106, 126, 92],
   m: [126, 144, 112], p: [172, 190, 114], M: [158, 144, 120], j: [60, 108, 64], i: [78, 118, 136], r: [164, 150, 82], y: [186, 158, 118], u: [206, 190, 86] };
 function vh(i, j, seed) {
@@ -159,6 +163,9 @@ function ground(c, i, b, trees) {
   } else if (b === 's' || b === 'g') {
     const col = b === 's' ? 'rgba(150,140,92,.55)' : 'rgba(122,136,80,.47)';
     for (const [x, y] of spots(i, b === 's' ? 3 : 2, 0.55, 5)) { seg(c, x - 1.7, y + 1.2, x - 0.4, y - 1.6, col, 2 / 3); seg(c, x + 0.4, y - 1.6, x + 1.7, y + 1.2, col, 2 / 3); }
+  } else if (b === 'x') {                          // v0.23.0: the steppe, short bunched grass in wide rows and a stone here and there
+    for (const [x, y] of spots(i, 4, 0.62, 23)) { seg(c, x - 1.2, y + 0.8, x - 0.2, y - 1.1, 'rgba(146,136,86,.6)', 2 / 3); seg(c, x + 0.2, y - 1.1, x + 1.2, y + 0.8, 'rgba(146,136,86,.6)', 2 / 3); seg(c, x, y + 0.9, x, y - 1.4, 'rgba(160,150,96,.55)', 0.5); }
+    if (vnoise(x0, y0, 7, 29) > 0.68) ell(c, x0 + R * 0.25, y0 + R * 0.2, 0.9, 0.6, 'rgba(130,120,100,.6)');
   } else if (b === 'c') { for (const [x, y] of spots(i, 3, 0.55, 7)) ell(c, x, y, 1.1, 1.1, 'rgba(150,132,92,.67)'); }
   else if (b === 'd') {
     const r = rng(i * 7 + 11);
@@ -404,6 +411,7 @@ const shown = r => !!showR[r.cls];
 // rivers crossed on the way from a hex to a neighbour: 1 any river, 2 a big one (a bridge, or a long way round)
 const REVK = [1, 0, 5, 4, 3, 2], BIGW = 3.2;
 const EX = new Uint8Array(N * 6);
+const EDGEC = new Float32Array(N * 6);              // v0.23.0: what a wall, a fence or a moat on the edge adds to crossing it (29zh)
 const nbIndex = (u, v) => { for (let k = 0; k < 6; k++) if (NB[u * 6 + k] === v) return k; return -1; };
 function segCross(ax, ay, bx, by, cx, cy, dx, dy) {
   const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
@@ -436,7 +444,7 @@ function buildCrossings() {
   for (const r of ED.rivers) { const d = RDER.get(r.id); if (d) markRun(d.q.map(p => p[0]), d.q.map(p => p[1]), !d.s && d.w >= BIGW); }
 }
 // the ground: what one hex of travel costs, against open grassland at 1
-const TC = { g: 1, s: 1, v: 1, h: 1.05, e: 1.1, p: 1.15, r: 1.1, y: 1.05, u: 1.6, c: 1.25, d: 1.8, t: 1.9, n: 2.6, f: 1.6, o: 1.5, k: 2.3, j: 2.7, w: 2.8, m: 2.6, a: 1.8, M: 1 };
+const TC = { g: 1, s: 1, v: 1, x: 1, h: 1.05, e: 1.1, p: 1.15, r: 1.1, y: 1.05, u: 1.6, c: 1.25, d: 1.8, t: 1.9, n: 2.6, f: 1.6, o: 1.5, k: 2.3, j: 2.7, w: 2.8, m: 2.6, a: 1.8, M: 1 };
 const NEARC = new Uint8Array(N);                    // within three hexes of a city: the ancient forest and the Florans' jungle are no barrier there
 function buildNearC() {
   NEARC.fill(0);
@@ -445,12 +453,13 @@ function buildNearC() {
 const RDH = new Uint8Array(N), RDE = new Set();     // the best road on each hex (4 railway, 3 royal, 2 laterite, 1 cart) and the edges roads cross
 const RAILE = new Set();                            // the edges a railway runs along
 // a railway's ground: flat land is cheap, every slope and soft ground is dear, a mountain is a tunnel and a big river a bridge
-const TCR = { g: 1, s: 1, v: 1, h: 1, e: 1.05, p: 1.1, r: 1.05, y: 1, u: 1.2, c: 1.1, d: 1.4, t: 1.7, n: 3.2, f: 1.6, o: 1.5, k: 2.2, j: 2.8, w: 3.6, m: 3.3, a: 2.4, M: 1 };
+const TCR = { g: 1, s: 1, v: 1, x: 1, h: 1, e: 1.05, p: 1.1, r: 1.05, y: 1, u: 1.2, c: 1.1, d: 1.4, t: 1.7, n: 3.2, f: 1.6, o: 1.5, k: 2.2, j: 2.8, w: 3.6, m: 3.3, a: 2.4, M: 1 };
 function stepCost(mode, u, k, v) {
   const b = eff(v); if (isW(b)) return Infinity;
   const x = EX[u * 6 + k], wild = (b === 'a' || ZO[v] === 'J') && !NEARC[v];   // the Florans guard their jungle (the user's ruling of 19 Nov 2026)
-  if (mode === 'rail') return (b === 'M' ? 30 : wild ? 14 : TCR[b] || 1.5) + (x & 2 ? 9 : x & 1 ? 0.6 : 0);
-  return (b === 'M' ? 22 : wild ? 14 : TC[b]) + (x & 2 ? 16 : x & 1 ? 0.8 : 0);
+  const w = EDGEC[u * 6 + k];
+  if (mode === 'rail') return (b === 'M' ? 30 : wild ? 14 : TCR[b] || 1.5) + (x & 2 ? 9 : x & 1 ? 0.6 : 0) + 2 * w;
+  return (b === 'M' ? 22 : wild ? 14 : TC[b]) + (x & 2 ? 16 : x & 1 ? 0.8 : 0) + 2 * w;
 }
 const HMIN = { road: 1, rail: 1 };
 // A*, with a binary heap that may hold a hex more than once (the stale entries are skipped)
@@ -714,11 +723,20 @@ const ECAT = {   // name, colour, value of a load, bulk (what a load pays per un
   build: { name: 'วัสดุก่อสร้าง อิฐ ปูน และกระเบื้อง', col: '#c2703d', v: 1.2, bulk: 1.5, made: true },
   fert: { name: 'ปุ๋ย', col: '#7a8a3a', v: 0.8, bulk: 1.2, made: true },
   feed: { name: 'อาหารสัตว์', col: '#c9b25a', v: 0.6, bulk: 1.1, made: true },
-  textile: { name: 'ผ้าและเสื้อผ้า', col: '#b07ac9', v: 4, bulk: 0.4, made: true },
+  textile: { name: 'ผ้าทอ', col: '#b07ac9', v: 4, bulk: 0.4, made: true },
   pottery: { name: 'เครื่องปั้นและเครื่องแก้ว', col: '#d9b38c', v: 2, bulk: 0.8, made: true },
   food: { name: 'อาหารแปรรูปและของหมักดอง', col: '#d98f4a', v: 2.2, bulk: 0.6, made: true },
-  medicine: { name: 'ยาและเครื่องสำอาง', col: '#6fc9a0', v: 7, bulk: 0.1, made: true },
+  medicine: { name: 'ยาและตำรับยา', col: '#6fc9a0', v: 7, bulk: 0.1, made: true },
   jewelry: { name: 'เครื่องประดับ', col: '#f0c860', v: 12, bulk: 0.05, made: true },
+  // v0.23.0: eight more workshops (the owner, 28 Nov 2026: goods that must be worked first, medicine, clothes, perfume, jewellery)
+  perfume: { name: 'น้ำหอมและเครื่องหอม', col: '#e7a6d8', v: 9, bulk: 0.05, made: true },
+  clothing: { name: 'เสื้อผ้าสำเร็จรูป', col: '#9a6ac0', v: 5, bulk: 0.35, made: true },
+  leather: { name: 'เครื่องหนัง รองเท้า และอานม้า', col: '#9c6a3c', v: 4, bulk: 0.4, made: true },
+  paper: { name: 'กระดาษและหมึก', col: '#efe6cf', v: 3, bulk: 0.5, made: true },
+  soap: { name: 'สบู่และเทียนไข', col: '#e9e1b0', v: 2, bulk: 0.6, made: true },
+  oil: { name: 'น้ำมันพืชและน้ำมันมะกอก', col: '#c8b84a', v: 2.4, bulk: 0.7, made: true },
+  sugar: { name: 'น้ำตาลและขนมหวาน', col: '#f3d9e0', v: 3, bulk: 0.5, made: true },
+  carpet: { name: 'พรมและผ้าทอชั้นดี', col: '#a8443c', v: 7, bulk: 0.3, made: true },
   labor: { name: 'แรงงาน (ทาส)', col: '#d0343c', v: 1, bulk: 0.5, people: true },   // people bought and sold (v0.13.0): no ground yields it and no workshop makes it; the year's slave trade fills its books
 };
 // on a map of our own world the class that is mana in Gresland is crude oil, priced with gems and gold as the owner ruled; coal burns with the other fuels
@@ -742,7 +760,9 @@ const ENEED = {                                    // loads a head needs a year,
   books: [0.03, 0.02, 0.005, 0.004, 0], labor: [0, 0, 0, 0, 0],
   livestock: [0.02, 0.02, 0.02, 0.06, 0.03],
   drink: [0.04, 0.03, 0.025, 0.04, 0.02], furniture: [0.03, 0.025, 0.02, 0.012, 0.008], build: [0.07, 0.06, 0.035, 0.09, 0.012], fert: [0.003, 0.003, 0.01, 0.006, 0.02], feed: [0.006, 0.006, 0.012, 0.025, 0.02],
-  textile: [0.05, 0.04, 0.03, 0.03, 0.02], pottery: [0.03, 0.025, 0.02, 0.012, 0.012], food: [0.05, 0.04, 0.025, 0.06, 0.012], medicine: [0.02, 0.012, 0.006, 0.012, 0.003], jewelry: [0.012, 0.006, 0.0025, 0.001, 0],
+  textile: [0.03, 0.025, 0.02, 0.02, 0.015], pottery: [0.03, 0.025, 0.02, 0.012, 0.012], food: [0.05, 0.04, 0.025, 0.06, 0.012], medicine: [0.02, 0.012, 0.006, 0.012, 0.003], jewelry: [0.012, 0.006, 0.0025, 0.001, 0],
+  perfume: [0.008, 0.004, 0.0015, 0.001, 0], clothing: [0.04, 0.03, 0.02, 0.025, 0.012], leather: [0.02, 0.018, 0.015, 0.03, 0.01], paper: [0.015, 0.01, 0.004, 0.004, 0.001],
+  soap: [0.02, 0.016, 0.012, 0.01, 0.006], oil: [0.03, 0.025, 0.02, 0.02, 0.015], sugar: [0.025, 0.015, 0.008, 0.006, 0.003], carpet: [0.008, 0.004, 0.0015, 0.001, 0],
 };
 // the workshops: loads a head turns out at full supply, and what one load takes
 const EWORK = {
@@ -762,6 +782,16 @@ const EWORK = {
   food: { base: 0.045, in: { grain: 0.4, protein: 0.4, salt: 0.15 } },
   medicine: { base: 0.013, in: { herbs: 1, luxury: 0.05 } },
   jewelry: { base: 0.007, in: { rare: 0.5, luxury: 0.2 } },
+  // v0.23.0 (Claude's numbers): clothes are cut from woven cloth, perfume distilled from herbs and resins, oil pressed from olives
+  // and seeds, sugar boiled from the cane
+  perfume: { base: 0.006, in: { herbs: 0.5, luxury: 0.3, fuel: 0.1 } },
+  clothing: { base: 0.04, in: { textile: 0.7, cloth: 0.1 } },
+  leather: { base: 0.03, in: { cloth: 0.8, fuel: 0.1, salt: 0.05 } },
+  paper: { base: 0.02, in: { timber: 0.5, cloth: 0.1 } },
+  soap: { base: 0.025, in: { protein: 0.25, fuel: 0.25, salt: 0.05 } },
+  oil: { base: 0.03, in: { grain: 0.6 } },
+  sugar: { base: 0.025, in: { luxury: 0.5, fuel: 0.2 } },
+  carpet: { base: 0.008, in: { cloth: 0.8, luxury: 0.1 } },
 };
 if (BLANK) { ENEED.mana = ENEED.mana.map(x => x * 0.4); EWORK.tech.in = { mana: 0.3, fuel: 0.5, ore: 0.3, rare: 0.2 }; }   // oil is dear and scarce: a head burns less of it, and machines run on coal too (my numbers)
 const SB = (H, s) => { let t = 0; for (const ch of s) t += H.b[ch] || 0; return t; };                   // land of these kinds
@@ -963,64 +993,101 @@ function climCity(h, zone) {
 // the goods of a new map: what the same kinds of ground yield on Earth, at the rates the Gresland table uses for its like.
 // Each is a list of terms the owner can edit: [ground codes or @point kind, loads a hex, conditions]. Conditions: f rain-fed,
 // r a river in the hex, mN within N hexes of a mountain, cN within N of the sea, l beside a lake, o a forest's open edge.
-const LANDNM = 'gsvchdtnfokjaewmpryu', LANDALL = LANDNM + 'M', WOODS = 'fokjaw';
+const LANDNM = 'gsvxchdtnfokjaewmpryu', LANDALL = LANDNM + 'M', WOODS = 'fokjaw';
+// v0.23.0: many more goods of our own world (the owner, 28 Nov 2026: gold, spices, sugar cane, grapes, olives, silk, cotton, linen,
+// sheep and their like, as many as our world has). Where an old good is split, its id and its ground stay and its name narrows
+// (spice is pepper now, copper copper alone, poultry the birds); the rates of the new ones are Claude's, set beside the old.
+// x is the steppe (v0.23.0): the herds' country.
 const EARTH_RULES = [
   ['wheat', 'ข้าวสาลี', 'grain', [['gh', 0.18, 'f'], ['e', 0.1, 'f']]],
-  ['barley', 'ข้าวบาร์เลย์และข้าวไรย์', 'grain', [['s', 0.07, 'f'], ['gh', 0.05, 'f'], ['t', 0.02]]],
+  ['barley', 'ข้าวบาร์เลย์และข้าวไรย์', 'grain', [['s', 0.07, 'f'], ['gh', 0.05, 'f'], ['t', 0.02], ['x', 0.035, 'f']]],
   ['rice', 'ข้าว', 'grain', [['p', 0.24], ['m', 0.04]]],
-  ['millet', 'ข้าวฟ่างและข้าวโพด', 'grain', [['v', 0.12, 'f'], ['c', 0.03]]],
+  ['millet', 'ข้าวฟ่างและข้าวโพด', 'grain', [['v', 0.12, 'f'], ['c', 0.03], ['x', 0.02, 'f']]],
   ['tubers', 'มันฝรั่งและพืชหัว', 'grain', [[LANDNM, 0.03, 'm1'], ['e', 0.03, 'f']]],
   ['dates', 'อินทผลัมและผลไม้โอเอซิส', 'grain', [['@oasis', 1]]],
   ['plantain', 'กล้วย เผือก และมันสำปะหลัง', 'grain', [['j', 0.04], ['r', 0.05]]],
-  ['cattle', 'เนื้อวัว นม และเนย', 'protein', [['ghev', 0.04]]],
-  ['sheep', 'เนื้อแกะและแพะ', 'protein', [['sc', 0.03], [LANDNM, 0.02, 'm1']]],
-  ['poultry', 'หมู ไก่ และไข่', 'protein', [['gepo', 0.02]]],
+  ['pulses', 'ถั่ว ถั่วเลนทิล และถั่วลูกไก่', 'grain', [['gsv', 0.02, 'f'], ['x', 0.006, 'f']]],
+  ['vegetables', 'ผักสวนครัว', 'grain', [[LANDNM, 0.01, 'r'], ['p', 0.012]]],
+  ['fruit', 'ผลไม้สวน (แอปเปิล ลูกแพร์ ท้อ)', 'grain', [['goe', 0.012, 'f']]],
+  ['citrus', 'ส้ม มะนาว และส้มโอ', 'grain', [['vh', 0.01, 'c4'], ['r', 0.008]]],
+  ['olives', 'มะกอกและน้ำมันมะกอกบีบเย็น', 'grain', [['h', 0.014, 'c3'], ['s', 0.01, 'c4'], ['c', 0.005, 'c3']]],
+  ['nuts', 'ถั่วเปลือกแข็ง (อัลมอนด์ วอลนัต เกาลัด)', 'grain', [['o', 0.006], ['s', 0.004, 'm2']]],
+  ['coconut', 'มะพร้าว', 'grain', [['jv', 0.02, 'c1'], ['i', 0.02]]],
+  ['cattle', 'เนื้อวัว นม และเนย', 'protein', [['ghev', 0.04], ['x', 0.05]]],
+  ['sheep', 'เนื้อแกะ', 'protein', [['sc', 0.03], ['x', 0.035], [LANDNM, 0.02, 'm1']]],
+  ['goats', 'แพะ นมแพะ และเนยแข็ง', 'protein', [['cy', 0.015], ['M', 0.006], [LANDNM, 0.008, 'm1']]],
+  ['pigs', 'หมู แฮม และไส้กรอก', 'protein', [['oe', 0.02], ['jg', 0.01]]],
+  ['poultry', 'ไก่ เป็ด และไข่', 'protein', [['gepo', 0.02], ['m', 0.01]]],
   ['lakefish', 'ปลาน้ำจืดและปลาเค็ม', 'protein', [['L', 0.1], [LANDALL, 0.025, 'r']]],
-  ['seafish', 'ปลาและหอยทะเล', 'protein', [['Si', 0.08]]],
+  ['seafish', 'ปลาทะเล', 'protein', [['Si', 0.08]]],
+  ['shellfish', 'กุ้ง หอย และปู', 'protein', [['i', 0.03], ['S', 0.01, 'c1']]],
   ['reindeer', 'เนื้อกวางเรนเดียร์', 'protein', [['t', 0.035], ['n', 0.015]]],
-  ['game', 'เนื้อกวางและสัตว์ป่า', 'protein', [[WOODS, 0.012]]],
-  ['camel', 'อูฐและนมอูฐ', 'protein', [['dy', 0.02]]],
-  ['horses', 'ม้า', 'livestock', [['gs', 0.006]]],             // v0.21.0: beasts to plough, carry and ride (Claude's rates)
+  ['game', 'เนื้อกวางและสัตว์ป่า', 'protein', [[WOODS, 0.012], ['x', 0.006]]],
+  ['camel', 'อูฐและนมอูฐ', 'protein', [['dy', 0.02], ['x', 0.008]]],
+  ['yak', 'จามรี นมจามรี และเนยจามรี', 'protein', [['x', 0.01, 'm2'], ['t', 0.01, 'm1'], ['M', 0.004]]],
+  ['insects', 'แมลงและแมงกินได้ (จิ้งหรีด ตั๊กแตน ดักแด้ ไข่มด แมงป่อง)', 'protein', [['p', 0.014], ['jv', 0.01], ['gm', 0.004], ['x', 0.003]]],   // v0.23.0: the owner, 28 Nov 2026 (fried bugs)
+  ['horses', 'ม้า', 'livestock', [['gs', 0.006], ['x', 0.014]]],             // v0.21.0: beasts to plough, carry and ride (Claude's rates)
   ['oxen', 'วัวควายใช้งาน', 'livestock', [['gvpr', 0.004]]],
   ['mules', 'ล่อและลา', 'livestock', [['ycM', 0.002]]],
+  ['elephants', 'ช้างใช้งาน', 'livestock', [['jv', 0.002]]],
   ['seasalt', 'เกลือทะเล', 'salt', [['Si', 0.035]]],
   ['rocksalt', 'เกลือสินเธาว์', 'salt', [['M', 0.004], ['d', 0.012], ['y', 0.008]], 1],
-  ['spice', 'พริกไทยและเครื่องเทศ', 'herbs', [['r', 0.02], ['j', 0.006]]],
+  ['spice', 'พริกไทย', 'herbs', [['r', 0.012], ['j', 0.004]]],
+  ['cinnamon', 'อบเชย', 'herbs', [['j', 0.004, 'c3'], ['r', 0.004]]],
+  ['cloves', 'กานพลูและจันทน์เทศ', 'herbs', [['i', 0.01], ['j', 0.002, 'c1']]],
+  ['ginger', 'ขิง ข่า และขมิ้น', 'herbs', [['jv', 0.004, 'r'], ['p', 0.004]]],
+  ['chili', 'พริก', 'herbs', [['vr', 0.006]]],
+  ['saffron', 'หญ้าฝรั่น', 'herbs', [['sc', 0.002, 'm2']]],
   ['herbs', 'สมุนไพรและเห็ด', 'herbs', [[WOODS, 0.012, 'o'], ['mw', 0.006]]],
-  ['honey', 'น้ำผึ้งและขี้ผึ้ง', 'herbs', [['goe', 0.008]]],
+  ['honey', 'น้ำผึ้งและขี้ผึ้ง', 'herbs', [['goe', 0.008], ['x', 0.003]]],
   ['tea', 'ชา', 'herbs', [[WOODS, 0.012, 'm1']]],
   ['sulfur', 'กำมะถัน', 'herbs', [['u', 0.02]], 1],
   ['softwood', 'ไม้สน', 'timber', [['f', 0.13]]],
   ['hardwood', 'ไม้เนื้อแข็ง (โอ๊ก บีช)', 'timber', [['ok', 0.1]]],
   ['tropicalwood', 'ไม้เขตร้อน (สัก มะฮอกกานี)', 'timber', [['j', 0.08]]],
   ['swampwood', 'ไม้ป่าบึงและป่าชายเลน', 'timber', [['w', 0.05]]],
+  ['bamboo', 'ไผ่และหวาย', 'timber', [['jp', 0.03], ['v', 0.01, 'r']]],
+  ['cork', 'ไม้ก๊อก', 'timber', [['h', 0.008, 'c3']]],
   ['charcoal', 'ถ่านไม้และฟืน', 'fuel', [[WOODS, 0.07]]],
   ['pitch', 'ยางสนและน้ำมันดิน', 'fuel', [['fk', 0.03]]],
   ['peat', 'พีต', 'fuel', [['mw', 0.05], ['t', 0.01]]],
-  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', [['gvhepsc', 0.012]]],
+  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', [['gvhepsc', 0.012], ['x', 0.02]]],
   ['stone', 'หินก่อสร้าง', 'stone', [['M', 0.06], [LANDNM, 0.02, 'm1']]],
+  ['marble', 'หินอ่อน', 'stone', [['M', 0.012], [LANDNM, 0.003, 'm1']], 1],
   ['clay', 'ดินเหนียวและเครื่องปั้นดินเผา', 'stone', [['mp', 0.025], [LANDALL, 0.01, 'r']]],
   ['iron', 'แร่เหล็ก', 'ore', [['M', 0.1], ['mw', 0.01]], 1],
-  ['copper', 'แร่ทองแดงและดีบุก', 'ore', [['M', 0.04], [LANDNM, 0.01, 'm1']], 1],
-  ['wool', 'ขนแกะ', 'cloth', [['sc', 0.03], [LANDNM, 0.04, 'm1'], ['gh', 0.012]]],
-  ['flax', 'ลินินและป่าน', 'cloth', [['ge', 0.02, 'f'], [LANDALL, 0.01, 'r']]],
+  ['copper', 'แร่ทองแดง', 'ore', [['M', 0.03], [LANDNM, 0.008, 'm1']], 1],
+  ['tin', 'แร่ดีบุก', 'ore', [['M', 0.012], [LANDNM, 0.004, 'm1']], 1],
+  ['lead', 'ตะกั่วและสังกะสี', 'ore', [['M', 0.015]], 1],
+  ['wool', 'ขนแกะ', 'cloth', [['sc', 0.03], ['x', 0.035], [LANDNM, 0.04, 'm1'], ['gh', 0.012]]],
+  ['flax', 'ลินิน', 'cloth', [['ge', 0.02, 'f'], [LANDALL, 0.01, 'r']]],
+  ['hemp', 'กัญชงและป่าน', 'cloth', [['gm', 0.012, 'f'], ['x', 0.004, 'f']]],
+  ['jute', 'ปอกระเจา', 'cloth', [['pm', 0.015], ['w', 0.01]]],
   ['cotton', 'ฝ้าย', 'cloth', [['r', 0.06], ['v', 0.012, 'f']]],
-  ['hides', 'หนังสัตว์', 'cloth', [['ghepvs', 0.012]]],
+  ['hides', 'หนังสัตว์', 'cloth', [['ghepvs', 0.012], ['x', 0.018]]],
+  ['cashmere', 'ขนแคชเมียร์', 'cloth', [['x', 0.006, 'm2'], ['M', 0.003]]],
   ['coal', 'ถ่านหิน', 'fuel', [[LANDNM, 0.03, 'm1'], ['M', 0.012], ['mw', 0.01]], 1],
   ['oil', 'น้ำมันดิบ', 'mana', [['dy', 0.012], ['c', 0.004]], 1],
   ['whaleoil', 'น้ำมันวาฬและไขสัตว์ทะเล', 'fuel', [['Si', 0.01]]],
   ['silver', 'แร่เงิน', 'rare', [['M', 0.012]], 1],
   ['gold', 'ทองคำ', 'rare', [['M', 0.006], [LANDALL, 0.004, 'r']], 1],
+  ['mercury', 'ปรอทและชาด', 'rare', [['M', 0.002]], 1],
   ['gems', 'เพชรและพลอย', 'rare', [['M', 0.004], ['j', 0.004], ['d', 0.002]], 1],
   ['furs', 'ขนสัตว์เมืองหนาว', 'luxury', [['fktn', 0.012]]],
-  ['sugar', 'อ้อยและน้ำตาล', 'luxury', [['r', 0.05]]],
-  ['cocoa', 'โกโก้และกาแฟ', 'luxury', [['r', 0.025], ['j', 0.004]]],
-  ['wine', 'ไวน์และน้ำมันมะกอก', 'luxury', [['h', 0.012], ['s', 0.008, 'f'], ['g', 0.004, 'f']]],
+  ['sugar', 'อ้อย', 'luxury', [['r', 0.05], ['v', 0.01, 'r']]],
+  ['cocoa', 'โกโก้', 'luxury', [['r', 0.02], ['j', 0.004]]],
+  ['coffee', 'กาแฟ', 'luxury', [['j', 0.006, 'm1'], ['r', 0.006]]],
+  ['tobacco', 'ยาสูบ', 'luxury', [['rv', 0.01, 'f'], ['g', 0.003, 'f']]],
+  ['wine', 'องุ่นและลูกเกด', 'luxury', [['h', 0.012], ['s', 0.008, 'f'], ['g', 0.004, 'f']]],
   ['pearl', 'ไข่มุก', 'luxury', [['i', 0.02], ['Si', 0.002]]],
+  ['coral', 'ปะการังแดง', 'luxury', [['i', 0.006]]],
+  ['amber', 'อำพัน', 'luxury', [['hfo', 0.004, 'c1']]],
+  ['jade', 'หยก', 'luxury', [['M', 0.002]], 1],
+  ['ivory', 'งาช้าง', 'luxury', [['vj', 0.003]]],
   ['silk', 'ไหม', 'luxury', [['o', 0.006], ['p', 0.008]]],
   ['incense', 'กำยานและยางหอม', 'luxury', [['c', 0.01], ['d', 0.006]]],
   ['dyes', 'สีย้อม (คราม ครั่ง)', 'luxury', [['v', 0.008], ['j', 0.006]]],
-  ['finewood', 'ไม้หอมและไม้เนื้อดี', 'luxury', [['a', 0.012]]],
+  ['finewood', 'ไม้หอมและไม้เนื้อดี (จันทน์ กฤษณา)', 'luxury', [['a', 0.012]]],
   ['relics', 'โบราณวัตถุจากซากเมืองเก่า', 'luxury', [['@ruin', 0.25], ['@harbour', 0.15]], 1],
 ];
 const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, name, cat, null, 'earth', far, terms]) : [
@@ -1033,9 +1100,9 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['oasisfruit', 'อินทผลัมและผลไม้โอเอซิส', 'grain', H => 1 * H.pt.oasis, 'cult'],
   ['windgoblet', 'จอกเกล็ดวายุ', 'grain', H => 0.06 * SZ(H, 'mw', 'L') + 0.03 * (H.rz.L || 0) + (H.zone === 'L' ? 0.04 * H.lake : 0), 'cult'],
   ['waterrope', 'เชือกธารา', 'grain', H => 0.05 * SZ(H, 'mw', 'Q') + 0.04 * (H.rz.Q || 0), 'cult'],
-  ['amberdairy', 'นม เนย และเนยแข็งโคอำพัน', 'protein', H => 0.045 * SZ(H, 'ghepv', 'X') + 0.015 * (SZ(H, 'ghepv', 'G') + SZ(H, 'ghepv', 'F')), 'flora'],
-  ['dodod', 'ไข่และเนื้อโดโด้ด', 'protein', H => 0.028 * SB(H, 'gvhepsc'), 'flora'],
-  ['bison', 'เนื้อไบซันยักษ์', 'protein', H => 0.07 * SZ(H, 'gscv', 'L'), 'flora'],
+  ['amberdairy', 'นม เนย และเนยแข็งโคอำพัน', 'protein', H => 0.045 * SZ(H, 'ghepvx', 'X') + 0.015 * (SZ(H, 'ghepvx', 'G') + SZ(H, 'ghepvx', 'F')), 'flora'],
+  ['dodod', 'ไข่และเนื้อโดโด้ด', 'protein', H => 0.028 * SB(H, 'gvhepscx'), 'flora'],
+  ['bison', 'เนื้อไบซันยักษ์', 'protein', H => 0.07 * SZ(H, 'gscvx', 'L'), 'flora'],
   ['cavehog', 'เนื้อหมูถ้ำจมูกผลึก', 'protein', H => 0.05 * SZ(H, 'M', 'H') + 0.015 * H.footH, 'flora'],
   ['drake', 'เนื้อและไข่กิ้งก่าศิลาทราย', 'protein', H => 0.03 * SZ(H, 'dc', 'S'), 'flora'],
   ['lakefish', 'ปลาน้ำจืดและปลาเค็ม', 'protein', H => 0.1 * H.lake + 0.025 * H.riv, 'cult'],
@@ -1068,11 +1135,11 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['charcoal', 'ถ่านไม้และฟืน', 'fuel', H => 0.07 * SB(H, 'fokwj'), 'me'],
   ['pitch', 'ยางสนและน้ำมันดิน', 'fuel', H => 0.03 * SB(H, 'fk'), 'me'],
   ['peat', 'พีต', 'fuel', H => 0.05 * SB(H, 'mw'), 'me'],
-  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', H => 0.012 * SB(H, 'gvhepsc'), 'me'],
+  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', H => 0.012 * SB(H, 'gvhepscx'), 'me'],
   // v0.21.0: Claude's, not from the lore: beasts of work, and the goods the specialties named that this world's list lacked
   // (the owner found specialties that made nothing on this map, 26 Nov 2026). Each can be switched off in the goods tab. The
   // crops are kept thin, so that they come in where a community takes up their specialty and do not flood the market for fine goods.
-  ['horses', 'ม้าศึกและม้าต่าง', 'livestock', H => 0.006 * SB(H, 'gs'), 'claude'],
+  ['horses', 'ม้าศึกและม้าต่าง', 'livestock', H => 0.006 * SB(H, 'gs') + 0.014 * SB(H, 'x'), 'claude'],
   ['oxen', 'วัวควายใช้งาน', 'livestock', H => 0.004 * SB(H, 'gvpr'), 'claude'],
   ['mules', 'ล่อและลา', 'livestock', H => 0.002 * SB(H, 'ycM'), 'claude'],
   ['coal', 'ถ่านหิน', 'fuel', H => 0.012 * SB(H, 'M'), 'claude', 1],
@@ -1087,8 +1154,8 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['copper', 'แร่ทองแดงและดีบุก', 'ore', H => 0.05 * (SZ(H, 'M', 'L') + SZ(H, 'M', 'F') + SZ(H, 'M', 'G') + SZ(H, 'M', 'S') + SZ(H, 'M', 'I')), 'me', 1],
   ['stonewool', 'ขนแกะศิลา', 'cloth', H => 0.04 * H.foot, 'flora'],
   ['cotton', 'ฝ้าย', 'cloth', H => 0.06 * SB(H, 'r'), 'you'],
-  ['bisonhide', 'หนังไบซันยักษ์', 'cloth', H => 0.03 * SZ(H, 'gscv', 'L'), 'flora'],
-  ['hides', 'หนังและขนสัตว์เลี้ยง', 'cloth', H => 0.012 * SB(H, 'ghepvs'), 'me'],
+  ['bisonhide', 'หนังไบซันยักษ์', 'cloth', H => 0.03 * SZ(H, 'gscvx', 'L'), 'flora'],
+  ['hides', 'หนังและขนสัตว์เลี้ยง', 'cloth', H => 0.012 * SB(H, 'ghepvsx'), 'me'],
   ['ironvine', 'เชือกเถาวัลย์เหล็ก', 'cloth', H => 0.012 * H.forestM, 'flora'],
   ['drakehide', 'หนังกิ้งก่าศิลาทราย', 'cloth', H => 0.012 * SZ(H, 'dc', 'S'), 'flora'],
   ['sephine', 'มานาเซฟไฟน์', 'mana', H => 0.08 * SZ(H, 'M', 'S') + 0.004 * SB(H, 'd'), 'astral', 1],
@@ -1131,6 +1198,7 @@ const EMADE = {
   books: { def: 'หนังสือและตำรา', T: 'ตำราและม้วนคัมภีร์ของนครการศึกษา' },
 };
 Object.assign(EMADE, { drink: { def: 'สุรา เบียร์ และไวน์' }, furniture: { def: 'เฟอร์นิเจอร์และของใช้ในบ้าน' }, build: { def: 'อิฐ ปูน และกระเบื้อง' }, fert: { def: 'ปุ๋ยคอกและปุ๋ยหมัก' }, feed: { def: 'อาหารสัตว์และฟางอัด' }, textile: { def: 'ผ้าทอและเสื้อผ้า' }, pottery: { def: 'เครื่องปั้นดินเผาและแก้ว' }, food: { def: 'อาหารแห้ง ของดอง และเนื้อเค็ม' }, medicine: { def: 'ยาและเครื่องสำอาง' }, jewelry: { def: 'เครื่องประดับ' } });   // v0.21.0
+Object.assign(EMADE, { perfume: { def: 'น้ำหอมและเครื่องหอม' }, clothing: { def: 'เสื้อผ้าสำเร็จรูป' }, leather: { def: 'เครื่องหนัง รองเท้า และอานม้า' }, paper: { def: 'กระดาษและหมึก' }, soap: { def: 'สบู่และเทียนไข' }, oil: { def: 'น้ำมันพืชและน้ำมันมะกอก' }, sugar: { def: 'น้ำตาลและขนมหวาน' }, carpet: { def: 'พรมและผ้าทอชั้นดี' } });   // v0.23.0
 if (BLANK) { EMADE.tools = { def: 'เครื่องมือและเครื่องใช้เหล็ก' }; EMADE.arms = { def: 'อาวุธและชุดเกราะ' }; EMADE.tech = { def: 'เครื่องจักรและเครื่องกล' }; EMADE.books = { def: 'หนังสือและตำรา' }; }
 // what the lore says a city is known for: its output of a category times a factor
 const ECANON = {
@@ -1192,7 +1260,7 @@ function eStats(cities, own, wfn) {
     if (b === 'L') { H.lake += w; continue; }
     if (isSea(b)) { H.sea += w; if (b === 'i') H.arch += w; continue; }
     H.b[b] = (H.b[b] || 0) + w; H.bz[b + z] = (H.bz[b + z] || 0) + w; H.n += w; H.south += w * CY[i] / G.h;
-    if (b === 'g' || b === 'v' || b === 'h' || b === 'e' || b === 's') H.ba[b] = (H.ba[b] || 0) + w * CL_ARR.f[i];
+    if (b === 'g' || b === 'v' || b === 'h' || b === 'e' || b === 's' || b === 'x') H.ba[b] = (H.ba[b] || 0) + w * CL_ARR.f[i];
     if ((RV[i] === '1' && shownAt(i)) || URVH.has(i)) { H.riv += w; H.rz[z] = (H.rz[z] || 0) + w; }
     if (HZ[i] > 0.02) { H.hzAll += w * HZ[i]; H.hz[z] = (H.hz[z] || 0) + w * HZ[i]; }
     let nM = 0, nOpen = 0;
@@ -1325,18 +1393,38 @@ function eLanes(cities) {
   }
 }
 let RAIL_STEP = 0.3;                                  // one hex by rail, against 0.6 on a royal road and about 2.4 over open grass (mine)
-const CAR = { g: 2.4, s: 2.4, v: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
+const CAR = { g: 2.4, s: 2.4, v: 2.4, x: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
 function caravanStep(u, k, v) {
   const x = EX[u * 6 + k];
   if (RAILE.has(u * 6 + k)) return RAIL_STEP;     // a train: cheaper than the best road (v0.17.0)
   if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95; }
   const b = eff(v); let c = (b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3;
-  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0);
+  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) + EDGEC[u * 6 + k];   // v0.23.0: a wall in the way
 }
 const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
 // Victoria 3's price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
 const eShare = (buy, sell) => { const m = Math.min(buy, sell); if (m <= 1e-6) return buy > sell + 1e-6 ? 1.75 : sell > buy + 1e-6 ? 0.25 : 1; return 1 + 0.75 * Math.max(-1, Math.min(1, (buy - sell) / m)); };
+// v0.23.0: prices by class (the owner, 28 Nov 2026: a famine should cost more than three quarters again, and what nobody must
+// have should sell less when it is dear). A class has a steepness e (how hard the price answers a shortage) and a demand
+// response eta (how far buying falls as the price rises: hardly for bread, much for perfume). With demand N, supply S and the
+// demand at a price p being N p^-eta (luxuries swing hard on rarity, yet buyers drop away fastest), the market clears where p = (N p^-eta / S)^e, that is p = (N / S)^(e / (1 + e eta)),
+// held between a floor and a ceiling. Old markets show it: food doubled in a season in England in 1315, and rice went from under
+// six rupees a maund to over a hundred in parts of Bengal in 1943. Claude's numbers, each open in the table of classes.
+const ECLASS = {
+  need: { name: 'ของจำเป็น', e: 1.5, eta: 0.1, lo: 0.3, hi: 6, why: 'ขาดแล้วราคาพุ่งได้ถึง 6 เท่า คนยังต้องซื้อแม้แพง' },
+  norm: { name: 'ของทั่วไป', e: 1, eta: 0.5, lo: 0.3, hi: 3, why: 'ราคาขึ้นได้ถึง 3 เท่า แพงแล้วคนซื้อน้อยลง' },
+  lux: { name: 'ของฟุ่มเฟือย', e: 1.5, eta: 0.6, lo: 0.25, hi: 3, why: 'ของหายากราคาแกว่งแรง ขึ้นได้ถึง 3 เท่า แต่แพงแล้วคนซื้อน้อยลงมากที่สุด' },
+};
+const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
+const eCls = cat => ECLASS[ECAT[cat] && ECAT[cat].el] || ECLASS.norm;
+const eX = C => C.e / (1 + C.e * C.eta) * TU('priceSteep');
+function ePrice(cat, buy, sell) {               // the price of a class in a market, as a share of its base value
+  const C = eCls(cat), hi = C.hi * TU('priceHi');
+  if (sell <= 1e-6) return buy > 1e-6 ? hi : 1; if (buy <= 1e-6) return C.lo;
+  return clamp(Math.pow(buy / sell, eX(C)), C.lo, hi);
+}
+const eWant = (cat, need, p) => need * Math.pow(p, -eCls(cat).eta);   // what a market still buys at that price
 const EKAPPA = 0.078;   // a unit of travel cost, in base value per load of bulk 1: the continent trades as much as under the old range rule,
                         // and the price gaps now decide who trades with whom
 const G2 = new Float32Array(N * 2), D2 = new Uint32Array(N * 2), S2 = new Uint32Array(N * 2);
@@ -1635,11 +1723,11 @@ function eBundles(links, cities) {
 let ECON = null, econDirty = true, econTimer = 0;
 let armyNeed = (c, cat) => 0;                       // v0.19.0: what a garrison's kit asks of its city (29w)
 function econCompute() {
-  const t0 = performance.now();
+  const t0 = performance.now(), PM = [], mark = l => PM.push([l, Math.round(performance.now() - t0)]);   // where the time goes (v0.23.0, for the years to come)
   ensureRoutes();                                    // the roads as they stand, and the river crossings
   eWaterways();
   CL_DIRTY = true; climEnsure();                     // the climate as the map now stands
-  ecoPrep(); ecoScale();
+  ecoPrep(); ecoScale(); mark('routes');
   const cities = visibleCities().map(c => {
     const h = landHex(hexAt(c.x, c.y)), ki0 = KIX[c.kind] != null ? KIX[c.kind] : 1, ki = ecoKi(c.id, c.kind);
     return { id: c.id, name: c.name || 'เมืองไม่มีชื่อ', kind: c.kind, ki, x: c.x, y: c.y, h, zone: h >= 0 ? ZO[h] : '.', pop: ecoPop(c.id, ki0) * comPop(c.id, c.kind), lk: KIK[ki], st: h >= 0 ? ECO.cells[h] : '.', fx: comFx(c.id, c.kind) };
@@ -1647,7 +1735,7 @@ function econCompute() {
   const LP = landPlan(cities);                       // the land each city takes for its people: how far its fields reach, and how short it falls
   cities.forEach((c, k) => { c.land = LP.rows[k]; c.people = c.pop * ECO.unit; c.reach = Math.max(EREACH[c.ki] * (1 + c.fx.reach), Math.min(landReachHex(), c.land.ring + 1)); });
   { const ps = cities.map(c => c.pop).sort((a, b) => a - b), med = ps.length ? ps[ps.length >> 1] : 1; for (const c of cities) c.claim = clamp(Math.pow(c.pop / Math.max(1e-9, med), TU('claimPow')), 0.6, 2.5); }   // how hard a city presses on its neighbours' land
-  socPrep(cities);
+  mark('land'); socPrep(cities);
   PORTZ.fill(0);
   for (const c of cities) { PORTZ[c.h] = 1; for (let k = 0; k < 6; k++) { const v = NB[c.h * 6 + k]; if (v >= 0 && !WATR[v]) PORTZ[v] = 1; } }
   eLanes(cities);
@@ -1656,7 +1744,7 @@ function econCompute() {
   const Hs = eStats(cities, own, (i, k) => 1 - 0.5 * dist[i] / cities[k].reach);
   const outer = eHinterland(cities, true).own;
   for (let i = 0; i < N; i++) if (own[i] >= 0) outer[i] = -1;
-  const Ho = eStats(cities, outer, () => 0.5);
+  const Ho = eStats(cities, outer, () => 0.5); mark('hinter');
   cities.forEach((c, k) => { c.cm = climCity(c.h, c.zone); const raw = SB(Hs[k], 'gvhes'); c.cm.grain = raw > 1e-6 ? SBA(Hs[k], 'gvhes') / raw : 1; });
   const n = cities.length;
   ecoCities(cities); orgCities(cities);
@@ -1675,7 +1763,7 @@ function econCompute() {
   });
   featProd(cities, prod, own, dist);                // what the features of the ground bring in (v0.16.0)
   harvApply(cities, prod, own, dist);                     // how many hands work each hex: the yield of a hex rises and falls with them (v0.15.0)
-  socRich(cities, prod);                            // how the city's money falls between its classes, and what its country brings up: what its people will want
+  socRich(cities, prod); mark('prod');                            // how the city's money falls between its classes, and what its country brings up: what its people will want
   // what each city needs, before its workshops
   const need = cities.map(c => {
     const m = {}; for (const cat of ECATS) m[cat] = ENEED[cat][c.ki] * c.pop * socNeed(c, cat) + armyNeed(c, cat); if (!c.port) m.ships = 0;
@@ -1695,14 +1783,17 @@ function econCompute() {
       // v0.21.0: farm goods are made in the villages, fine goods in the great towns
       fert: [0.3, 0.4, 0.8, 0.5, 3][c.ki], feed: [0.3, 0.4, 0.8, 1, 3][c.ki], drink: [1, 1, 1, 0.8, 1.5][c.ki], food: [1, 1, 1.1, 1.4, 1.2][c.ki],
       medicine: [1.2, 1, 0.6, 0.6, 0.5][c.ki], jewelry: [1.5, 1, 0.4, 0.2, 0][c.ki], build: [1, 1, 1, 1.2, 0.8][c.ki],
+      // v0.23.0: fine goods in the great towns, oil and sugar where the crop is
+      perfume: [1.5, 1, 0.4, 0.1, 0][c.ki], clothing: [1, 1, 1, 0.6, 0.4][c.ki], leather: [1, 1, 1, 1.3, 0.8][c.ki], paper: [1.3, 1, 0.5, 0.2, 0][c.ki], soap: [1, 1, 1, 0.8, 0.6][c.ki],
+      oil: [0.8, 1, 1.2, 1, 1.5][c.ki] * (prod[k].get('olives') ? 1.6 : 1), sugar: [1, 1, 1, 0.6, 0.8][c.ki] * (prod[k].get('sugar') ? 1.8 : 1), carpet: [1.3, 1, 0.6, 0.2, 0.3][c.ki],
     };
     const sm = c.spec && typeof SPEC !== 'undefined' && SPEC[c.spec] ? SPEC[c.spec][5] : '';   // v0.21.0: a workshop village (29z)
     for (const m of EMADEC) { const v = ind * EWORK[m].base * (spec[m] != null ? spec[m] : 1) * (cn[m] || 1) * orgProd(c, m) * socMake(c, m) * (m === sm ? SPEC_MADE * [1, 1, 1.4, 2, 3.2][c.ki] : 1); if (v > 0.01) p[m] = v; }   // a village that lives by one craft works at it like a town
     for (const m in p) for (const [cat, q] of Object.entries(EWORK[m].in)) need[k][cat] += p[m] * q;
     return p;
   });
-  landYield(cities, prod, need, LP);                // what the city's own fields, felled woods and mines bring in (v0.14.2)
-  const flows = [], links = eNetwork(cities);
+  landYield(cities, prod, need, LP); mark('plan');                // what the city's own fields, felled woods and mines bring in (v0.14.2)
+  const flows = [], links = eNetwork(cities); mark('links');
   // what trade between two cities costs: the cheapest way along the network's lines, through the cities between. A boat that
   // comes in and goes on by water passes a smaller place without unloading; at a centre of rank 2 or up the cargo comes ashore
   // to be sorted and sent on, and pays the quay both ways, as it does wherever it changes between boat and caravan.
@@ -1734,11 +1825,11 @@ function econCompute() {
   // when nobody wants it to one and three quarters when nobody has it. Goods move only while the price gap between two cities
   // pays for carrying them along the network, a little at a time, so every load narrows the gap it crosses: a mild shortage is
   // filled from close by, a famine draws grain from far away.
-  ecoWays(NT);
+  mark('NT'); ecoWays(NT); mark('ways');
   const got = cities.map(() => ({}));               // what each city has of each category: its own use plus what it bought
   const left = cities.map(() => new Map());         // what each city still has to sell, by good
   const P0 = cities.map(() => ({})), P1 = cities.map(() => ({}));   // prices before and after trade, as a share of the base value
-  const MK = cities.map(() => ({}));                // each category's book in each city: [made, wanted, bought in, sold out]
+  const MK = cities.map(() => ({})), PV = cities.map(() => ({}));   // PV: the worth of a city's own make of each class, by its goods (v0.23.0)                // each category's book in each city: [made, wanted, bought in, sold out]
   let rounds = 0, phase = -1;
   function allocate(cats, goodsOf) {
     for (const cat of cats) {
@@ -1746,11 +1837,11 @@ function econCompute() {
       const S = new Float64Array(n), B = new Float64Array(n), imp = new Float64Array(n), exp = new Float64Array(n);
       for (let k = 0; k < n; k++) {
         const gs = goodsOf(k, cat), tot = gs.reduce((a, g) => a + g[1], 0), nd = need[k][cat], use = Math.min(tot, nd);
-        S[k] = tot; B[k] = nd; got[k][cat] = use; P0[k][cat] = eShare(nd, tot);
+        S[k] = tot; B[k] = nd; got[k][cat] = use; if (tot > 0) { let w = 0; for (const [id, x] of gs) w += x * pvOf(id); PV[k][cat] = w / tot; } P0[k][cat] = ePrice(cat, nd, tot);
         if (tot - use > 0.01) { const f = (tot - use) / tot; for (const [id, x] of gs) { left[k].set(id, x * f); spare0.set(k + ':' + id, x * f); } sup.push(k); }
         if (nd - use > 0.01) dem.push(k);
       }
-      const price = k => eShare(B[k] + exp[k], S[k] + imp[k]);
+      const price = k => ePrice(cat, B[k] + exp[k], S[k] + imp[k]), want = k => eWant(cat, B[k], price(k));   // v0.23.0: a dear market buys less of what it can do without
       const budget = new Map(), pair = new Map();
       function avail(i, j) {                        // what i may sell to j: the rules of the era hold some goods back
         const zj = cities[j].zone, take = []; let sum = 0;
@@ -1795,9 +1886,9 @@ function econCompute() {
       }
       const earn = (a, b) => {                      // what a load from the a-th seller to the b-th buyer earns now; nothing when it is out
         const i = sup[a], j = dem[b];
-        if (i === j || S[i] - B[i] - exp[i] <= 0.02 || B[j] - S[j] - imp[j] <= 0.02) return 0;
+        if (i === j || S[i] - B[i] - exp[i] <= 0.02 || want(j) - S[j] - imp[j] <= 0.02) return 0;
         const w = ECOX.on ? ecoWay(i, j, cat) : null, t = w ? w.t : NT[i][j]; if (!isFinite(t)) return 0;
-        return ecoEarn(i, j, cat, price(i), price(j), v, t, bulk, phase, w);
+        return ecoEarn(i, j, cat, price(i), price(j), v * (PV[i][cat] || 1), t, bulk, phase, w);
       };
       for (const ph of ecoPhases()) { phase = ph; hn = 0;      // who may trade with whom, in turn: a lord's due, then the realm, then the world
       for (let a = 0; a < ns; a++) for (let b = 0; b < nd; b++) { const m = earn(a, b); if (m > 0) hput(m, a, b, vS[a], vD[b]); }
@@ -1812,7 +1903,7 @@ function econCompute() {
         rounds = Math.max(rounds, round + 1);
         if (ta < 0) break;
         const bi = sup[ta], bj = dem[tb];
-        const room = S[bi] - B[bi] - exp[bi], lack = B[bj] - S[bj] - imp[bj], [take, sum] = avail(bi, bj);
+        const room = S[bi] - B[bi] - exp[bi], lack = want(bj) - S[bj] - imp[bj], [take, sum] = avail(bi, bj);
         if (Math.min(room, lack, sum) < 0.03) continue;   // a scrap is not worth a boat: the pair stays out of the heap
         const step = Math.min(room, lack, sum, Math.max(0.05, 0.25 * Math.min(room, lack))), f = step / sum, zj = cities[bj].zone;
         let fl = pair.get(bi * n + bj);
@@ -1828,11 +1919,11 @@ function econCompute() {
       for (const fl of pair.values()) flows.push(fl);
       for (let k = 0; k < n; k++) {
         P1[k][cat] = price(k); MK[k][cat] = [S[k], B[k], imp[k], exp[k]];
-        const lack = B[k] - S[k] - imp[k]; if (lack > 0.01) (cities[k].short || (cities[k].short = {}))[cat] = lack;
+        const lack = want(k) - S[k] - imp[k]; if (lack > 0.01) (cities[k].short || (cities[k].short = {}))[cat] = lack;   // what it would still pay for and cannot get; what it gave up as too dear is not counted short
       }
     }
   }
-  allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat));
+  allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('trade');
   // the workshops run as far as their scarcest input allows
   cities.forEach((c, k) => {
     for (const m in plan[k]) {
@@ -1841,7 +1932,7 @@ function econCompute() {
       const v = plan[k][m] * f; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
     }
   });
-  allocate(EMADEC, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat));
+  allocate(EMADEC, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('made');
   // the lines each flow rode, from its source to its market, and what every line carries both ways
   for (const f of flows) {
     const way = ecoRide(f, NWAY); f.way = way;
@@ -1859,25 +1950,38 @@ function econCompute() {
   for (const f of flows) { const val = f.amt * ECAT[f.cat].v, seen = new Set([f.from]); let at = f.from; for (const [li] of f.way) { const L = links[li]; at = L.ia === at ? L.ib : L.ia; seen.add(at); } for (const k of seen) cities[k].through += val; }
   const top = Math.max(0, ...cities.map(c => c.through));
   for (const c of cities) { c.level = c.rank; c.sug = !(top > 0) ? 0 : c.through >= 0.5 * top ? 3 : c.through >= 0.2 * top ? 2 : c.through >= 0.05 * top ? 1 : 0; }
-  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, rounds, land: LP, hin: own, hout: outer, ms: 0 };
+  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
   LP.ver = ECON.ver; landCompute();
-  try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
-  ECON.bundles = eBundles(links, cities); ECON.ms = performance.now() - t0;
+  mark('econ'); try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
+  mark('society'); ECON.bundles = eBundles(links, cities); mark('bundles'); ECON.ms = performance.now() - t0;
   return ECON;
 }
 const GBY = new Map(EGOODS.map(g => [g.id, g]));
 const catOf = id => { const g = GBY.get(id); if (g) return g.cat; return id.split(':')[0]; };
 const madeId = (m, z) => m + ':' + (EMADE[m][z] ? z : 'def');
-const goodName = id => { const g = GBY.get(id); if (g) return g.name; const [m, z] = id.split(':'); return (EMADE[m] && (EMADE[m][z] || EMADE[m].def)) || id; };
+const goodName = id => { const g = GBY.get(id); if (g) return g.name; const [m, z] = id.split(':'); if (z === 'stock') return 'ของในคลังจากปีก่อน (' + (ECAT[m] ? ECAT[m].name : m) + ')'; return (EMADE[m] && (EMADE[m][z] || EMADE[m].def)) || id; };
 
 // the trade is worked out again a moment after the ground, the rivers, the cities, the roads or the lore points change
+// v0.23.0: not while a button is held on the map, and not until the pointer has been up a little while. The reckoning holds the
+// page for about a second on a map of Gresland's size (183 communities), so one that began between two strokes froze the
+// second stroke: the stutter the owner felt now and then while painting (28 Nov 2026). An edit that asks to show at once
+// (under 100 ms) still runs at once.
+const ECON_QUIET = 900;
+let econHeld = false, econLastUp = 0;
+__on(window, 'pointerdown', e => { if (e.target === cv) econHeld = true; }, true);
+for (const ev of ['pointerup', 'pointercancel']) __on(window, ev, () => { if (econHeld) { econHeld = false; econLastUp = performance.now(); } }, true);
 function scheduleEcon(ms = 350) {
   econDirty = true; clearTimeout(econTimer);
-  econTimer = setTimeout(() => {
-    econTimer = 0; if (!econDirty) return; econDirty = false;
+  const now = ms < 100;
+  const run = () => {
+    econTimer = 0; if (!econDirty) return;
+    const quiet = performance.now() - econLastUp;
+    if (!now && (econHeld || quiet < ECON_QUIET)) { econTimer = setTimeout(run, econHeld ? 250 : ECON_QUIET - quiet + 20); return; }
+    econDirty = false;
     try { econCompute(); } catch (err) { console.error(err); }
     tprev = null; requestDraw(); renderTradeCard(); renderClimCard(); fxKick();
-  }, ms);
+  };
+  econTimer = setTimeout(run, ms);
 }
 
 // ---------- drawing the trade ----------
@@ -2573,18 +2677,61 @@ function drawNames(c, px, withLabels, withCities) {
 }
 const citiesShown = () => showNames || mode === 'city' || mode === 'route' || mode === 'trade' || mode === 'climate';
 const labelsShown = () => showNames || mode === 'label';
-let rq = 0;
-function requestDraw() { if (!rq) rq = requestAnimationFrame(() => { rq = 0; draw(); }); }
+let rq = 0, rqFull = false, rqBox = null;
+// v0.23.0: a brush stroke redraws only the part of the map it touched. Every redraw used to paint the whole map, and most of
+// its cost is the painting of pixels, not the drawing code; with the redraw held to a box around the brush the cost falls
+// with the box's area. requestDraw() still asks for the whole map, and a whole-map request in the same frame wins.
+// requestDrawBox takes map units; anything that changes far from the brush (a name that moves) is put right by the whole
+// redraw each stroke ends with.
+function requestDraw() { rqFull = true; drawKick(); }
+function requestDrawBox(x0, y0, x1, y1) {
+  if (!rqFull) { if (!rqBox) rqBox = [x0, y0, x1, y1]; else { rqBox[0] = Math.min(rqBox[0], x0); rqBox[1] = Math.min(rqBox[1], y0); rqBox[2] = Math.max(rqBox[2], x1); rqBox[3] = Math.max(rqBox[3], y1); } }
+  drawKick();
+}
+// the box around some hexes, and around the brush where the pointer is now and where it was last time
+let drawNearLast = null;
+function requestDrawHexes(ids, mx, my, size, margin) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const m = (margin || 3) * R;
+  for (const i of ids || []) { if (CX[i] - m < x0) x0 = CX[i] - m; if (CY[i] - m < y0) y0 = CY[i] - m; if (CX[i] + m > x1) x1 = CX[i] + m; if (CY[i] + m > y1) y1 = CY[i] + m; }
+  if (mx != null) { const r = (Math.max(1, size || 1) + 1.5) * DY; const b = [mx - r, my - r, mx + r, my + r]; if (drawNearLast) requestDrawBox(...drawNearLast); drawNearLast = b; requestDrawBox(...b); }
+  if (x0 <= x1) requestDrawBox(x0, y0, x1, y1); else if (mx == null) requestDraw();
+}
+// v0.23.0: while the map is dragged, pinched or wheeled, each frame moves a picture of the last whole frame instead of drawing
+// the map again; the whole map is drawn once the hand stops (a wheel stops counting 160 ms after its last turn)
+let wheelUntil = 0, snapCv = null, snapOn = false, lastView = null;
+const viewGesture = () => !!((act && act.k === 'pan') || pinch || performance.now() < wheelUntil);
+function drawKick() {
+  if (rq) return;
+  rq = requestAnimationFrame(() => {
+    rq = 0; let full = rqFull || !rqBox; const b = rqBox; rqFull = false; rqBox = null;
+    if (viewGesture() && lastView) {
+      if (!snapOn) { if (!snapCv) snapCv = document.createElement('canvas'); snapCv.width = cv.width; snapCv.height = cv.height; snapCv.getContext('2d').drawImage(cv, 0, 0); snapCv.v = lastView; snapOn = true; }
+      const v0 = snapCv.v, k = view.s / v0.s; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f1114'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.setTransform(k, 0, 0, k, dpr * (view.x - k * v0.x), dpr * (view.y - k * v0.y)); ctx.drawImage(snapCv, 0, 0); ctx.setTransform(1, 0, 0, 1, 0, 0); return;
+    }
+    if (snapOn) { snapOn = false; full = true; }
+    if (!lastView || lastView.s !== view.s || lastView.x !== view.x || lastView.y !== view.y) full = true;
+    if (full) { draw(); return; }
+    const W = cv.width, H = cv.height, sx0 = Math.max(0, Math.floor(dpr * (view.x + b[0] * view.s)) - 2), sy0 = Math.max(0, Math.floor(dpr * (view.y + b[1] * view.s)) - 2);
+    const sx1 = Math.min(W, Math.ceil(dpr * (view.x + b[2] * view.s)) + 2), sy1 = Math.min(H, Math.ceil(dpr * (view.y + b[3] * view.s)) + 2);
+    if (sx1 <= sx0 || sy1 <= sy0) return;
+    if ((sx1 - sx0) * (sy1 - sy0) > 0.6 * W * H) { draw(); return; }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.beginPath(); ctx.rect(sx0, sy0, sx1 - sx0, sy1 - sy0); ctx.clip();
+    try { draw(); } finally { ctx.restore(); }
+  });
+}
 function draw() {
+  lastView = { s: view.s, x: view.x, y: view.y };
+  const __P = window.MME_PROF, __pp = __P ? (k => { const t = performance.now(); __P[k] = (__P[k] || 0) + t - __P.__t; __P.__t = t; }) : () => {}; if (__P) __P.__t = performance.now();   // v0.23.0: time by part when the page asks (window.MME_PROF = {})
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#0f1114'; ctx.fillRect(0, 0, cv.width, cv.height);
   ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y);
-  if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, G.w, G.h);
-  if (layerUsed) { ctx.drawImage(layer, 0, 0, G.w, G.h); if (typeof detailDraw === 'function') detailDraw(ctx); }
-  if (drawOverGround) drawOverGround(ctx, G.w, G.h, true);
+  if (img.complete && img.naturalWidth) ctx.drawImage(img, 0, 0, G.w, G.h); __pp('base');
+  if (layerUsed) { ctx.drawImage(layer, 0, 0, G.w, G.h); if (typeof detailDraw === 'function') detailDraw(ctx); } __pp('layer');
+  if (drawOverGround) drawOverGround(ctx, G.w, G.h, true); __pp('overGround');
   const px = 1 / view.s, panning = act && act.k === 'pan';
   if (mode === 'climate') drawClimate(ctx, px);
   if ((mode === 'view' || mode === 'climate') && hot >= 0) { ctx.beginPath(); hexPath(ctx, hot, 1); ctx.lineWidth = 2.2 * px; ctx.strokeStyle = 'rgba(255,240,200,.95)'; ctx.stroke(); }
-  if (mode === 'terrain' && cursor && !panning && !pinch) {
+  if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null)) {
     const h = hexAt(cursor[0], cursor[1]);
     if (h >= 0) {
       ctx.beginPath(); for (const i of brush(h, bsize)) hexPath(ctx, i, 1);
@@ -2623,17 +2770,17 @@ function draw() {
     ctx.beginPath(); hexPath(ctx, t, 1); ctx.lineWidth = 2 * px; ctx.strokeStyle = ok ? 'rgba(207,169,94,.95)' : 'rgba(230,90,70,.95)'; ctx.stroke();
     if (ok) drawStanther(ctx, t, 0.85);
   }
-  drawLoosePoints(ctx, px);
+  drawLoosePoints(ctx, px); __pp('modes');
   if (mode === 'trade') ctx.globalAlpha = 0.45;
-  drawRoutes(ctx, px, liveRoute()); ctx.globalAlpha = 1;
-  drawTrade(ctx, px, true);
+  drawRoutes(ctx, px, liveRoute()); ctx.globalAlpha = 1; __pp('routes');
+  drawTrade(ctx, px, true); __pp('trade');
   drawHandles(ctx, px);
-  drawFixes(ctx, px);
+  drawFixes(ctx, px); __pp('handles');
   if (mode === 'info' && isel && isel.t === 'hex') { ctx.beginPath(); hexPath(ctx, isel.h, 1); ctx.lineWidth = 2.2 * px; ctx.strokeStyle = 'rgba(255,214,120,.95)'; ctx.stroke(); }
   LBL.clear(); LBX.clear();
-  if (drawUnderNames) { drawUnderNames(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; }
-  drawNames(ctx, px, labelsShown(), citiesShown());
-  if (drawOnTop) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; drawOnTop(ctx, px); }
+  if (drawUnderNames) { drawUnderNames(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; } __pp('underNames');
+  drawNames(ctx, px, labelsShown(), citiesShown()); __pp('names');
+  if (drawOnTop) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; drawOnTop(ctx, px); } __pp('onTop');
 }
 
 // ---------- tools ----------
@@ -2645,6 +2792,13 @@ function brush(h, size) {
   const seen = new Set([h]); let ring = [h];
   for (let r = 1; r < size; r++) { const nxt = []; for (const u of ring) for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !seen.has(v)) { seen.add(v); nxt.push(v); } } ring = nxt; }
   return [...seen];
+}
+// v0.23.0: the hexes a brush passes over between two pointer events, so a quick stroke leaves no gaps (as the ground's own
+// brush always did). st keeps where the last event was; a fresh stroke starts with an empty st.
+function brushPath(st, mx, my, size) {
+  const a = st.last || [mx, my], dx = mx - a[0], dy = my - a[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (R * 0.5))), out = new Set();
+  for (let s = st.last ? 1 : 0; s <= n; s++) { const h = hexAt(a[0] + dx * s / n, a[1] + dy * s / n); if (h >= 0 && h !== st.lh) { st.lh = h; for (const i of brush(h, size)) out.add(i); } }
+  st.last = [mx, my]; return [...out];
 }
 const chipColor = b => b === 'S' ? '#2c4a64' : b === 'L' ? '#4a7692' : b === 'i' ? '#4e7688' : 'rgb(' + RCOL[b].join(',') + ')';
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -2841,8 +2995,9 @@ function strokeTo(mx, my) {
     if (h >= 0 && h !== act.lastHex) { act.lastHex = h; for (const i of brush(h, bsize)) paintHex(i, changed); }
   }
   act.last = [mx, my];
+  const flip = act.flip;
   if (changed.length) { rebuildHexes(changed, act.flip); act.flip = false; layerUsed = painted.size > 0 || ED.rivers.length > 0; updateStats(); }
-  requestDraw();
+  if (erase) requestDraw(); else requestDrawHexes(changed, mx, my, bsize, flip ? 7.5 : 3);   // v0.23.0: only around the brush
 }
 function segDist(x, y, a, b) {
   const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy, t = L2 ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)) : 0;
@@ -2856,13 +3011,13 @@ function endStroke(cancel) {
   if (ch.length) ops.push({ k: 't', ch });
   if (on.length || off.length) ops.push({ k: 'rh', on, off });
   ops.push(...act.gone);
-  if (!ops.length) return;
+  if (!ops.length) { requestDraw(); return; }
   if (cancel) { const fx = newFx(); applyOp({ k: 'm', ops }, -1, fx); settle(fx); return; }
   pushOp(ops.length === 1 ? ops[0] : { k: 'm', ops });
   bumpRoutes();
   if (ch.length || on.length || off.length) scheduleSave('terrain');
   if (act.gone.length) scheduleSave('rivers');
-  updateStats();
+  updateStats(); requestDraw();   // the whole map once the stroke ends
 }
 
 // river pen
@@ -3530,8 +3685,11 @@ function clampView() {
   view.x = mw <= w + 0.5 ? pl + (w - mw) / 2 : Math.min(pl, Math.max(pl + w - mw, view.x));
   view.y = mh <= h + 0.5 ? (h - mh) / 2 : Math.min(0, Math.max(h - mh, view.y));
 }
-function zoomAt(f, sx, sy) { const s0 = view.s; view.s *= f; clampView(); const k = view.s / s0; view.x = sx - (sx - view.x) * k; view.y = sy - (sy - view.y) * k; clampView(); requestDraw(); }
-cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+// v0.23.0: the point under the pointer stays put (the owner, 28 Nov 2026: zooming did not follow the mouse). The anchor is
+// taken from the view before the scale is clamped; clamping the scale first had already moved the map to keep its edge in
+// the room, so the first step in or out slid it by a hex or more.
+function zoomAt(f, sx, sy) { const s0 = view.s, x0 = view.x, y0 = view.y; view.s *= f; clampView(); const k = view.s / s0; view.x = sx - (sx - x0) * k; view.y = sy - (sy - y0) * k; clampView(); requestDraw(); }
+cv.addEventListener('wheel', e => { e.preventDefault(); wheelUntil = performance.now() + 160; setTimeout(requestDraw, 180); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 $('zin').onclick = () => zoomAt(1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zout').onclick = () => zoomAt(1 / 1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zfit').onclick = () => fit();
@@ -3709,11 +3867,12 @@ cv.addEventListener('pointermove', e => {
     const id = hexAt(mx, my);
     if (id !== hot) { hot = id; requestDraw(); }
     if (id >= 0) showTip(id, mx, my, e); else hideTip(true);
-  } else requestDraw();
+  } else if (mode === 'terrain') requestDrawHexes(null, mx, my, bsize);   // v0.23.0: the brush's ring moves, the rest stays
+  else if (!((mode === 'econ' || mode === 'info') && (e.buttons & 1))) requestDraw();   // a brush held down in these modes asks for its own box
 });
 function endPointer(e, cancel) {
   ptrs.delete(e.pointerId);
-  if (pinch) { if (ptrs.size < 2) pinch = null; return; }
+  if (pinch) { if (ptrs.size < 2) { pinch = null; requestDraw(); } return; }
   if (!act) return;
   const a = act; act = null; cv.classList.remove('pan'); cv.classList.remove('drag');
   if (a.k === 'paint' || a.k === 'erase') { act = a; endStroke(cancel); act = null; return; }
@@ -3866,7 +4025,7 @@ function setMode(m) {
   renderInfoCard(); renderTradeCard(); renderClimCard(); renderFixes(); requestDraw();
 }
 for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode);
-const PAL = [['น้ำและภูเขา', ['S', 'i', 'L', 'M']], ['ทุ่ง', ['g', 'h', 's', 'v', 'c', 'y', 'u', 'd', 'e', 'm', 'p', 'r', 't', 'n']], ['ป่า', ['f', 'o', 'k', 'j', 'a', 'w']]];
+const PAL = [['น้ำและภูเขา', ['S', 'i', 'L', 'M']], ['ทุ่ง', ['g', 'h', 's', 'x', 'v', 'c', 'y', 'u', 'd', 'e', 'm', 'p', 'r', 't', 'n']], ['ป่า', ['f', 'o', 'k', 'j', 'a', 'w']]];
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 $('pal').innerHTML = PAL.map(([g, codes]) => `<div class="grp"><span>${esc(g)}</span>${codes.map(b => `<button type="button" class="sw" data-b="${b}" aria-pressed="false"><i style="background:${chipColor(b)}"></i>${esc(BIOME[b].name)}</button>`).join('')}</div>`).join('')
   + `<div class="grp"><button type="button" class="sw" data-b="restore" aria-pressed="false"><i class="rs"></i>คืนค่าเดิม</button></div>`;
@@ -4810,10 +4969,25 @@ const OKIND = {
   faith: ['องค์กรศาสนา', { prod: 0, val: 0.05, well: 0.06, haul: 0, net: 0 }, '#c9a0d0'],
   other: ['องค์กรอื่น', { prod: 0, val: 0, well: 0, haul: 0, net: 0 }, '#b0b0b0'],
 };
+// v0.23.0: a good's worth beside the others of its class (the owner, 28 Nov 2026: one price for wheat and rice, gold and silver).
+// A class still has one market price; a load of a dearer good counts for more where it is made, sold or carried. Claude's ratios.
+const PV0 = { wheat: 1.15, barley: 0.85, rice: 1.05, millet: 0.8, tubers: 0.6, dates: 1.4, plantain: 0.65, pulses: 0.9, vegetables: 0.8, fruit: 1.3, citrus: 1.5, olives: 1.6, nuts: 1.8, coconut: 0.9,
+  cattle: 1.3, sheep: 1.1, goats: 0.9, pigs: 1, poultry: 0.9, lakefish: 0.8, seafish: 0.9, shellfish: 1.4, reindeer: 1, game: 1.2, camel: 1, yak: 1, insects: 0.5,
+  horses: 1.6, oxen: 1, mules: 0.9, elephants: 3, seasalt: 0.9, rocksalt: 1.1,
+  spice: 1.5, cinnamon: 1.8, cloves: 2, ginger: 0.8, chili: 0.6, saffron: 4, herbs: 0.6, honey: 1, tea: 1.3, sulfur: 0.5,
+  softwood: 0.8, hardwood: 1.3, tropicalwood: 1.4, swampwood: 0.9, bamboo: 0.6, cork: 1, charcoal: 1.1, pitch: 1.3, peat: 0.6, dung: 0.4, coal: 1, whaleoil: 1.8,
+  stone: 0.9, marble: 2.5, clay: 0.6, iron: 1, copper: 1.3, tin: 1.6, lead: 0.8, wool: 1, flax: 0.9, hemp: 0.7, jute: 0.6, cotton: 1, hides: 0.9, cashmere: 3,
+  silver: 0.5, gold: 2.5, mercury: 1.2, gems: 2.5,
+  furs: 1.2, sugar: 0.5, cocoa: 0.8, coffee: 0.8, tobacco: 0.7, wine: 0.7, pearl: 2.5, coral: 1.5, amber: 1.3, jade: 2, ivory: 2, silk: 1.5, incense: 1.2, dyes: 1, finewood: 0.9, relics: 1.5 };
+// the ratios are for the goods of our world (a new map): Gresland's own goods share some ids (amber is its grain) and start at 1
+const pvOf = id => { const g = GBY.get(id); return g && g.pv > 0 ? g.pv : 1; };
+const catPV = (E, k, cat) => (E && E.PV && E.PV[k] && E.PV[k][cat]) || 1;   // the worth of a city's own make of a class, by its goods
 const ECAT0 = JSON.parse(JSON.stringify(ECAT)), EGOODS0 = EGOODS.map(g => ({ ...g })), EWORK0 = JSON.parse(JSON.stringify(EWORK));   // as the map's base gives them
 // The model's own numbers, every one of them mine until the owner rules otherwise: [what it starts at, least, most, step, what it is].
 // The owner changes them in the economy card; a map keeps only the ones that differ from these.
 const ETUNE = {
+  priceSteep: [1, 0.3, 3, 0.05, 'ความชันของราคาเมื่อของขาดหรือล้น คูณกับค่าของแต่ละชนิดตลาด (1 คือค่าตั้งต้น)', 'ราคาและอุปสงค์'],
+  priceHi: [1, 0.3, 4, 0.05, 'เพดานราคาเมื่อของขาด คูณกับเพดานของแต่ละชนิดตลาด (ของจำเป็น 6 เท่า ของทั่วไปและของฟุ่มเฟือย 3)', 'ราคาและอุปสงค์'],
   cut: [0.04, 0, 0.5, 0.01, 'ส่วนคนกลางของตลาดทุนนิยม เป็นส่วนของมูลค่าที่ขาย', 'ค้าข้ามรัฐ'],
   hubDisc: [0.9, 0.5, 1, 0.01, 'ค่าขนเมื่อของผ่านตลาดทุนนิยมที่อยู่บนทาง เทียบกับไม่ผ่าน (1 คือไม่ลด)', 'ค้าข้ามรัฐ'],
   hubCut: [0.02, 0, 0.5, 0.005, 'ค่าฝากผ่านตลาดทุนนิยม เป็นส่วนของมูลค่าที่ขาย', 'ค้าข้ามรัฐ'],
@@ -4842,6 +5016,7 @@ const ETUNE = {
   pop3: [2.4, 0.5, 1000, 0.1, 'ประชากรที่ทำให้ทำงานระดับเมืองเล็ก ต่ำกว่านี้เป็นหมู่บ้าน', 'ประชากร'],
   slaveOut: [0.06, 0, 0.5, 0.005, 'ส่วนของคนในเมืองที่ยากจนที่สุดที่ตกเป็นทาส เมืองที่จนน้อยกว่าได้น้อยลงตามส่วน', 'แรงงานทาส'],
   slaveIn: [0.08, 0, 0.6, 0.005, 'จำนวนทาสที่เมืองมั่งคั่งที่สุดต้องการ เป็นส่วนของประชากรเมือง', 'แรงงานทาส'],
+  slaveMid: [0.05, 0, 0.6, 0.005, 'จำนวนทาสที่ชนชั้นกลางในเมืองต้องการเมื่อรัฐให้ชนชั้นกลางซื้อทาสได้ เป็นส่วนของประชากรเมืองที่รายได้เท่าค่าเฉลี่ย', 'แรงงานทาส'],
   slaveCheap: [100000, 100, 1e9, 1000, 'จำนวนคนของเมืองที่ทำให้แรงงานอิสระถูกจนความต้องการทาสเหลือครึ่ง เมืองยิ่งใหญ่กว่านี้ยิ่งต้องการทาสน้อย', 'แรงงานทาส'],
   slaveGain: [0.5, 0, 2, 0.05, 'รายได้ที่เมืองได้จากทาสหนึ่งคนต่อปี เป็นส่วนของรายได้ต่อหัวเฉลี่ยของแผนที่', 'แรงงานทาส'],
   slavePrice: [3, 0.1, 30, 0.1, 'ราคาทาสหนึ่งคน เป็นจำนวนปีของรายได้ต่อหัวเฉลี่ยของแผนที่', 'แรงงานทาส'],
@@ -4880,7 +5055,8 @@ function ecoApply() {                              // the tables the year's trad
     EWORK[u.id] = { base: u.base > 0 ? u.base : 0.1, in: Object.keys(ins).length ? ins : { timber: 0.6 } };
   }
   if (tcat && !ECAT[tcat]) tcat = '';
-  for (const c of ECATS) { if (ECAT[c].own) continue; const o = ECO.cats[c] || {}, z = ECAT0[c]; ECAT[c].name = o.name || z.name; ECAT[c].v = o.v > 0 ? o.v : z.v; ECAT[c].bulk = o.bulk > 0 ? o.bulk : z.bulk; }
+  for (const c of ECATS) { if (ECAT[c].own) continue; const o = ECO.cats[c] || {}, z = ECAT0[c]; ECAT[c].name = o.name || z.name; ECAT[c].v = o.v > 0 ? o.v : z.v; ECAT[c].bulk = o.bulk > 0 ? o.bulk : z.bulk; ECAT[c].el = ECLASS[o.el] ? o.el : ECLS0[c] || 'norm'; }
+  for (const u of ECO.ucats) ECAT[u.id].el = ECLASS[u.el] ? u.el : u.basic ? 'need' : 'norm';
   const rawCat = (c, d) => ECAT[c] && !ECAT[c].made ? c : d;
   for (const m of EMADEC) {                          // the workshops' recipes: the base's, or the owner's, fed by any raw class including the owner's own
     if (!EWORK0[m]) continue; const o = ECO.work[m], z = EWORK0[m], ins = {};
@@ -4889,10 +5065,10 @@ function ecoApply() {                              // the tables the year's trad
   }
   EGOODS.length = 0;
   for (const z of EGOODS0) {
-    const o = ECO.goods[z.id] || {}, g = { ...z, name: o.name || z.name, cat: rawCat(o.cat, z.cat), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: o.far == null ? z.far : !!o.far, terms: z.terms ? (Array.isArray(o.terms) ? o.terms : z.terms) : null, edited: !!ECO.goods[z.id] };
+    const o = ECO.goods[z.id] || {}, g = { ...z, pv: o.pv > 0 ? o.pv : (BLANK && PV0[z.id]) || 1, pv0: (BLANK && PV0[z.id]) || 1, name: o.name || z.name, cat: rawCat(o.cat, z.cat), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: o.far == null ? z.far : !!o.far, terms: z.terms ? (Array.isArray(o.terms) ? o.terms : z.terms) : null, edited: !!ECO.goods[z.id] };
     if (g.terms) g.f = ecoRuleF(g); EGOODS.push(g);
   }
-  for (const o of ECO.custom) { const g = { id: o.id, name: o.name, cat: rawCat(o.cat, 'luxury'), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: !!o.far, terms: o.terms, src: 'owner', custom: true }; g.f = ecoRuleF(g); EGOODS.push(g); }
+  for (const o of ECO.custom) { const g = { id: o.id, pv: o.pv > 0 ? o.pv : 1, pv0: 1, name: o.name, cat: rawCat(o.cat, 'luxury'), pct: o.pct == null ? 1 : o.pct, off: !!o.off, far: !!o.far, terms: o.terms, src: 'owner', custom: true }; g.f = ecoRuleF(g); EGOODS.push(g); }
   GBY.clear(); for (const g of EGOODS) GBY.set(g.id, g);
   RULEIX = {};
   for (const g of EGOODS) if (g.terms && !g.off) for (const t of g.terms) { if (t.on[0] === '@') continue; for (const ch of new Set(t.on)) (RULEIX[ch] || (RULEIX[ch] = [])).push({ ...t, g: g.id }); }
@@ -5041,13 +5217,13 @@ function ecoCleanTerms(a) {
 }
 function ecoLoad(b) {
   b = b && typeof b === 'object' ? b : {};
-  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; ECO.goods[ecoStr(id, 40)] = g; }
-  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [] }); }
-  ECO.cats = {}; for (const c of ECATS) { if (!ECAT0[c]) continue; const o = (b.cats || {})[c]; if (o && typeof o === 'object') { const z = {}; if (o.name) z.name = ecoStr(o.name, 60); if (o.v > 0) z.v = ecoNum(o.v, 0.05, 200, ECAT0[c].v); if (o.bulk > 0) z.bulk = ecoNum(o.bulk, 0.01, 10, ECAT0[c].bulk); ECO.cats[c] = z; } }
+  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.pv > 0) g.pv = ecoNum(o.pv, 0.05, 20, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; ECO.goods[ecoStr(id, 40)] = g; }
+  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), ...(o.pv > 0 ? { pv: ecoNum(o.pv, 0.05, 20, 1) } : {}), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [] }); }
+  ECO.cats = {}; for (const c of ECATS) { if (!ECAT0[c]) continue; const o = (b.cats || {})[c]; if (o && typeof o === 'object') { const z = {}; if (o.name) z.name = ecoStr(o.name, 60); if (o.v > 0) z.v = ecoNum(o.v, 0.05, 200, ECAT0[c].v); if (o.bulk > 0) z.bulk = ecoNum(o.bulk, 0.01, 10, ECAT0[c].bulk); if (ECLASS[o.el]) z.el = o.el; ECO.cats[c] = z; } }
   ECO.ucats = []; for (const u of (Array.isArray(b.ucats) ? b.ucats : []).slice(0, 24)) {
     if (!u || typeof u.id !== 'string' || !/^u[a-z0-9]{2,30}$/.test(u.id) || ECAT0[u.id] || ECO.ucats.some(x => x.id === u.id)) continue;
     const z = { id: u.id, name: ecoStr(u.name, 60) || 'ประเภทใหม่', col: HEXC.test(u.col) ? u.col : '#b0b0b0', v: ecoNum(u.v, 0.05, 200, 3), bulk: ecoNum(u.bulk, 0.01, 10, 0.5), need: ecoNum(u.need, 0, 5, 0.05) };
-    if (u.basic) z.basic = 1;
+    if (u.basic) z.basic = 1; if (ECLASS[u.el]) z.el = u.el;
     if (u.made) { z.made = 1; z.base = ecoNum(u.base, 0.001, 5, 0.1); z.in = {}; if (u.in && typeof u.in === 'object') for (const [c, q] of Object.entries(u.in).slice(0, 8)) if (typeof c === 'string' && c.length <= 40 && q > 0) z.in[c] = ecoNum(q, 0.001, 20, 0.1); }
     ECO.ucats.push(z);
   }
@@ -5092,6 +5268,7 @@ function ecoChanged(tables) {                      // the owner changed somethin
 const SIDE = {};   // one step back and forward for the documents the engine added: filled in further down
 if (ENV.db) ENV.db.doc('map/economy').onSnapshot(s => {
   if (ecoLoaded && (ecoDirty || ecoSaving)) return false;                 // unsaved work here: the store offers the merged document again
+  if (typeof simBusy === 'function' && simBusy()) return false;          // v0.23.0: another year's map is loaded for a moment (29zl)
   const had = ecoLoaded; ecoLoaded = true; ecoLoad(s && s.exists ? s.data() : null);
   scheduleEcon(had ? 120 : 400); if (had) { ecoRender(); requestDraw(); }
   if (SIDE.eco) sideSeen('eco');
@@ -5105,7 +5282,7 @@ function ecoBuildPaths() {
   for (const s of ECO.states) ecoPaths.set(s.id, { fill: new Path2D(), edge: new Path2D(), n: 0 });
   for (let i = 0; i < N; i++) {
     const z = ECO.cells[i], P = ecoPaths.get(z); if (!P) continue; P.n++;
-    P.fill.moveTo(CX[i] + R, CY[i]); for (let a = 1; a < 6; a++) P.fill.lineTo(CX[i] + R * COS[a], CY[i] + R * SIN[a]); P.fill.closePath();
+    hexPath(P.fill, i, 1);
     for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v >= 0 && ECO.cells[v] === z) continue; const a = EDGE[k], b = (a + 1) % 6; P.edge.moveTo(CX[i] + R * 0.94 * COS[a], CY[i] + R * 0.94 * SIN[a]); P.edge.lineTo(CX[i] + R * 0.94 * COS[b], CY[i] + R * 0.94 * SIN[b]); }
   }
   ecoPathStamp = ecoStamp;
@@ -5127,20 +5304,24 @@ function drawBorders() {
 drawUnderNames = drawBorders;                       // the borders go under the names of places and cities (the owner's ruling, v0.9.0)
 
 // painting a state's land and waters
-let ecoTab = 'goods', ecoSel = null, ecoPaint = null, ecoBrushN = 2, ecoPainting = false, ecoPainted = false;
+let ecoTab = 'goods', ecoSel = null, ecoPaint = null, ecoBrushN = 2, ecoPainting = false, ecoPainted = false, ecoStroke = {};
 function ecoPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
-  for (const i of brush(h, ecoBrushN)) if (ECO.cells[i] !== ecoPaint) { ECO.cells[i] = ecoPaint; ecoPainted = true; }
-  if (ecoPainted) { ecoStamp++; requestDraw(); }
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(ecoStroke, mx, my, ecoBrushN); if (!ids.length) return; let any = false; for (const i of ids) if (ECO.cells[i] !== ecoPaint) { ECO.cells[i] = ecoPaint; ecoPainted = true; any = true; }
+  if (any) { ecoStamp++; requestDrawHexes(ids, mx, my, ecoBrushN); }
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || ecoTab !== 'states' || ecoPaint == null || !editable || e.button !== 0 || spaceDown || e.target !== cv) return;
-  e.stopPropagation(); e.preventDefault(); ecoPainting = true; ecoPainted = false; ecoPaintAt(e);
+  e.stopPropagation(); e.preventDefault(); ecoPainting = true; ecoPainted = false; ecoStroke = {}; ecoPaintAt(e);
 }, true);
 __on(window, 'pointermove', e => { if (ecoPainting) ecoPaintAt(e); });
-__on(window, 'pointerup', () => { if (!ecoPainting) return; ecoPainting = false; if (ecoPainted) { ecoChanged(false); ecoRender(); } });
+__on(window, 'pointerup', () => { if (!ecoPainting) return; ecoPainting = false; if (ecoPainted) { ecoChanged(false); ecoRender(); } requestDraw(); });
 
 // ---- the card ----
+// v0.23.0: long lists in the economy card fold (the owner, 28 Nov 2026: the recipes and the numbers took too much scrolling).
+// A fold remembers whether it was open in this browser; foldBtns opens or shuts every fold whose key starts with a prefix.
+const efold = (key, title, sub, body, defOpen, cls) => { const o = GDPV[key] != null ? GDPV[key] === 1 : defOpen; return `<details class="efold${cls ? ' ' + cls : ''}" data-fold="${esc(key)}"${o ? ' open' : ''}><summary>${title}${sub ? ` <small>${sub}</small>` : ''}</summary>${body}</details>`; };
+const foldBtns = p => `<button type="button" class="btn" data-a="foldall" data-p="${p}" data-v="0">พับทั้งหมด</button><button type="button" class="btn" data-a="foldall" data-p="${p}" data-v="1">กางทั้งหมด</button>`;
+$('ecobody').addEventListener('click', e => { const b = e.target.closest('[data-a="foldall"]'); if (!b) return; const v = b.dataset.v === '1'; for (const d of $('ecobody').querySelectorAll('details[data-fold]')) if (d.dataset.fold.startsWith(b.dataset.p)) { d.open = v; GDPV[d.dataset.fold] = v ? 1 : 0; } gdpKeep(); });
 const ecoIn = (label, html) => `<label class="ef"><span>${label}</span>${html}</label>`;
 const ecoGood = id => EGOODS.find(g => g.id === id) || null;
 const ecoOver = id => ECO.goods[id] || (ECO.goods[id] = {});
@@ -5165,6 +5346,7 @@ function ecoGoodsHTML() {
       + ecoIn('ชื่อ', `<input type="text" data-f="name" maxlength="60" value="${esc(g.name)}">`)
       + ecoIn('ประเภท (กำหนดระดับราคา)', `<select data-f="cat">${ERAW.map(c => `<option value="${c}"${c === g.cat ? ' selected' : ''}>${esc(ECAT[c].name)} · ราคาฐาน ${ECAT[c].v}</option>`).join('')}</select>`)
       + ecoIn(`ความอุดมสมบูรณ์ <b id="ecoPctV">${Math.round(g.pct * 100)}%</b>`, `<input type="range" data-f="pct" min="0" max="300" step="5" value="${Math.round(g.pct * 100)}">`)
+      + ecoIn(`มูลค่าเทียบสินค้าอื่นในประเภทเดียวกัน <small>(ตั้งต้น ${g.pv0} เท่า)</small>`, `<input type="number" data-f="pv" min="0.05" max="20" step="0.05" value="${g.pv}">`)
       + `<div class="erow"><label><input type="checkbox" data-f="off"${g.off ? ' checked' : ''}> ไม่มีสินค้านี้ในแผนที่</label>${g.terms ? `<label><input type="checkbox" data-f="far"${g.far ? ' checked' : ''}> ส่งคนออกไปทำไกลเมืองได้ (เหมือง)</label>` : ''}</div>`
       + `<div class="tr w">ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(yields)} หน่วย</div>`;
     if (g.terms) h += `<h4>เกิดที่ไหน ได้เท่าไร</h4>` + g.terms.map(ecoTermHTML).join('') + `<div class="btns"><button type="button" class="btn" data-a="tadd">เพิ่มเงื่อนไข</button></div>`;
@@ -5173,41 +5355,45 @@ function ecoGoodsHTML() {
   }
   for (const c of ERAW) {
     const list = EGOODS.filter(x => x.cat === c); if (!list.length) continue;
-    h += `<div class="ecat"><i style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}</div><div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>`;
+    h += efold('g:' + c, `<i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}`, list.length + ' ชนิด', `<div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>`, true, 'sm');
   }
   return h;
 }
 function ecoCatsHTML() {
-  return `<p class="note" style="margin-top:0">ราคาฐานคือราคาของหนึ่งหน่วยเมื่อของพอดีกับที่ต้องการ เมืองที่ขาดจ่ายได้ถึง 1.75 เท่า เมืองที่ล้นขายเหลือ 0.25 เท่า ความเทอะทะคือค่าขนต่อระยะทาง</p><div class="etable"><div class="eth"><span>ประเภท</span><span>ราคาฐาน</span><span>เทอะทะ</span></div>`
-    + ECATS.filter(c => !ECAT[c].own && !ECAT[c].people).map(c => `<div class="etr" data-c="${c}"><span><i style="background:${ECAT[c].col}"></i><input type="text" data-f="cname" maxlength="60" value="${esc(ECAT[c].name)}"></span><input type="number" data-f="cv" min="0.05" max="200" step="0.1" value="${ECAT[c].v}"><input type="number" data-f="cbulk" min="0.01" max="10" step="0.05" value="${ECAT[c].bulk}"></div>`).join('')
-    + `</div><div class="btns"><button type="button" class="btn" data-a="creset">คืนค่าตั้งต้นทุกประเภท</button></div>`
-    + `<h4>ประเภทที่เพิ่มเอง</h4>` + (ECO.ucats.length ? '' : `<p class="note">ยังไม่มี เพิ่มประเภทแล้วย้ายสินค้าเข้ามาได้จากแท็บสินค้า</p>`)
+  const base = ECATS.filter(c => !ECAT[c].own && !ECAT[c].people);
+  return `<p class="note" style="margin-top:0">ราคาฐานคือราคาของหนึ่งหน่วยเมื่อของพอดีกับที่ต้องการ ความเทอะทะคือค่าขนต่อระยะทาง ชนิดตลาดกำหนดว่าราคาขึ้นได้สูงแค่ไหนเมื่อของขาด และคนซื้อน้อยลงแค่ไหนเมื่อของแพง: ของจำเป็นขึ้นได้ถึง 6 เท่าและคนยังซื้อ ของทั่วไปถึง 3 เท่า ของฟุ่มเฟือยราคาแกว่งแรงถึง 3 เท่าแต่คนซื้อน้อยลงมากที่สุดเมื่อแพง เมืองที่ของล้นขายได้ต่ำสุดราว 0.25 ถึง 0.3 เท่า</p>`
+    + efold('fcat', 'ราคาฐานและความเทอะทะ', base.length + ' ประเภท', `<div class="etable gcat"><div class="eth"><span>ประเภท</span><span>ราคาฐาน</span><span>เทอะทะ</span><span>ชนิดตลาด</span></div>`
+    + base.map(c => `<div class="etr" data-c="${c}"><span><i style="background:${ECAT[c].col}"></i><input type="text" data-f="cname" maxlength="60" value="${esc(ECAT[c].name)}"></span><input type="number" data-f="cv" min="0.05" max="200" step="0.1" value="${ECAT[c].v}"><input type="number" data-f="cbulk" min="0.01" max="10" step="0.05" value="${ECAT[c].bulk}"><select data-f="cel" title="${esc(eCls(c).why)}">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[c].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></div>`).join('')
+    + `</div><div class="btns"><button type="button" class="btn" data-a="creset">คืนค่าตั้งต้นทุกประเภท</button></div>`, true)
+    + efold('fucat', 'ประเภทที่เพิ่มเอง', ECO.ucats.length ? ECO.ucats.length + ' ประเภท' : 'ยังไม่มี', (ECO.ucats.length ? '' : `<p class="note">ยังไม่มี เพิ่มประเภทแล้วย้ายสินค้าเข้ามาได้จากแท็บสินค้า</p>`)
     + ECO.ucats.map(u => `<div class="eform" data-u="${u.id}"><div class="erow"><input type="color" data-f="ucol" value="${u.col}" aria-label="สีของประเภท"><input type="text" data-f="uname" maxlength="60" value="${esc(u.name)}" style="flex:1"></div>`
-      + `<div class="erow"><label>ราคาฐาน <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>เทอะทะ <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>ต้องการต่อหัว <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label></div>`
+      + `<div class="erow"><label>ราคาฐาน <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>เทอะทะ <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>ต้องการต่อหัว <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label><label>ชนิดตลาด <select data-f="uel">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[u.id].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label title="ของพื้นฐาน: ขาดแล้วความเป็นอยู่ลดมาก และคนที่ไม่มั่งคั่งชอบของในรัฐ"><input type="checkbox" data-f="ubasic"${u.basic ? ' checked' : ''}> นับเป็นของพื้นฐาน</label></div>`
-      + `<div class="tr w">${u.made ? `สินค้าโรงงาน: ผลิตจากวัตถุดิบตามสูตรใน "สูตรของโรงงาน" ด้านล่าง ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} หน่วย` : `วัตถุดิบ: มีสินค้า ${EGOODS.filter(g => g.cat === u.id).length} ชนิด ย้ายสินค้าเข้ามาได้จากแท็บสินค้า`} ความต้องการต่อหัวเทียบกับธัญพืชซึ่งเท่ากับ 1 ถ้าใส่ 0 จะไม่มีเมืองใดซื้อ</div><div class="btns"><button type="button" class="btn" data-a="udel">ลบประเภทนี้</button></div></div>`).join('')
+      + `<div class="tr w">${u.made ? `สินค้าโรงงาน: ผลิตจากวัตถุดิบตามสูตรใน "สูตรของโรงงาน" ด้านล่าง ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} หน่วย` : `วัตถุดิบ: มีสินค้า ${EGOODS.filter(g => g.cat === u.id).length} ชนิด ย้ายสินค้าเข้ามาได้จากแท็บสินค้า`} ความต้องการต่อหัวเทียบกับธัญพืชซึ่งเท่ากับ 1 ถ้าใส่ 0 จะไม่มีเมืองใดซื้อ</div><div class="btns"><button type="button" class="btn" data-a="udel">ลบประเภทนี้</button></div></div>`).join(''), true)
     + `<div class="btns"><button type="button" class="btn" data-a="unew"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มประเภทวัตถุดิบ</button><button type="button" class="btn" data-a="unewm"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มสินค้าโรงงานและสูตรใหม่</button></div>`;
 }
 // the workshops' recipes: what a head turns out at full supply, and what one load takes
 function ecoWorkHTML() {
-  let h = `<h4 id="ecoWorkHead">สูตรของโรงงาน</h4><p class="note" style="margin-top:0">โรงงานในเมืองเปลี่ยนวัตถุดิบเป็นสินค้าโรงงาน หนึ่งหน่วยที่ผลิตใช้วัตถุดิบตามสูตร วัตถุดิบเลือกได้จากทุกประเภทที่ไม่ใช่สินค้าโรงงาน รวมประเภทที่เพิ่มเอง เมืองที่วัตถุดิบไม่ครบผลิตได้ตามส่วนที่หาได้</p>`;
+  let h = `<h4 id="ecoWorkHead">สูตรของโรงงาน <small>${EMADEC.length} สูตร</small></h4><div class="btns">${foldBtns('w:')}</div><p class="note" style="margin-top:0">โรงงานในเมืองเปลี่ยนวัตถุดิบเป็นสินค้าโรงงาน หนึ่งหน่วยที่ผลิตใช้วัตถุดิบตามสูตร วัตถุดิบเลือกได้จากทุกประเภทที่ไม่ใช่สินค้าโรงงาน รวมประเภทที่เพิ่มเอง เมืองที่วัตถุดิบไม่ครบผลิตได้ตามส่วนที่หาได้</p>`;
   for (const m of EMADEC) {
     const w = EWORK[m], ins = Object.entries(w.in), free = ERAW.filter(c => !(c in w.in));
-    h += `<div class="eform" data-w="${m}"><div class="erow"><b><i class="sdot" style="background:${ECAT[m].col}"></i>${esc(ECAT[m].name)}</b><label>ผลิตต่อหัวเมื่อของครบ <input type="number" data-f="wbase" min="0.001" max="5" step="0.005" value="${w.base}"></label></div>`
+    const sub = 'ผลิต ' + w.base + ' ต่อหัว · ใช้ ' + ins.map(([c, q]) => esc(ECAT[c].name) + ' ' + q).join(', ') + (ECO.work[m] ? ' · แก้แล้ว' : '');
+    h += efold('w:' + m, `<i class="sdot" style="background:${ECAT[m].col}"></i>${esc(ECAT[m].name)}`, sub, `<div class="eform" data-w="${m}"><div class="erow"><label>ผลิตต่อหัวเมื่อของครบ <input type="number" data-f="wbase" min="0.001" max="5" step="0.005" value="${w.base}"></label></div>`
       + ins.map(([c, q]) => `<div class="erow" data-i="${c}"><span style="flex:1"><i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}</span><label>ใช้ <input type="number" data-f="win" min="0.001" max="20" step="0.05" value="${q}"> ต่อหน่วย</label>${ins.length > 1 ? '<button type="button" class="btn warn" data-a="wdel">เอาออก</button>' : ''}</div>`).join('')
-      + `<div class="btns">${free.length && ins.length < 8 ? `<select data-f="wadd"><option value="">เพิ่มวัตถุดิบ</option>${free.map(c => `<option value="${c}">${esc(ECAT[c].name)}</option>`).join('')}</select>` : ''}${ECO.work[m] ? '<button type="button" class="btn" data-a="wreset">คืนสูตรตั้งต้น</button>' : ''}${ECAT[m].own ? '<span class="lbl">สินค้าโรงงานที่เพิ่มเอง แก้ชื่อ ราคา และความต้องการได้ที่ "ประเภทที่เพิ่มเอง" ด้านบน</span>' : ''}</div></div>`;
+      + `<div class="btns">${free.length && ins.length < 8 ? `<select data-f="wadd"><option value="">เพิ่มวัตถุดิบ</option>${free.map(c => `<option value="${c}">${esc(ECAT[c].name)}</option>`).join('')}</select>` : ''}${ECO.work[m] ? '<button type="button" class="btn" data-a="wreset">คืนสูตรตั้งต้น</button>' : ''}${ECAT[m].own ? '<span class="lbl">สินค้าโรงงานที่เพิ่มเอง แก้ชื่อ ราคา และความต้องการได้ที่ "ประเภทที่เพิ่มเอง" ด้านบน</span>' : ''}</div></div>`, !!ECAT[m].own, 'sm');
   }
   return h;
 }
 // every number the model runs on, for the owner to rule on
 function ecoTuneHTML() {
-  let h = '', grp = '';
-  for (const [k, z] of Object.entries(ETUNE)) {
-    if (z[5] !== grp) { if (grp) h += '</div>'; grp = z[5]; h += `<h4>${grp}</h4><div class="etune">`; }
-    const v = TU(k), ch = ECO.tune[k] != null;
-    h += `<label class="etu${ch ? ' ch' : ''}"><span>${z[4]}</span><input type="number" data-f="tune" data-k="${k}" min="${z[1]}" max="${z[2]}" step="${z[3]}" value="${v}"><em>${ch ? 'ตั้งต้น ' + z[0] : ''}</em></label>`;
+  const G = new Map(); for (const [k, z] of Object.entries(ETUNE)) { if (!G.has(z[5])) G.set(z[5], []); G.get(z[5]).push([k, z]); }
+  let h = `<div class="btns" style="margin:0 0 4px">${foldBtns('t:')}</div>`;
+  for (const [grp, L] of G) {
+    const n = L.filter(([k]) => ECO.tune[k] != null).length;
+    h += efold('t:' + grp, esc(grp), L.length + ' ค่า' + (n ? ' · แก้แล้ว ' + n : ''), `<div class="etune">` + L.map(([k, z]) => { const v = TU(k), ch = ECO.tune[k] != null;
+      return `<label class="etu${ch ? ' ch' : ''}"><span>${z[4]}</span><input type="number" data-f="tune" data-k="${k}" min="${z[1]}" max="${z[2]}" step="${z[3]}" value="${v}"><em>${ch ? 'ตั้งต้น ' + z[0] : ''}</em></label>`; }).join('') + `</div>`, false, 'sm');
   }
-  return h + `</div><div class="btns"><button type="button" class="btn" data-a="treset"${Object.keys(ECO.tune).length ? '' : ' disabled'}>คืนค่าตั้งต้นทุกตัว</button></div>`
+  return h + `<div class="btns"><button type="button" class="btn" data-a="treset"${Object.keys(ECO.tune).length ? '' : ' disabled'}>คืนค่าตั้งต้นทุกตัว</button></div>`
     + `<p class="note">ตัวเลขที่ไม่อยู่ในหน้านี้อยู่ที่แท็บอื่น: ราคาฐานและความเทอะทะอยู่ที่หมวดและราคา ความต้องการต่อหัวของประเภทที่เพิ่มเองอยู่ที่เดียวกัน อัตราแลกเงินอยู่ที่รัฐ ค่าที่ยังแก้จากหน้าจอไม่ได้คือความต้องการต่อหัวของประเภทตั้งต้นและผลผลิตต่อช่องของสินค้าตามลอร์เกรสแลนด์</p>`;
 }
 function ecoCapHTML(s) {                            // the city a socialist state gathers and hands out through
@@ -5234,7 +5420,7 @@ function ecoStatesHTML() {
 function ecoGdp() {
   const E = ECON; if (!E) return [];
   return E.cities.map((c, k) => {
-    let g = 0; for (const cat of ECATS) { const mk = E.MK[k][cat]; if (mk) g += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * (1 + orgVal(c, cat)); }
+    let g = 0; for (const cat of ECATS) { const mk = E.MK[k][cat]; if (mk) g += (mk[0] - (E.prod[k].get(cat + ':stock') || 0)) * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat) * (1 + orgVal(c, cat)); }   // v0.23.0: what came out of store was counted the year it was made
     for (const m in E.plan[k] || {}) { const out = E.prod[k].get(madeId(m, c.zone)) || 0; for (const [cat, q] of Object.entries(EWORK[m].in)) g -= out * q * (E.P1[k][cat] || 1) * ECAT[cat].v; }   // what the workshops used up is not counted twice
     return { c, gdp: Math.max(0, g) * ECO.central.per, people: Math.max(1, Math.round(c.pop * ECO.unit)), s: ECOX.byKey.get(c.st) || null, short: Object.keys(c.short || {}).length };
   });
@@ -5326,9 +5512,9 @@ $('ecobody').addEventListener('click', e => {
 $('ecobody').addEventListener('input', e => { if (e.target.dataset.f === 'pct') { const v = $('ecoPctV'); if (v) v.textContent = e.target.value + '%'; } });
 $('ecobody').addEventListener('change', e => {
   const el = e.target, f = el.dataset.f; if (!f || !editable) return; const g = ecoSel && ecoGood(ecoSel), num = +el.value;
-  if (g && ['name', 'cat', 'pct', 'off', 'far'].includes(f)) {
+  if (g && ['name', 'cat', 'pct', 'off', 'far', 'pv'].includes(f)) {
     const o = g.custom ? ECO.custom.find(x => x.id === g.id) : ecoOver(g.id);
-    if (f === 'name') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cat') o.cat = el.value; else if (f === 'pct') o.pct = clamp(num / 100, 0, 3); else o[f] = el.checked ? 1 : 0;
+    if (f === 'name') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cat') o.cat = el.value; else if (f === 'pct') o.pct = clamp(num / 100, 0, 3); else if (f === 'pv') { if (!(num > 0) || num === g.pv0) delete o.pv; else o.pv = clamp(num, 0.05, 20); } else o[f] = el.checked ? 1 : 0;
   } else if (g && g.terms && el.closest('.eterm')) {
     const t = ecoTermsOf(g)[+el.closest('.eterm').dataset.k]; if (!t) return;
     if (f === 'src') { if (el.value === 'g') t.on = 'g'; else { t.on = el.value; for (const k of ['f', 'r', 'l', 'o', 'm', 'c']) delete t[k]; t.rate = 0.25; } }
@@ -5343,10 +5529,10 @@ $('ecobody').addEventListener('change', e => {
     else return;
   } else if (el.closest('[data-u]')) {
     const u = ECO.ucats.find(x => x.id === el.closest('[data-u]').dataset.u); if (!u) return;
-    if (f === 'ubasic') { if (el.checked) u.basic = 1; else delete u.basic; } else if (f === 'uname') u.name = el.value.trim().slice(0, 60) || u.name; else if (f === 'ucol' && HEXC.test(el.value)) u.col = el.value; else if (f === 'uv' && num > 0) u.v = clamp(num, 0.05, 200); else if (f === 'ubulk' && num > 0) u.bulk = clamp(num, 0.01, 10); else if (f === 'uneed' && num >= 0) u.need = clamp(num, 0, 5);
+    if (f === 'ubasic') { if (el.checked) u.basic = 1; else delete u.basic; } else if (f === 'uel' && ECLASS[el.value]) u.el = el.value; else if (f === 'uname') u.name = el.value.trim().slice(0, 60) || u.name; else if (f === 'ucol' && HEXC.test(el.value)) u.col = el.value; else if (f === 'uv' && num > 0) u.v = clamp(num, 0.05, 200); else if (f === 'ubulk' && num > 0) u.bulk = clamp(num, 0.01, 10); else if (f === 'uneed' && num >= 0) u.need = clamp(num, 0, 5);
   } else if (el.closest('[data-c]')) {
     const c = el.closest('[data-c]').dataset.c, o = ECO.cats[c] || (ECO.cats[c] = {});
-    if (f === 'cname') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cv' && num > 0) o.v = clamp(num, 0.05, 200); else if (f === 'cbulk' && num > 0) o.bulk = clamp(num, 0.01, 10);
+    if (f === 'cname') { const v = el.value.trim().slice(0, 60); if (v) o.name = v; } else if (f === 'cv' && num > 0) o.v = clamp(num, 0.05, 200); else if (f === 'cbulk' && num > 0) o.bulk = clamp(num, 0.01, 10); else if (f === 'cel' && ECLASS[el.value]) { if (el.value === (ECLS0[c] || 'norm')) delete o.el; else o.el = el.value; }
   } else if (el.closest('[data-s]')) {
     const s = ECO.states.find(x => x.id === el.closest('[data-s]').dataset.s); if (!s) return;
     if (f === 'sname') s.name = el.value.trim().slice(0, 60) || s.name; else if (f === 'scolor' && HEXC.test(el.value)) s.color = el.value; else if (f === 'ssys' && ESYS[el.value]) s.sys = el.value; else if (f === 'scur') s.cur = el.value.trim().slice(0, 30); else if (f === 'srate' && num > 0) s.rate = clamp(num, 0.01, 1000); else if (f === 'scap') s.cap = el.value;
@@ -5440,7 +5626,7 @@ function clLoad(b) {
 async function clSaveNow() { if (!ENV.db || !clLoaded || !clDirty || clSaving) return; clSaving = true; clDirty = false; try { await ENV.db.doc('map/climate').set(clSerial()); } catch (err) { clDirty = true; } clSaving = false; if (clDirty) clSaveNow(); }
 function clChanged() { CL_DIRTY = true; CL_BK = null; clDirty = true; clearTimeout(clT); clT = setTimeout(clSaveNow, ENV.saveDelay || 500); sideNote('clim'); scheduleEcon(200); renderClimCard(); requestDraw(); }
 SIDE.clim = { last: '', undo: [], redo: [], ser: () => JSON.stringify(clSerial()), load: b => { clLoad(b); clDirty = true; clearTimeout(clT); clT = setTimeout(clSaveNow, 300); scheduleEcon(200); renderClimCard(); requestDraw(); } };
-if (ENV.db) ENV.db.doc('map/climate').onSnapshot(s => { if (clLoaded && (clDirty || clSaving)) return false; const had = clLoaded; clLoaded = true; clLoad(s && s.exists ? s.data() : null); sideSeen('clim'); scheduleEcon(had ? 200 : 450); if (had) { renderClimCard(); requestDraw(); } return true; }); else clLoaded = true;
+if (ENV.db) ENV.db.doc('map/climate').onSnapshot(s => { if (clLoaded && (clDirty || clSaving)) return false; if (typeof simBusy === 'function' && simBusy()) return false; const had = clLoaded; clLoaded = true; clLoad(s && s.exists ? s.data() : null); sideSeen('clim'); scheduleEcon(had ? 200 : 450); if (had) { renderClimCard(); requestDraw(); } return true; }); else clLoaded = true;
 function clInputs() { for (const [k, , , id] of CLSET) { $(id).value = CLO.set[k] != null ? CLO.set[k] : ''; $(id).placeholder = BLANK && CLB.mean && (k === 'w' || k === 's') ? Math.round(CLB.mean[k]) : k === 'lat0' ? Math.round(CLLAT[0]) : k === 'lat1' ? Math.round(CLLAT[1]) : k === 'wa' ? 0.35 : clSet(k); } $('clWind').value = CLO.set.wind || ''; }
 for (const [k, lo, hi, id] of CLSET) $(id).onchange = () => { if (!editable) return; const v = $(id).value.trim(); if (v === '' || !Number.isFinite(+v)) delete CLO.set[k]; else CLO.set[k] = clamp(+v, lo, hi); clInputs(); clChanged(); };
 function clPaintAt(e) {
@@ -5694,7 +5880,7 @@ function orgValues(rows) {
     if (c.org.some(o => !out.has(o.id))) return;      // the year was worked out before the organisations changed
     for (const o of c.org) out.get(o.id).seats++;
     for (const cat of ECATS) {
-      const mk = E.MK[k][cat]; if (!mk || !(mk[0] > 0)) continue; const val = mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * per, f = orgProd(c, cat);
+      const mk = E.MK[k][cat]; if (!mk || !(mk[0] > 0)) continue; const val = mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat) * per, f = orgProd(c, cat);
       for (const o of c.org) { if (!orgFor(o, cat)) continue; const v = out.get(o.id); if (o.prod > 0 && f > 1) v.made += val * o.prod / f; if (o.val > 0) v.worth += val * o.val; }
     }
     const r = rows && rows[k]; if (r) for (const o of c.org) if (o.well > 0 && out.has(o.id)) out.get(o.id).help += o.well * r.gdp;
@@ -5811,7 +5997,7 @@ let tstate = null;
 function selectState(id) { tstate = id || null; tsel = null; tlsel = null; renderTradeCard(); requestDraw(); }
 function tradeStateHTML(s) {
   const E = ECON, per = ECO.central.per, inS = E.cities.map(c => c.st === s.id), n = inS.filter(Boolean).length;
-  const val = f => f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+  const val = f => f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
   let out = 0, inn = 0, home = 0, slvOut = 0, slvIn = 0; const byP = new Map(), byC = new Map();
   for (const f of E.flows) {
     if (tcat && f.cat !== tcat) continue; const a = inS[f.from], b = inS[f.to]; if (!a && !b) continue; const v = val(f);
@@ -5868,7 +6054,7 @@ renderTradeCard = function () {
 //     such a city spreads over more hexes for the same people. The four numbers are mine.
 // None of this changes the year's trade: it is the picture of what the people need, and a count of where the land falls short.
 const LAND_GARDEN = 0.3, LAND_TERRACE = 0.25, LAND_WOODY = 0.5, LAND_HILLY = 0.3;
-const LAND_TILL = 0.45, LAND_REACH = 16, LAND_MINE = 1e5, LAND_OPEN = new Set(['g', 's', 'v', 'h', 'e', 'm', 'c', 'y']), LAND_FARM = new Set(['p', 'r']);
+const LAND_TILL = 0.45, LAND_REACH = 16, LAND_MINE = 1e5, LAND_OPEN = new Set(['g', 's', 'v', 'x', 'h', 'e', 'm', 'c', 'y']), LAND_FARM = new Set(['p', 'r']);
 // v0.19.7: how far fields may spread before the land is farmed harder (below). A cap in kilometres was tried and measured: the
 // fields also widen the ground a populous community harvests, so a crowded map of 5 km a hex lost half its GDP. It stays 16
 // hexes, and the numbers tab sets it.
@@ -6200,6 +6386,19 @@ $('ecobody').addEventListener('change', e => {
 // built on them (Roman Italy, the American South) a fifth to a third. These numbers give the first kind.
 let SLAVE = null, slaveShow = false, slaveSeen = null;
 const SLAVE_BY = { water: 'ทางเรือ', caravan: 'คาราวาน', mixed: 'เรือต่อคาราวาน', none: 'ไม่มีเส้นทาง' };
+// v0.23.0: who in a state may buy a slave (the owner, 28 Nov 2026: too few slaves, perhaps because only the rich could buy; let the
+// middle class buy in some states, perhaps by the form of government). The rich buy everywhere slaves may be held; where the
+// middle class may buy, merchants, craftsmen, officials and farmers with land keep one or two each, as in Athens and Rome; where
+// every household that can may, slaves are kept as captives and household hands, as in many herding and tribal peoples and in old
+// Siam's debt bondage. 'auto' takes it from the state's form of government.
+const ESBUY = {
+  auto: ['ตามระบอบการปกครอง', 'ใช้ค่าที่เข้ากับระบอบของรัฐ เช่น สาธารณรัฐและจักรวรรดิให้ชนชั้นกลางซื้อได้ สภาชนเผ่าและข่านาเตให้ทุกครัวเรือนที่มีกำลัง ราชาธิปไตยส่วนใหญ่ให้เฉพาะชนชั้นสูง'],
+  elite: ['ชนชั้นสูงเท่านั้น', 'ขุนนาง ราชวงศ์ และเศรษฐีถือทาส คนทั่วไปไม่มีกำลังซื้อหรือกฎหมายไม่ให้ถือ'],
+  mid: ['ชนชั้นกลางซื้อได้', 'พ่อค้า ช่าง ข้าราชการ และชาวนาที่มีที่ดินซื้อทาสมาใช้ในบ้านและในงาน แบบกรีกและโรมัน ทาสมากขึ้นราวเท่าตัว'],
+  wide: ['ทุกครัวเรือนที่มีกำลัง', 'ครัวเรือนทั่วไปถือทาส เชลย หรือข้าทาสจากหนี้ไว้ใช้งาน แบบสังคมชนเผ่า ทุ่งหญ้า และสยามโบราณ ทาสมากที่สุด'],
+};
+const GOV_SBUY = { republic: 'mid', merchrep: 'mid', citystate: 'mid', oligarchy: 'mid', empire: 'mid', company: 'mid', federation: 'mid', confed: 'mid', tribal: 'wide', khanate: 'wide', mandala: 'wide' };
+function slaveBuyers(s) { if (!s) return 'mid'; const v = ESBUY[s.sbuy] && s.sbuy !== 'auto' ? s.sbuy : ''; return v || GOV_SBUY[s.gov] || 'elite'; }
 function slaveLaw(c) { const s = c.sto; return !s ? 'free' : s.sys === 'anar' ? 'free' : ESLAVE[s.slave] ? s.slave : 'abol'; }
 function slaveApply(rows) {
   const E = ECON; SLAVE = null;
@@ -6209,7 +6408,14 @@ function slaveApply(rows) {
   const n = rows.length, law = rows.map(r => slaveLaw(r.c)), sup = new Float64Array(n), dem = new Float64Array(n), held = new Float64Array(n), out = new Float64Array(n), got = new Float64Array(n), flows = [];
   rows.forEach((r, k) => {
     const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.reg === 'sweat' ? 0.04 : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
-    if (law[k] !== 'abol') { sup[k] = r.people * TU('slaveOut') * poor * (law[k] === 'pat' ? 0.5 : 1); dem[k] = r.people * TU('slaveIn') * (1 / 3 + rich) * (law[k] === 'pat' ? 0.4 : 1) / (1 + r.people / TU('slaveCheap')); }   // a crowded city has cheap free hands, and wants few slaves
+    // v0.23.0: the crowding that makes free hands cheap is counted against the map's own scale of people: a map of billions has
+    // cities of millions, and they are not all crowded for it (at the starting scale of 1,000 people a head nothing changes)
+    const cheap = TU('slaveCheap') * Math.max(1, ECO.unit / 1000), lawF = law[k] === 'pat' ? 0.4 : 1, by = slaveBuyers(r.c.sto), rel = clamp(y / mean, 0.2, 1.6);
+    if (law[k] !== 'abol') {
+      sup[k] = r.people * TU('slaveOut') * poor * (law[k] === 'pat' ? 0.5 : 1) + (typeof RAID !== 'undefined' && RAID.cap && RAID.cap[k] ? RAID.cap[k] : 0);   // v0.23.0: and the captives of its raids (29zi)
+      dem[k] = r.people * TU('slaveIn') * (1 / 3 + rich) * lawF / (1 + r.people / cheap);   // a crowded city has cheap free hands, and wants few slaves
+      if (by !== 'elite') dem[k] += r.people * TU('slaveMid') * (by === 'wide' ? 1.6 : 1) * rel * lawF / (1 + r.people / (cheap * (by === 'wide' ? 3 : 2)));   // the middle class buys too
+    }
   });
   for (let k = 0; k < n; k++) { const own = Math.min(sup[k], dem[k]); held[k] += own; sup[k] -= own; dem[k] -= own; }   // a city's own poor first
   const may = (a, b) => { const sa = rows[a].c.sto, sb = rows[b].c.sto, same = !!sa && sa === sb; if (law[a] === 'pat') return same; return same || !ecoRival(sa, sb); };   // a is the seller: under patronage people are not sold out of the state, but a city of such a state may buy from abroad (v0.13.0, the owner's)
@@ -6263,12 +6469,14 @@ function slaveHTML() {
   }
   return `<details class="efold" data-fold="gsl"${GDPV.gsl === 1 ? ' open' : ''}><summary>แรงงานทาส <small>${S ? ecoNumF(S.tot.held) + ' คน' : 'ไม่มี'}</small></summary>${h}</details>`;
 }
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && ESBUY[r.sbuy] && r.sbuy !== 'auto') s.sbuy = r.sbuy; } }; }
 const __gdpLabor = ecoGdpHTML;
 ecoGdpHTML = function () { return __gdpLabor() + slaveHTML(); };
 $('ecobody').addEventListener('change', e => {
   const el = e.target, f = el.dataset.f; if (!editable || !f) return;
   if (f === 'noslave') ECO.noSlave = el.value === '1' ? 1 : 0;
   else if (f === 'sslave') { const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ESLAVE[el.value]) return; s.slave = el.value; }
+  else if (f === 'ssbuy') { const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ESBUY[el.value]) return; if (el.value === 'auto') delete s.sbuy; else s.sbuy = el.value; }
   else return;
   ecoChanged(false); ecoRender();
 });
@@ -6284,7 +6492,7 @@ tradeStateHTML = function (s) {
 // the journeys on the map, in the trade view, when asked for: along the lines the people are carried on, as wide as the
 // number that pass, with a mark for the way they go; a ring on a city that sells its people, a dot on one that buys
 function slaveNow() {
-  const key = [ECON.ver, ECO.unit, ECO.noSlave, ECO.states.map(z => z.sys + (z.slave || '') + JSON.stringify(z.rel)).join(), ECO.orgs.length, TU('slaveOut'), TU('slaveIn'), TU('slaveCheap'), TU('slaveHaul')].join('|');
+  const key = [ECON.ver, ECO.unit, ECO.noSlave, ECO.states.map(z => z.sys + (z.slave || '') + JSON.stringify(z.rel)).join(), ECO.orgs.length, TU('slaveOut'), TU('slaveIn'), TU('slaveCheap'), TU('slaveHaul'), TU('slaveMid'), ECO.states.map(z => (z.sbuy || '') + (z.gov || '')).join()].join('|');
   if (!slaveSeen || slaveSeen.key !== key) { const rows = ecoIncome(ecoGdp()); slaveSeen = { key, S: SLAVE, rows: rows.map(r => r.slave) }; }   // worked out once for a year, not on every frame
   return slaveSeen;
 }
@@ -6431,7 +6639,7 @@ const EPOL = {
 };
 const EPOL_SYS = { trad: ['aust'], feud: ['tariff', 'aust'], merc: ['tariff', 'subst', 'subsidy'], cap: ['dev', 'subsidy', 'tour'], soc: ['subst', 'aust', 'tariff'], anar: [] };
 const EPOL_COST = { tariff: [3, 0], subsidy: [0, 0.02], dev: [4, 0], subst: [0, 0.02], aust: [6, 0], tour: [0, 0.01] };   // at full strength: points of well-being lost, share of the city's income spent
-const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
+const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
 ECO.regime = {}; ECO.demo = {};
 let SOC = null;
 
@@ -6513,7 +6721,7 @@ function socApply(rows) {
   // each state's books in goods, at the buyer's price; and what a greater neighbour squeezed out of a smaller one
   for (const f of E.flows) {
     if (f.cat === 'labor') continue; const ra = rows[f.from], rb = rows[f.to], A = ra.s, B = rb.s; if (A === B) continue;
-    let v = f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+    let v = f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
     if (A && B && A.sys !== 'anar' && B.sys !== 'anar' && (A.rel[B.id] || B.rel[A.id]) !== 'ally' && socTouch(A.id, B.id)) {
       const ga = pressPow(A, book(A)), gb = pressPow(B, book(B));   // v0.19.0: the army's strength where both have one (29w), else the economy's size
       if (gb > ga && ga > 0) { const x = clamp(TU('pressStep') * Math.log2(gb / ga), 0, TU('pressMax')) * v; ra.inc -= x; rb.inc += x; v -= x; const ba = book(A), bb = book(B); ba.lost += x; bb.won += x; ba.sq.set(B.id, (ba.sq.get(B.id) || 0) + x); }
@@ -6562,7 +6770,8 @@ function socApply(rows) {
     if (pen >= 0.5) r.wellWhy.push(['รัฐขาดดุลการค้าหนัก', -pen]); if (bon >= 0.5) r.wellWhy.push(['รัฐค้าสมดุล', bon]);
     const tw = r.trvWell || 0; if (tw >= 0.5) r.wellWhy.push(['เดินทางแสวงบุญได้สะดวก', tw]);
     const cw = r.c.fx ? r.c.fx.well : 0; if (cw) r.wellWhy.push(['ชนิดและคุณลักษณะของชุมชน', cw]);   // v0.18.5 (29k)
-    r.well = clamp(r.well0 - pen + bon + tw + cw, 0, 100);
+    const fw = typeof foodWell === 'function' ? foodWell(r) : 0; if (Math.abs(fw) >= 0.1) r.wellWhy.push([fw > 0 ? 'อาหารหลากหลาย' : 'อาหารซ้ำซาก', fw]);   // v0.23.0 (29zf)
+    r.well = clamp(r.well0 - pen + bon + tw + cw + fw, 0, 100);
     r.sur = b && b.net > 0 && b.out > 0 ? b.net * r.exX / b.out : 0;                                 // the city's part of its state's surplus
   });
   // people on the move
@@ -6633,6 +6842,13 @@ function fxPlan(E) {
 }
 const __ecSoc = econCompute;
 econCompute = function () {
+  // v0.23.0: in the years worked out on the way to another (29zl), a state answers last year's books in one working, as a
+  // treasury would, and this year's books are kept for the next: half the time a year, the same answer a year late
+  if (typeof simLag !== 'undefined' && simLag) {
+    POL = simLag.pol || null; FXS = simLag.fx || null; HARVL = simLag.lab || null;
+    try { const E = __ecSoc(); E.pol = POL; E.fx = FXS; E.harvL = HARVL; simLag.next = { pol: polPlan(E), fx: fxPlan(E), lab: E.harvN || null }; return E; }
+    finally { POL = null; FXS = null; HARVL = null; }
+  }
   POL = null; FXS = null; HARVL = null; let E = __ecSoc();
   const plan = polPlan(E), fx = fxPlan(E), lab = E.harvN && (plan || fx || harvMoved(E)) ? E.harvN : null;   // the hands on the land counted by class (v0.15.0) go into the second working
   if (plan || fx || lab) { POL = plan; FXS = fx; HARVL = lab; try { E = __ecSoc(); E.pol = plan; E.fx = fx; E.harvL = lab; } finally { POL = null; FXS = null; HARVL = null; } }
@@ -6803,7 +7019,7 @@ function socRich(cities, prod) {                     // before the year's trade:
   const dom = new Map();
   cities.forEach((c, k) => { const key = c.sto ? c.sto.id : '@' + k; let s = dom.get(key); if (!s) dom.set(key, s = new Set()); for (const [id, v] of prod[k]) if (v > 0.05) s.add(catOf(id)); });
   cities.forEach((c, k) => {
-    let rent = 0; for (const [id, v] of prod[k]) { const cat = catOf(id); if (ECAT[cat]) rent += v * ECAT[cat].v; }
+    let rent = 0; for (const [id, v] of prod[k]) { const cat = catOf(id); if (ECAT[cat]) rent += v * ECAT[cat].v * pvOf(id); }
     const made = c.pop * EIND[c.ki] * 0.5 * (c.work || 1), sp = classSplit(c, { rent, made, comm: 0.03 * (rent + made), slave: 0, surplus: 0 });
     c.rich0 = sp.w.hi + sp.w.mid; c.dom = dom.get(c.sto ? c.sto.id : '@' + k);
   });
@@ -6812,7 +7028,7 @@ function classApply(rows) {
   const E = ECON; if (!E || !rows.length) return rows; const per = ECO.central.per, S = SLAVE;
   rows.forEach((r, k) => {
     const c = r.c; let rent = 0;
-    for (const cat of ERAW) { const mk = E.MK[k][cat]; if (mk && ECAT[cat]) rent += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v; }
+    for (const cat of ERAW) { const mk = E.MK[k][cat]; if (mk && ECAT[cat]) rent += mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat); }
     rent *= per; const made = Math.max(0, r.gdp - rent), held = r.slave ? r.slave.held : 0;
     const slaveInc = held && S ? held * S.mean * TU('slaveGain') * (r.slave.law === 'pat' ? 0.6 : 1) : 0, other = r.inc - r.gdp - slaveInc;
     const free = Math.max(1, r.people - held), H = classHeads(c, free, held, r.metB);
@@ -6936,7 +7152,7 @@ ecoStatesHTML = function () {
       + `<div class="ssec"><h5>ชื่อ สี และเงิน</h5><div class="erow"><input type="color" data-f="scolor" value="${s.color}" aria-label="สีของรัฐ"${dis}><input type="text" data-f="sname" maxlength="60" value="${esc(s.name)}" style="flex:1"${dis}></div>`
       + (typeof coinStateForm === 'function' && s.sys !== 'anar' ? coinStateForm(s) : '') + `</div>`
       + `<div class="ssec"><h5>ระบอบและกฎหมาย</h5>` + (!anar && typeof govStateForm === 'function' ? govStateForm(s) : '') + ecoIn('ระบอบเศรษฐกิจ', sel('ssys', ESYS, s.sys)) + `<div class="tr w">${ESYS[s.sys][1]}</div>`
-      + (anar ? `<div class="tr w">แรงงานทาส: ดินแดนที่ไม่มีรัฐค้าทาสเสรีเสมอ</div>` : ecoIn('แรงงานทาส', sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>`)
+      + (anar ? `<div class="tr w">แรงงานทาส: ดินแดนที่ไม่มีรัฐค้าทาสเสรีเสมอ</div>` : ecoIn('แรงงานทาส', sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>` + (typeof raidStateHTML === 'function' ? raidStateHTML(s) : '') + ((s.slave || 'abol') !== 'abol' && typeof ESBUY !== 'undefined' ? ecoIn('ผู้ซื้อทาสได้', sel('ssbuy', ESBUY, s.sbuy || 'auto')) + `<div class="tr w">${ESBUY[s.sbuy || 'auto'][1]}${!s.sbuy ? ' ตอนนี้: ' + ESBUY[slaveBuyers(s)][0] : ''}</div>` : ''))
       + (s.sys === 'soc' ? ecoCapHTML(s) : '') + `</div>`
       + (anar ? '' : `<div class="ssec"><h5>ผู้คนและการทำงาน</h5>` + ecoIn('คนย้ายเข้ากระจายตัว', sel('sspread', ESPREAD, s.spread || 'nat')) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
         + ecoIn('ระเบียบงานของโรงงาน', sel('sreg', EREG, s.reg || 'shift')) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} เมืองที่ตั้งระเบียบของตัวเองในการ์ดเมืองใช้ของตัวเอง</div></div>`)
@@ -7041,7 +7257,7 @@ function harvApply(cities, prod, own, dist) {         // the hands spread over t
   for (let i = 0; i < N; i++) { const k = own[i]; if (k >= 0 && k < n && dist[i] <= EREACH[cities[k].ki]) cnt[k]++; }
   cities.forEach((c, k) => {
     const P = prod[k], hexes = Math.max(1, cnt[k]), made = c.pop * EIND[c.ki] * (c.fx ? c.fx.ind : 1) * 0.5 * (c.work || 1);
-    let rent0 = 0; for (const [id, v] of P) { const cat = catOf(id); if (ECAT[cat]) rent0 += v * ECAT[cat].v; }
+    let rent0 = 0; for (const [id, v] of P) { const cat = catOf(id); if (ECAT[cat]) rent0 += v * ECAT[cat].v * pvOf(id); }
     const got = HARVL ? HARVL.get(c.id) : null; let L = 0, parts = null;
     if (got) { L = got.units; parts = got.parts; }
     else { let e = 1; for (let it = 0; it < 3; it++) { const r = harvEst(c, rent0 * e, made); L = r.units; parts = r.parts; e = harvE(L / hexes / ref, 'grain'); } }   // the ground's money rises with the yield it counts: three rounds settle it
@@ -7245,6 +7461,7 @@ const featFarmAt = u => { const k = featAt(u); return !!(k && k.farm); };
       if (!okCode(c) || !o || typeof o !== 'object') continue; const z = {};
       if (o.del) z.del = 1;
       if (typeof o.name === 'string') z.name = o.name.slice(0, 40);
+      if (typeof o.desc === 'string' && o.desc.trim()) z.desc = o.desc.slice(0, 600);   // v0.23.0: a few words of the owner's own on the kind
       if (/^#[0-9a-f]{6}$/i.test(o.col || '')) z.col = o.col;
       if (FEAT_ON[o.on]) z.on = o.on;
       if (FEAT_LOOK[o.look]) z.look = o.look;
@@ -7277,13 +7494,13 @@ FK = featKinds(); featRegister();
 { const ap = applyOp; applyOp = function (op, dir, fx) { if (op.k !== 'ft') return ap(op, dir, fx); for (const [i, a, b] of op.ch) ECO.feat[i] = dir > 0 ? b : a; featChanged(false); }; }
 let featAct = null;
 function featPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(featAct, mx, my, bsize); if (!ids.length) return;
   const want = featPick === 'x' ? '.' : featPick, k = want === '.' ? null : FK[want];
-  for (const i of brush(h, bsize)) {
+  for (const i of ids) {
     if (want !== '.' && !featOk(k, i)) continue; const was = featAct.ch.has(i) ? featAct.ch.get(i)[0] : ECO.feat[i];
     if (ECO.feat[i] === want) continue; featAct.ch.set(i, [was, want]); ECO.feat[i] = want;
   }
-  requestDraw();
+  requestDrawHexes(ids, mx, my, bsize);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'terrain' || featPick == null || !editable || e.button !== 0 || spaceDown || e.target !== cv) return;
@@ -7291,7 +7508,7 @@ box.addEventListener('pointerdown', e => {
 }, true);
 __on(window, 'pointermove', e => { if (featAct) featPaintAt(e); });
 __on(window, 'pointerup', () => {
-  if (!featAct) return; const ch = [...featAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); featAct = null;
+  if (!featAct) return; requestDraw(); const ch = [...featAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); featAct = null;
   if (ch.length) { pushOp({ k: 'ft', ch }); featChanged(false); }
 });
 { const sb = setBrush; setBrush = function (b) { featPick = null; featPalSync(); return sb(b); }; }
@@ -7386,7 +7603,7 @@ function featRivers(c) {
   c.restore();
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); featDraw(c); featRivers(c); }; }
-{ const lt = landTipHTML; landTipHTML = function (id) { const k = featAt(id); return lt(id) + (k ? `<div class="s">ลักษณะพิเศษ: ${esc(k.name)} <span class="w">${esc(featSum(k))}</span></div>` : ''); }; }
+{ const lt = landTipHTML; landTipHTML = function (id) { const k = featAt(id); return lt(id) + (k ? `<div class="s">ลักษณะพิเศษ: ${esc(k.name)} <span class="w">${esc(featSum(k))}</span></div>` + (k.desc ? `<div class="s w">${esc(k.desc.slice(0, 200))}</div>` : '') : ''); }; }
 
 // ---- the card: the kinds, what each does, and kinds of one's own ----
 function featCount() { const n = {}; for (let i = 0; i < N; i++) { const c = ECO.feat[i]; if (c !== '.' && featAt(i)) n[c] = (n[c] || 0) + 1; } return n; }
@@ -7400,6 +7617,9 @@ function featCard() {
     h += `<details class="tfold fk" data-fk="${c}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${n[c] || 0} ช่อง</small></summary>`
       + `<div class="tr w">${esc(featSum(k))}</div>`
       + `<div class="erow"><label>ชื่อ <input type="text" data-ff="name" maxlength="40" value="${esc(k.name)}"${dis}></label><label>สี <input type="color" data-ff="col" value="${k.col}"${dis}></label></div>`
+      // v0.23.0: what the owner writes about the kind (the owner, 28 Nov 2026): a line for the cards, and a full note beside it
+      + `<div class="erow"><label style="flex:1">คำอธิบาย <textarea data-ff="desc" maxlength="600" rows="2" style="width:100%" placeholder="เช่น ที่มา ตำนาน หรือสิ่งที่คนในโลกรู้เกี่ยวกับมัน"${dis}>${esc(k.desc || '')}</textarea></label></div>`
+      + `<div class="btns"><button type="button" class="btn" data-note="f:${c}" data-nt="${esc(k.name)}">${noteOf('f:' + c) ? 'อ่านและแก้ข้อมูลเพิ่มเติม' : 'เขียนข้อมูลเพิ่มเติม'}</button></div>`
       + `<div class="erow"><label>วางได้ <select data-ff="on"${dis}>${Object.entries(FEAT_ON).map(([v, t]) => `<option value="${v}"${v === k.on ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>หน้าตา <select data-ff="look"${dis}>${Object.entries(FEAT_LOOK).map(([v, t]) => `<option value="${v}"${v === (k.look || 'mark') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label><input type="checkbox" data-ff="farm"${k.farm ? ' checked' : ''}${dis}> ตั้งไร่ได้</label><label><input type="checkbox" data-ff="water"${k.water ? ' checked' : ''}${dis}> จุดพักน้ำของคาราวาน</label></div>`
       + `<div class="erow"><label>ความเป็นอยู่ <input type="number" data-ff="well" min="-20" max="20" step="1" value="${k.well || 0}"${dis}> แต้ม</label><label>ดึงนักท่องเที่ยว <input type="number" data-ff="tour" min="0" max="3" step="0.1" value="${k.tour || 0}"${dis}></label></div>`
@@ -7417,7 +7637,7 @@ function featCard() {
 const featEdit = (c, f) => { const o = ECO.fkinds[c] || (ECO.fkinds[c] = {}); f(o, FK[c]); featChanged(true); };
 $('featbody') && $('featbody').addEventListener('change', e => {
   if (!editable) return; const el = e.target, d = el.closest('[data-fk]'); if (!d) return; const c = d.dataset.fk; featSel = c;
-  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
+  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'desc' ? el.value.slice(0, 600) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
   else if (el.dataset.fy) featEdit(c, (o, k) => { o.y = { ...k.y, [el.dataset.fy]: ecoNum(el.value, 0, 20, 0) }; if (!(o.y[el.dataset.fy] > 0)) delete o.y[el.dataset.fy]; });
   else if (el.dataset.fa === 'yadd' && el.value) featEdit(c, (o, k) => { o.y = { ...k.y, [el.value]: 0.3 }; });
 });
@@ -7465,7 +7685,7 @@ function featAuto(amt, seed) {
     d: [i => land(i) && g(i) !== 'M' && dM[i] === 1, 0.012, 8],
     e: [i => DRY.includes(g(i)) && (near(i, v => g(v) === 'L') || count(i, v => DRY.includes(g(v))) === 6), 0.04, 7],
     f: [i => 'mwt'.includes(g(i)) && tw[i] <= 0.45 && near(i, v => 'ftnkL'.includes(g(v))), 0.08, 4],
-    g: [i => 'ghes'.includes(g(i)) && (river(i) || near(i, v => g(v) === 'L')), 0.05, 4],
+    g: [i => 'ghesx'.includes(g(i)) && (river(i) || near(i, v => g(v) === 'L')), 0.05, 4],
     h: [i => g(i) === 'S' && near(i, land) && tw[i] >= 0.65 && near(i, v => WARM.includes(g(v)) || 'dsv'.includes(g(v))), 0.12, 3],
     i: [i => land(i) && g(i) !== 'M' && dM[i] === 1, 0.01, 8],
     j: [i => 'dcys'.includes(g(i)) && dM[i] <= 2 && g(i) !== 'M' && (river(i) ? true : hash(i, 61) < 0.15), 0.15, 4],
@@ -7917,7 +8137,7 @@ function taxApply(rows, book) {
   // imports at the border: each load into a state pays that state's duty; and each load into a unit with a toll pays the toll
   const imp = new Float64Array(rows.length), toll = new Map();
   for (const f of E.flows) {
-    if (f.cat === 'labor') continue; const A = rows[f.from].s, B = rows[f.to].s; if (!B || B.sys === 'anar') continue; const val = f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+    if (f.cat === 'labor') continue; const A = rows[f.from].s, B = rows[f.to].s; if (!B || B.sys === 'anar') continue; const val = f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
     if (A !== B) { const r = tradeRule(B, A, f.cat), duty = r ? r.t : fiscOf(B).imp * (typeof govFx === 'function' ? govFx(B).imp : 1); if (duty > 0) imp[f.to] += duty * val; }
     if (hasAdm && !f.org) { const ca = E.cities[f.from], cb = E.cities[f.to], Bc = admCity(cb.id), Ac = admCity(ca.id); for (const k of [0, 1, 2]) { const u = Bc[k]; if (u && u.toll > 0 && Ac[0] !== u && Ac[1] !== u && Ac[2] !== u) { const m = toll.get(f.to) || new Map(); m.set(u, (m.get(u) || 0) + u.toll * val); toll.set(f.to, m); } } }
   }
@@ -8206,10 +8426,10 @@ try { SZVIEW.on = localStorage.getItem('mme-sz-shown') !== '0'; } catch (err) { 
 segPick('ifTool', 't', iptool, setIptool);   // the buttons were bound before this part existed
 let szAct = null;
 function szPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(szAct, mx, my, bsize); if (!ids.length) return;
   const want = szAct.erase ? '' : szPick;
-  for (const i of brush(h, bsize)) { const was = szAct.ch.has(i) ? szAct.ch.get(i)[0] : ECO.szc[i]; if (ECO.szc[i] === want) continue; if (szAct.erase && ECO.szc[i] !== szPick && szPick) continue; szAct.ch.set(i, [was, want]); ECO.szc[i] = want; }
-  szStamp++; requestDraw();
+  for (const i of ids) { const was = szAct.ch.has(i) ? szAct.ch.get(i)[0] : ECO.szc[i]; if (ECO.szc[i] === want) continue; if (szAct.erase && ECO.szc[i] !== szPick && szPick) continue; szAct.ch.set(i, [was, want]); ECO.szc[i] = want; }
+  szStamp++; requestDrawHexes(ids, mx, my, bsize);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'info' || iptool !== 'zone' || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
@@ -8219,7 +8439,7 @@ box.addEventListener('pointerdown', e => {
 box.addEventListener('contextmenu', e => { if (mode === 'info' && iptool === 'zone') e.preventDefault(); });
 __on(window, 'pointermove', e => { if (szAct) szPaintAt(e); });
 __on(window, 'pointerup', () => {
-  if (!szAct) return; const ch = [...szAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); szAct = null;
+  if (!szAct) return; requestDraw(); const ch = [...szAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); szAct = null;
   if (ch.length) { pushOp({ k: 'sz', ch }); szChanged(false); }
 });
 
@@ -8269,7 +8489,7 @@ $('infobody').addEventListener('change', e => {
 // lore written on a community, a region's name, or a state. A note is kept as a little HTML of a few kinds of mark only (bold,
 // italic, underline, two sizes of heading, lists, quotes, paragraphs); anything else in it is dropped when it is read in, so a note
 // from someone else's file cannot carry anything that runs. The notes ride in the economy's document beside the states.
-// Keys: 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
+// Keys (v0.23.0: f a kind of feature, a a kind of animal, e a kind of edge-work): 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
 ECO.notes = {}; ECO.world = { name: '', year: '', era: '' };
 const NOTE_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'H3', 'H4', 'UL', 'OL', 'LI', 'P', 'BR', 'BLOCKQUOTE', 'DIV']);
 const NOTE_MAX = 20000;
@@ -8303,7 +8523,7 @@ function noteFromPoint(h, name, note) {
   const ld = ecoLoad, sr = ecoSerial;
   ecoLoad = function (b) {
     ld(b); b = b || {};
-    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxur]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
+    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfae]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
     const w = b.world && typeof b.world === 'object' ? b.world : {};
     ECO.world = { name: ecoStr(w.name, 80), year: ecoStr(w.year, 40), era: ecoStr(w.era, 80) };
     noteHooks();
@@ -8453,7 +8673,7 @@ function peekHTML(t) {
     return `<b>${esc(c.name || 'ชุมชนไม่มีชื่อ')}</b><div class="m">${esc(k)}${st ? ' · ' + esc(st.name) : ''}${E ? ' · ' + socN(E.pop * ECO.unit) + ' คน' : ''}</div>`
       + (tr.length ? `<div class="s">${tr.map(esc).join(' · ')}</div>` : '') + (() => { const h = hexAt(c.x, c.y), z = h >= 0 && typeof szAt === 'function' ? szAt(h) : null; return z ? `<div class="s">อยู่ใน${esc(z.name)} · ${DANGER[z.danger]}</div>` : ''; })() + peekCityExtra(c, E) + (hist ? `<div class="lore">${esc(peekCut(hist, 160))}</div>` : '');
   }
-  if (t.f) { const n = noteText(noteOf('h:' + t.h)); return `<b>${esc(t.f.name)}</b><div class="m">ลักษณะพิเศษของพื้นที่</div><div class="s">${esc(featSum(t.f))}</div>` + (t.f.tour ? `<div class="m">ดึงนักท่องเที่ยว ${t.f.tour}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
+  if (t.f) { const fc = Object.keys(FK).find(c => FK[c] === t.f), n = noteText(noteOf('h:' + t.h)) || (t.f.desc || '') || noteText(noteOf('f:' + fc)); return `<b>${esc(t.f.name)}</b><div class="m">ลักษณะพิเศษของพื้นที่</div><div class="s">${esc(featSum(t.f))}</div>` + (t.f.tour ? `<div class="m">ดึงนักท่องเที่ยว ${t.f.tour}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
   if (t.z) { const n = noteText(noteOf('x:' + t.z.id)); return `<b>${esc(t.z.name)}</b><div class="m">${esc(SZK[t.z.kind].name)} · ${DANGER[t.z.danger]}</div>` + (t.z.well ? `<div class="s">ความเป็นอยู่ของชุมชนในเขต ${t.z.well > 0 ? '+' : ''}${t.z.well}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
   return '';
 }
@@ -8500,7 +8720,7 @@ const VEH = {
 // or a station): the mixed way walks at its own speed and rides the river boats, the sea ships and the trains at their speeds,
 // with a wait at each change. Boats, ships and trains on their own now start and stop at a community too, not only on the water.
 const TRIP_WAIT = 0.25;                                // days lost at each change of conveyance (Claude's number)
-const TERR = { g: 1, s: 1, v: 1, c: 0.9, h: 1, d: 0.65, t: 0.75, n: 0.4, f: 0.75, o: 0.8, k: 0.6, j: 0.5, a: 0.5, e: 0.9, w: 0.45, m: 0.55, p: 0.85, r: 1, y: 0.9, u: 0.65, M: 0.3 };
+const TERR = { g: 1, s: 1, v: 1, x: 1.05, c: 0.9, h: 1, d: 0.65, t: 0.75, n: 0.4, f: 0.75, o: 0.8, k: 0.6, j: 0.5, a: 0.5, e: 0.9, w: 0.45, m: 0.55, p: 0.85, r: 1, y: 0.9, u: 0.65, M: 0.3 };
 const MS = { tool: null, ruler: [], trip: null, act: null, cache: null };
 const tripKey = () => 'mme-trip-' + ((ENV.meta && (ENV.meta.id || ENV.meta.title)) || 'map');
 function tripLoad() {
@@ -8923,7 +9143,7 @@ const RELT = {
 function belStab(b) { const out = []; if (!b) return out; if (b.cul) for (const t of b.cul.tr) { const z = CULT[t]; if (z && z.fx && z.fx.stab) out.push([b.cul.name + ' (' + z.name + ')', z.fx.stab]); } if (b.rel) for (const t of b.rel.tr) { const z = RELT[t]; if (z && z.fx && z.fx.stab) out.push([b.rel.name + ' (' + z.name + ')', z.fx.stab]); } return out; }
 const BELCOLS = ['#c8553d', '#3d7ec8', '#5aa05a', '#c8a03d', '#8a5ac8', '#3db0a8', '#c85a96', '#7a8a3d', '#d07a2a', '#4a5ac0', '#a03d5a', '#5a8a7a'];
 ECO.cul = []; ECO.culc = new Array(N).fill(''); ECO.rel = []; ECO.relc = new Array(N).fill(''); ECO.ccul = {}; ECO.crel = {};
-let belCv = null, belSheetKey = '';
+let belCv = null, belSheetKey = '', belSheetBase = '';
 const BEL = { tab: null, pick: null, erase: false, n: 2, stamp: 0, city: new Map(), view: '' };
 const belList = k => k === 'cul' ? ECO.cul : ECO.rel, belCells = k => k === 'cul' ? ECO.culc : ECO.relc, belOver = k => k === 'cul' ? ECO.ccul : ECO.crel, belTraits = k => k === 'cul' ? CULT : RELT;
 const belById = (k, id) => id ? belList(k).find(x => x.id === id) || null : null;
@@ -8938,7 +9158,7 @@ function belCity(id) {                                // from the year's cache, 
   const c = BEL.city.get(id); if (c && c.stamp === BEL.stamp) return c.b;
   const v = visibleCities().find(x => x.id === id); const b = v ? belAt(id, v.x, v.y) : { cul: null, rel: null }; BEL.city.set(id, { stamp: BEL.stamp, b }); return b;
 }
-function belChanged(tables) { BEL.stamp++; BEL.city.clear(); belSheetKey = ''; ecoChanged(!!tables); requestDraw(); if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) ecoRender(); }
+function belChanged(tables) { BEL.stamp++; BEL.city.clear(); belSheetKey = ''; BEL.dirty = null; ecoChanged(!!tables); requestDraw(); if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) ecoRender(); }
 
 // ---- what they do ----
 {
@@ -9013,7 +9233,7 @@ const relPilgRate = r => { const R = belCity(r.c.id).rel; return R && R.tr.inclu
     ECO.cul = clean(b.cul, CULT); ECO.rel = clean(b.rel, RELT); for (const c of ECO.cul) { delete c.tithe; delete c.seat; delete c.orgs; }
     ECO.culc = cells(b.culc, ECO.cul); ECO.relc = cells(b.relc, ECO.rel);
     for (const k of ['ccul', 'crel']) { ECO[k] = {}; for (const [id, v] of Object.entries(b[k] || {}).slice(0, 4000)) if (typeof v === 'string' && (v === '-' || belById(k === 'ccul' ? 'cul' : 'rel', v))) ECO[k][ecoStr(id, 120)] = v; }
-    BEL.stamp++; BEL.city.clear(); belSheetKey = '';
+    BEL.stamp++; BEL.city.clear(); belSheetKey = ''; BEL.dirty = null;
   };
   const out = a => { const o = {}; a.forEach((id, i) => { if (id) (o[id] || (o[id] = [])).push(i); }); return o; };
   ecoSerial = function () {
@@ -9028,21 +9248,41 @@ const relPilgRate = r => { const R = belCity(r.c.id).rel; return R && R.tr.inclu
 
 // ---- on the map: the culture or the faith as a wash of colour, while its tab is open or its layer is on ----
 const belShown = () => mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel') ? ecoTab : mode === 'econ' && ecoTab === 'adm' ? '' : BEL.view === 'cul' || BEL.view === 'rel' ? BEL.view : '';
+let belMidKey = '';
+const belMid = new Map();
+// v0.23.0: while a brush is down only the hexes it changed are drawn again on the sheet (BEL.dirty), cleared with their
+// neighbours and redrawn inside that cleared shape, so the borders come out once and the cost stays with the brush
+function belSheetHex(c, k, list) {
+  const a = belCells(k), col = new Map(belList(k).map(o => [o.id, o.col]));
+  const by = new Map(); for (const i of list) { const id = a[i]; if (!id || !col.has(id)) continue; (by.get(id) || by.set(id, []).get(id)).push(i); }
+  for (const [id, hs] of by) { c.beginPath(); for (const i of hs) hexPath(c, i, 1.03); c.fillStyle = col.get(id); c.fill(); }
+  c.strokeStyle = 'rgba(20,20,24,.7)'; c.lineWidth = 1.2; c.beginPath();
+  for (const i of list) { if (!a[i]) continue; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0 || a[v] === a[i] || (!a[v] && isW(eff(v)))) continue; const e = EDGE[j], t0 = e * Math.PI / 3, t1 = (e + 1) * Math.PI / 3; c.moveTo(CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0)); c.lineTo(CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)); } }
+  c.stroke();
+}
 function belSheet(k) {
-  const key = k + '|' + BEL.stamp + '|' + belList(k).map(x => x.col).join(''); if (key === belSheetKey && belCv) return belCv; belSheetKey = key;
+  const key = k + '|' + BEL.stamp + '|' + belList(k).map(x => x.col).join('');
+  if (key === belSheetKey && belCv) return belCv;
+  const base = k + '|' + belList(k).map(x => x.col).join('');
+  if (belCv && BEL.dirty && BEL.dirty.size && belSheetBase === base) {
+    const c = belCv.getContext('2d'), ring = new Set(BEL.dirty); for (const i of BEL.dirty) for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v >= 0) ring.add(v); }
+    const far = new Set(ring); for (const i of ring) for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v >= 0) far.add(v); }
+    c.save(); c.setTransform(1 / (3 * SHK), 0, 0, 1 / (3 * SHK), 0, 0); c.beginPath(); for (const i of ring) hexPath(c, i, 1.06);
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; c.clip();
+    belSheetHex(c, k, [...far]); c.restore(); BEL.dirty.clear(); belSheetKey = key; return belCv;
+  }
+  belSheetKey = key; belSheetBase = base; if (BEL.dirty) BEL.dirty.clear();
   if (!belCv) { belCv = document.createElement('canvas'); belCv.width = Math.max(1, Math.ceil(G.w / (3 * SHK))); belCv.height = Math.max(1, Math.ceil(G.h / (3 * SHK))); }
   const c = belCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, belCv.width, belCv.height); c.setTransform(1 / (3 * SHK), 0, 0, 1 / (3 * SHK), 0, 0);
-  const a = belCells(k);
-  for (const o of belList(k)) { c.beginPath(); let any = false; for (let i = 0; i < N; i++) if (a[i] === o.id) { hexPath(c, i, 1.03); any = true; } if (any) { c.fillStyle = o.col; c.fill(); } }
-  c.strokeStyle = 'rgba(20,20,24,.7)'; c.lineWidth = 1.2; c.beginPath();
-  for (let i = 0; i < N; i++) { if (!a[i]) continue; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0 || a[v] === a[i] || (!a[v] && isW(eff(v)))) continue; const e = EDGE[j], t0 = e * Math.PI / 3, t1 = (e + 1) * Math.PI / 3; c.moveTo(CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0)); c.lineTo(CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)); } }
-  c.stroke(); return belCv;
+  const all = []; for (let i = 0; i < N; i++) all.push(i); belSheetHex(c, k, all); return belCv;
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); const k = live ? belShown() : ''; if (!k || !belList(k).length) return; const s = belSheet(k); c.save(); c.globalAlpha = 0.42; c.drawImage(s, 0, 0, s.width * 3 * SHK, s.height * 3 * SHK); c.restore(); }; }
 {
   const top = drawOnTop; drawOnTop = function (c, px) {
     if (top) top(c, px); const k = belShown(); if (!k) return; const a = belCells(k);
-    for (const o of belList(k)) { let sx = 0, sy = 0, n = 0; for (let i = 0; i < N; i++) if (a[i] === o.id) { sx += CX[i]; sy += CY[i]; n++; } if (n < 3) continue; c.font = `italic 600 ${13 * px}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(o.name, sx / n, sy / n); c.fillStyle = '#fff2d4'; c.fillText(o.name, sx / n, sy / n); }
+    // v0.23.0: where each name stands is found once a change, not once a frame for every culture over the whole map
+    const key = k + '|' + BEL.stamp + '|' + belList(k).length; if (belMidKey !== key) { belMidKey = key; belMid.clear(); for (let i = 0; i < N; i++) { const id = a[i]; if (!id) continue; const m = belMid.get(id) || belMid.set(id, [0, 0, 0]).get(id); m[0] += CX[i]; m[1] += CY[i]; m[2]++; } }
+    for (const o of belList(k)) { const m = belMid.get(o.id); if (!m) continue; const sx = m[0], sy = m[1], n = m[2]; if (n < 3) continue; c.font = `italic 600 ${13 * px}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(o.name, sx / n, sy / n); c.fillStyle = '#fff2d4'; c.fillText(o.name, sx / n, sy / n); }
   };
 }
 // the layer switch on the map: off, culture, faith
@@ -9056,9 +9296,9 @@ function belSheet(k) {
 // ---- painting, from the culture and faith tabs ----
 let belAct = null;
 function belPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return; const a = belCells(belAct.t), want = belAct.erase ? '' : BEL.pick;
-  for (const i of brush(h, BEL.n)) { if (isW(eff(i)) && !belAct.erase) continue; if (a[i] === want) continue; const was = belAct.ch.has(i) ? belAct.ch.get(i)[0] : a[i]; belAct.ch.set(i, [was, want]); a[i] = want; }
-  BEL.stamp++; belSheetKey = ''; requestDraw();
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(belAct, mx, my, BEL.n); if (!ids.length) return; const a = belCells(belAct.t), want = belAct.erase ? '' : BEL.pick;
+  for (const i of ids) { if (isW(eff(i)) && !belAct.erase) continue; if (a[i] === want) continue; const was = belAct.ch.has(i) ? belAct.ch.get(i)[0] : a[i]; belAct.ch.set(i, [was, want]); a[i] = want; }
+  BEL.stamp++; if (!BEL.dirty) BEL.dirty = new Set(); for (const i of ids) BEL.dirty.add(i); requestDrawHexes(ids, mx, my, BEL.n);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || (ecoTab !== 'cul' && ecoTab !== 'rel') || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2) || (!BEL.pick && !BEL.erase && e.button !== 2)) return;
@@ -9066,7 +9306,7 @@ box.addEventListener('pointerdown', e => {
 }, true);
 box.addEventListener('contextmenu', e => { if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) e.preventDefault(); });
 __on(window, 'pointermove', e => { if (belAct) belPaintAt(e); });
-__on(window, 'pointerup', () => { if (!belAct) return; const t = belAct.t, ch = [...belAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); belAct = null; if (ch.length) { pushOp({ k: 'bel', t, ch }); belChanged(false); } });
+__on(window, 'pointerup', () => { if (!belAct) return; requestDraw(); const t = belAct.t, ch = [...belAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); belAct = null; if (ch.length) { pushOp({ k: 'bel', t, ch }); belChanged(false); } });
 
 // ---- starting a map's belief: one culture per state, or spread from the great communities over the land ----
 function belFromStates(k) {
@@ -9190,8 +9430,8 @@ const ADM_HOLD = 0.51;                                // a state holds a duchy o
 // little less settled; a colony pays a fifth and is less settled again. The shares are Claude's, for the owner to tune.
 const ADMINC = { '': ['ผนวกเต็ม', 1, 0], part: ['ไม่ผนวก (ชายขอบ)', 0.5, -3], col: ['อาณานิคม', 0.2, -8] };
 const ADMFX = { march: { arms: 1.25, well: -1 }, princ: { well: 2 } };
-ECO.adm = []; ECO.admc = new Array(N).fill(''); ECO.admn = { ...ADMN0 };
-const ADM = { stamp: 0, idx: null, lv: 2, sel: null, paint: false, cityKey: -1, city: new Map() };
+ECO.adm = []; ECO.admc = new Array(N).fill(''); ECO.admn = { ...ADMN0 }; ECO.admv = { fill: 1, line: [true, true, true, true] };
+const ADM = { stamp: 0, idx: null, lv: 2, sel: null, paint: false, cityKey: -1, city: new Map(), brush: '', bn: 2, drag: false, stroke: null };
 const admById = id => id ? ECO.adm.find(u => u.id === id) || null : null;
 let admTier = u => u.t === 2 && u.type ? ECO.admn[u.type] || ADMN0[u.type] : ECO.admn[u.t] || ADMN0[u.t];
 let admTitle = u => admTier(u) + (u.name ? ' ' + u.name : '');
@@ -9239,24 +9479,36 @@ function admCity(id) {
       if (!u || typeof u.id !== 'string' || !/^[a-z0-9]{1,16}$/.test(u.id) || ECO.adm.some(x => x.id === u.id) || ![0, 1, 2].includes(u.t)) continue;
       const o = { id: u.id, t: u.t, name: ecoStr(u.name, 60), up: ecoStr(u.up, 16), type: u.t === 2 && ADMFX[u.type] ? u.type : '', seat: ecoStr(u.seat, 120), ...(u.t === 0 && ADMINC[u.inc] && u.inc ? { inc: u.inc } : {}) };
       // v0.21.0: a unit's own purse: its rate, its base, its budget and its toll
+      if (/^#[0-9a-f]{6}$/i.test(u.col || '')) o.col = u.col;   // v0.23.0: the unit's own colour on the map
       if (u.rate != null && Number.isFinite(+u.rate)) o.rate = clamp(+u.rate, 0, 0.5); if (typeof LBASE !== 'undefined' && LBASE[u.base]) o.base = u.base; if (u.toll != null && +u.toll > 0) o.toll = clamp(+u.toll, 0, 1);
       if (u.bud && typeof u.bud === 'object') { const bb = {}; for (const k of ['mil', 'adm', 'pub', 'wel']) if (Number.isFinite(+u.bud[k])) bb[k] = clamp(+u.bud[k], 0, 1); if (Object.keys(bb).length) o.bud = bb; }
       ECO.adm.push(o);
     }
     ECO.admc = new Array(N).fill(''); if (b.admc && typeof b.admc === 'object') for (const [id, list] of Object.entries(b.admc)) { const u = admById(id); if (!u || u.t !== 0 || !Array.isArray(list)) continue; for (const i of list.slice(0, N)) if (Number.isInteger(i) && i >= 0 && i < N) ECO.admc[i] = id; }
     ECO.admn = { ...ADMN0 }; if (b.admn && typeof b.admn === 'object') for (const k of Object.keys(ADMN0)) if (typeof b.admn[k] === 'string' && b.admn[k].trim()) ECO.admn[k] = b.admn[k].slice(0, 30);
+    { const v = b.admv && typeof b.admv === 'object' ? b.admv : {}; ECO.admv = { fill: [0, 1, 2, 3].includes(v.fill) ? v.fill : 1, line: [0, 1, 2, 3].map(t => !(Array.isArray(v.line) && v.line[t] === 0)) }; }
     { const j = JSON.stringify(ECO.admn); if (ADMN_OLD.some(o => JSON.stringify(o) === j)) ECO.admn = { ...(JSON.stringify(ADMN_OLD[1]) === j ? ADMN_TH : ADMN0) }; }   // the old stock names give way to the new ones; names the owner wrote stay
     ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = '';
   };
   ecoSerial = function () {
     const o = sr(); if (!ECO.adm.length && JSON.stringify(ECO.admn) === JSON.stringify(ADMN0)) return o;
-    o.adm = ECO.adm.map(u => ({ ...u })); const by = {}; ECO.admc.forEach((id, i) => { if (id) (by[id] || (by[id] = [])).push(i); }); o.admc = by; o.admn = { ...ECO.admn }; return o;
+    o.adm = ECO.adm.map(u => ({ ...u })); const by = {}; ECO.admc.forEach((id, i) => { if (id) (by[id] || (by[id] = [])).push(i); }); o.admc = by; o.admn = { ...ECO.admn }; o.admv = { fill: ECO.admv.fill, line: ECO.admv.line.map(x => x ? 1 : 0) }; return o;
   };
 }
 // a change to the units is one step back: the units, their hexes and the states' land as they were and are
 const admSnap = () => ({ adm: JSON.stringify(ECO.adm), admc: ECO.admc.join('\n'), cells: ECO.cells.join(''), admn: JSON.stringify(ECO.admn), states: JSON.stringify(ECO.states) });
 function admRestore(s) { ECO.adm = JSON.parse(s.adm); if (s.admn) ECO.admn = JSON.parse(s.admn); if (s.states && s.states !== JSON.stringify(ECO.states)) ECO.states = JSON.parse(s.states); ECO.admc = s.admc.split('\n'); if (ECO.admc.length !== N) ECO.admc = new Array(N).fill(''); const cs = [...s.cells]; if (cs.length === N) for (let i = 0; i < N; i++) ECO.cells[i] = cs[i]; }
-function admDo(fn, tables) { const a = admSnap(); fn(); const b = admSnap(); if (a.adm === b.adm && a.admc === b.admc && a.cells === b.cells && a.admn === b.admn && a.states === b.states) return; pushOp({ k: 'adm', a, b }); if (a.cells !== b.cells || a.states !== b.states) ecoChanged(true); admChanged(tables !== false); }
+// v0.23.0: a brush stroke or a Shift-drag is one step back, and the economy is told once, when the hand lifts (the owner felt
+// the drag stutter: every hex it crossed used to snapshot the whole government twice and rebuild the economy's tables)
+function admStrokeStart() { if (!ADM.stroke) ADM.stroke = { a: admSnap(), n: 0, last: null, lh: -1 }; }
+function admStrokeEnd() {
+  const S = ADM.stroke; ADM.stroke = null; if (!S || !S.n) return; const b = admSnap(), a = S.a;
+  if (a.adm === b.adm && a.admc === b.admc && a.cells === b.cells && a.admn === b.admn && a.states === b.states) return;
+  pushOp({ k: 'adm', a, b }); if (a.cells !== b.cells || a.states !== b.states) ecoChanged(true); admChanged(true);
+}
+function admDo(fn, tables) {
+  if (ADM.stroke) { fn(); ADM.stroke.n++; ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = ''; requestDraw(); return; }
+  const a = admSnap(); fn(); const b = admSnap(); if (a.adm === b.adm && a.admc === b.admc && a.cells === b.cells && a.admn === b.admn && a.states === b.states) return; pushOp({ k: 'adm', a, b }); if (a.cells !== b.cells || a.states !== b.states) ecoChanged(true); admChanged(tables !== false); }
 { const ap = applyOp; applyOp = function (op, dir, fx) { if (op.k !== 'adm') return ap(op, dir, fx); const was = op.a.cells !== op.b.cells || op.a.states !== op.b.states; admRestore(dir > 0 ? op.b : op.a); if (was) ecoChanged(true); admChanged(true); }; }
 const admNewId = () => { let id; do { id = 'a' + Math.random().toString(36).slice(2, 9); } while (admById(id)); return id; };
 
@@ -9321,10 +9573,19 @@ function admJoin(from, to, keep) {
 }
 
 // ---- on the map: the tiers as lines of three weights, and the chosen unit lit ----
-let admCv = null, admSheetKey = '';
+let admCv = null, admSheetKey = '', admMidKey = '';
+const admMid = new Map();
 const admShown = () => (mode === 'econ' && ecoTab === 'adm') || BEL.view === 'adm';
+// each unit's colour: its own, or its state's hue turned by its place among the units of its tier in that state
+function admHue(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; }
+function admColours(X) {
+  const out = new Map(), seen = new Map();
+  for (const u of ECO.adm) { if (u.col) { out.set(u.id, u.col); continue; } const sid = X.st.get(u.id) || '', st = ECO.states.find(s => s.id === sid), key = sid + u.t, k = seen.get(key) || 0; seen.set(key, k + 1);
+    const h = ((st ? admHue(st.color) : 40) + [0, 34, -34, 68, -68, 17, -17, 51, -51][k % 9] + 360) % 360, l = [48, 60, 40, 55][Math.floor(k / 9) % 4]; out.set(u.id, `hsl(${Math.round(h)},${u.t === 2 ? 55 : 48}%,${l}%)`); }
+  return out;
+}
 function admSheet() {
-  const key = ADM.stamp + '|' + ecoStampAdm(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
+  const key = ADM.stamp + '|' + ecoStampAdm() + '|' + JSON.stringify(ECO.admv) + '|' + ECO.states.map(s => s.color).join(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
   if (!admCv) { admCv = document.createElement('canvas'); admCv.width = Math.max(1, Math.ceil(G.w / (2 * SHK))); admCv.height = Math.max(1, Math.ceil(G.h / (2 * SHK))); }
   const c = admCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, admCv.width, admCv.height); c.setTransform(0.5 / SHK, 0, 0, 0.5 / SHK, 0, 0);
   const X = admIndex(), top = new Array(N).fill(''), mid = new Array(N).fill('');
@@ -9333,10 +9594,19 @@ function admSheet() {
     c.beginPath(); for (let i = 0; i < N; i++) { if (!arr[i]) continue; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0 || arr[v] === arr[i] || (!arr[v] && v < i)) continue; const e = EDGE[j], t0 = e * Math.PI / 3, t1 = (e + 1) * Math.PI / 3; c.moveTo(CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0)); c.lineTo(CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)); } }
     c.setLineDash(dash || []); c.lineWidth = w; c.strokeStyle = col; c.stroke(); c.setLineDash([]);
   };
-  // a faint colour for each duchy (or county standing alone), the state's hue a little turned
-  const hue = new Map(); let k = 0; for (const u of ECO.adm) if ((u.t === 2) || (u.t === 1 && !X.upOf(u)) || (u.t === 0 && !X.upOf(u))) hue.set(u.id, (k++ * 47) % 360);
-  for (const [id, hh] of hue) { c.beginPath(); let any = false; for (const i of X.hexes.get(id) || []) { hexPath(c, i, 1.02); any = true; } if (!any) continue; const u = X.by.get(id); c.fillStyle = u.type === 'princ' ? `hsla(${hh},55%,55%,.30)` : u.type === 'march' ? `hsla(${hh},45%,40%,.30)` : `hsla(${hh},40%,55%,.20)`; c.fill(); }
-  edge(ECO.admc, 0.8, 'rgba(30,28,26,.55)', [2, 2]); edge(mid, 1.6, 'rgba(30,28,26,.8)'); edge(top, 3, 'rgba(20,18,16,.9)');
+  // v0.23.0 (the owner, 28 Nov 2026: government painted in colour, each tier shown or hidden): every unit of the tier chosen is
+  // filled with its own colour, its state's hue turned a little for each sibling unless the owner picked one; a hex with no unit
+  // of that tier takes the colour of the greatest unit it has below, paler; the lines of the ticked tiers are drawn over
+  const V = ECO.admv, ft = V.fill, cols = admColours(X);
+  if (ft === 3) { for (const st of ECO.states) { c.beginPath(); let any = false; for (let i = 0; i < N; i++) if (ECO.cells[i] === st.id && !isW(eff(i))) { hexPath(c, i, 1.03); any = true; } if (any) { c.globalAlpha = 0.5; c.fillStyle = st.color; c.fill(); c.globalAlpha = 1; } } }
+  else {
+    const by = new Map(); for (let i = 0; i < N; i++) { if (!ECO.admc[i]) continue; const ch = admChain(i); let u = ch[ft], pale = false; if (!u) { for (let t = ft - 1; t >= 0 && !u; t--) u = ch[t]; pale = true; } if (!u) continue; const k = u.id + (pale ? '~' : ''); (by.get(k) || by.set(k, []).get(k)).push(i); }
+    for (const [k, hs] of by) { const id = k.replace('~', ''); c.beginPath(); for (const i of hs) hexPath(c, i, 1.03); c.globalAlpha = k.endsWith('~') ? 0.22 : 0.5; c.fillStyle = cols.get(id) || '#888'; c.fill(); c.globalAlpha = 1; }
+  }
+  if (V.line[0]) edge(ECO.admc, 0.8, 'rgba(30,28,26,.6)', [2, 2]);
+  if (V.line[1]) edge(mid, 1.6, 'rgba(30,28,26,.85)');
+  if (V.line[2]) edge(top, 3, 'rgba(20,18,16,.92)');
+  if (V.line[3]) { const sa = ECO.cells.map((z, i) => z && z !== '.' && !isW(eff(i)) ? z : ''); edge(sa, 4.2, 'rgba(10,8,6,.95)'); }
   return admCv;
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !admShown() || !ECO.adm.length) return; const s = admSheet(); c.drawImage(s, 0, 0, s.width * 2 * SHK, s.height * 2 * SHK); }; }
@@ -9344,11 +9614,13 @@ function admSheet() {
   const top = drawOnTop; drawOnTop = function (c, px) {
     if (top) top(c, px); if (!admShown() || !ECO.adm.length) return; const X = admIndex();
     if (ADM.sel) { const hs = X.hexes.get(ADM.sel) || []; c.save(); c.beginPath(); for (const i of hs) hexPath(c, i, 1); c.fillStyle = 'rgba(255,230,150,.22)'; c.fill(); c.restore(); }
-    // names: duchies when far, counties nearer, manors close
-    const t = view.s < 0.9 ? 2 : view.s < 1.8 ? 1 : 0;
+    // names: of the tier the colours show (v0.23.0), else duchies when far, counties nearer, manors close; where each stands is
+    // found once a change, not once a frame
+    const t = ECO.admv.fill < 3 ? ECO.admv.fill : view.s < 0.9 ? 2 : view.s < 1.8 ? 1 : 0;
+    if (admMidKey !== ADM.stamp + '|' + X.stamp) { admMidKey = ADM.stamp + '|' + X.stamp; admMid.clear(); for (const u of ECO.adm) { const hs = X.hexes.get(u.id) || []; if (!hs.length) continue; let sx = 0, sy = 0; for (const i of hs) { sx += CX[i]; sy += CY[i]; } admMid.set(u.id, [sx / hs.length, sy / hs.length, hs.length]); } }
     for (const u of ECO.adm) {
-      if (u.t !== t && !(u.t > t && false)) continue; const hs = X.hexes.get(u.id) || []; if (hs.length < (t === 0 ? 1 : 3)) continue;
-      let sx = 0, sy = 0; for (const i of hs) { sx += CX[i]; sy += CY[i]; } const tt = admTitle(u), fs = (t === 2 ? 13 : t === 1 ? 11 : 9.5) * px;
+      if (u.t !== t) continue; const m = admMid.get(u.id); if (!m || m[2] < (t === 0 ? 1 : 3)) continue;
+      const sx = m[0] * m[2], sy = m[1] * m[2], hs = { length: m[2] }; const tt = admTitle(u), fs = (t === 2 ? 13 : t === 1 ? 11 : 9.5) * px;
       c.font = `600 ${fs}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(tt, sx / hs.length, sy / hs.length); c.fillStyle = u.type === 'march' ? '#ffd2b0' : u.type === 'princ' ? '#e2d4ff' : '#f6ecd4'; c.fillText(tt, sx / hs.length, sy / hs.length);
     }
   };
@@ -9358,15 +9630,36 @@ function admSheet() {
 
 // ---- the pointer in the government tab: a click picks the unit of the chosen tier; Shift and a click annexes ----
 const admLevelAt = (h, lv) => { if (h < 0) return null; if (lv === 3) { const z = ECO.cells[h]; return z && z !== '.' ? { st: ECO.states.find(s => s.id === z) } : null; } const ch = admChain(h); for (let t = lv; t <= 2; t++) if (ch[t]) return ch[t]; return null; };
+// v0.23.0: a brush for the government (the owner, 28 Nov 2026): with a unit chosen, the brush gives the land under it to that unit.
+// A county takes the hexes; a duchy or a kingdom takes the units one tier down under the brush; a state takes the land. The
+// right button, or the eraser, takes them away again. Shift and a drag still annexes as it did, and either is one step back.
+function admBrushAt(ids, erase) {
+  const sel = ADM.sel; if (!sel || !ids.length) return; let any = false;
+  if (sel.startsWith('S:')) { const sid = sel.slice(2); for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.cells[i] === sid ? '.' : ECO.cells[i]) : sid; if (ECO.cells[i] !== z) { ECO.cells[i] = z; any = true; } } }
+  else {
+    const P = admById(sel); if (!P) return;
+    if (P.t === 0) for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.admc[i] === P.id ? '' : ECO.admc[i]) : P.id; if (ECO.admc[i] !== z) { ECO.admc[i] = z; any = true; } }
+    else { const done = new Set(); for (const i of ids) { const u = admChain(i)[P.t - 1]; if (!u || done.has(u.id) || u === P) continue; done.add(u.id); const z = erase ? (u.up === P.id ? '' : u.up) : P.id; if (u.up !== z) { u.up = z; any = true; } } }
+  }
+  if (!any) return; ADM.stroke.n++; ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = '';
+}
 box.addEventListener('pointerdown', e => {
-  if (mode !== 'econ' || ecoTab !== 'adm' || spaceDown || e.target !== cv || e.button !== 0) return;
+  if (mode !== 'econ' || ecoTab !== 'adm' || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
   e.stopPropagation(); e.preventDefault();
   const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
-  if (e.shiftKey && editable) { admAnnex(h); if (ADM.lv === 0) ADM.drag = true; return; }
+  if (editable && ADM.brush && ADM.sel) { admStrokeStart(); ADM.drag = { k: 'brush', erase: ADM.brush === 'erase' || e.button === 2 }; const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase); requestDrawHexes(ids, mx, my, ADM.bn); return; }
+  if (e.button !== 0) return;
+  if (e.shiftKey && editable) { admStrokeStart(); ADM.drag = { k: 'annex' }; admAnnex(h); return; }
   const u = admLevelAt(h, ADM.lv); ADM.sel = u ? (u.st ? 'S:' + u.st.id : u.id) : null; ecoRender(); requestDraw();
 }, true);
-__on(window, 'pointermove', e => { if (!ADM.drag || !(e.buttons & 1)) { ADM.drag = false; return; } const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h >= 0) admAnnex(h, true); });
-__on(window, 'pointerup', () => { ADM.drag = false; });
+box.addEventListener('contextmenu', e => { if (mode === 'econ' && ecoTab === 'adm' && ADM.brush) e.preventDefault(); });
+__on(window, 'pointermove', e => {
+  if (!ADM.drag) return; if (!(e.buttons & 3)) { ADM.drag = false; admStrokeEnd(); return; }
+  const [mx, my] = toMap(e.clientX, e.clientY);
+  if (ADM.drag.k === 'brush') { const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase); requestDrawHexes(ids, mx, my, ADM.bn); return; }
+  const h = hexAt(mx, my); if (h >= 0 && h !== ADM.stroke.lh) { ADM.stroke.lh = h; admAnnex(h, true); }
+});
+__on(window, 'pointerup', () => { if (!ADM.drag) return; ADM.drag = false; admStrokeEnd(); if (mode === 'econ' && ecoTab === 'adm') ecoRender(); requestDraw(); });
 function admAnnex(h, quiet) {
   const sel = ADM.sel; if (!sel) { if (!quiet) flash('คลิกเลือกหน่วยที่จะรับก่อน แล้วกด Shift ค้างคลิกหน่วยที่จะผนวก'); return; }
   if (sel.startsWith('S:')) {                        // a state takes the greatest unit over the hex, land and all
@@ -9410,6 +9703,11 @@ function admTitlesHTML(s, X) {
 function admHTML() {
   const X = admIndex(), dis = editable ? '' : ' disabled', lv = ADM.lv, NC = admNames(admCtx());
   let h = `<div class="erow"><span class="lbl">คลิกเลือกระดับ</span><div class="seg" id="admLv">${[0, 1, 2, 3].map(t => `<button type="button" data-lv="${t}" aria-pressed="${t === lv}">${esc(NC[t])}</button>`).join('')}</div></div>`
+    // v0.23.0: the map's colours by tier, the lines of each tier on or off, and the brush
+    + `<div class="admview"><div class="erow"><span class="lbl">ระบายสีตามระดับ</span><div class="seg" id="admFill">${[0, 1, 2, 3].map(t => `<button type="button" data-fl="${t}" aria-pressed="${t === ECO.admv.fill}">${esc(NC[t])}</button>`).join('')}</div></div>`
+    + `<div class="erow"><span class="lbl">เส้นแบ่ง</span>${[0, 1, 2, 3].map(t => `<label><input type="checkbox" data-alv="${t}"${ECO.admv.line[t] ? ' checked' : ''}> ${esc(NC[t])}</label>`).join('')}<label><input type="checkbox" id="admShow"${BEL.view === 'adm' ? ' checked' : ''}> แสดงในทุกโหมด</label></div>`
+    + (editable ? `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="admBrush">${[['', 'ปิด'], ['paint', 'ระบายให้หน่วยที่เลือก'], ['erase', 'ลบออก']].map(([k, n]) => `<button type="button" data-br="${k}" aria-pressed="${k === ADM.brush}">${n}</button>`).join('')}</div><div class="seg" id="admBn">${[1, 2, 3, 4].map(n => `<button type="button" data-bn="${n}" aria-pressed="${n === ADM.bn}">${n}</button>`).join('')}</div></div>`
+      + (ADM.brush ? `<div class="tr w">${ADM.sel ? 'ลากบนแผนที่ ' + (ADM.sel.startsWith('S:') ? 'ที่ดินใต้แปรงเข้ากับรัฐที่เลือก' : (admById(ADM.sel) || {}).t === 0 ? 'ช่องใต้แปรงเข้ากับหน่วยที่เลือก' : 'หน่วยระดับรองใต้แปรงขึ้นกับหน่วยที่เลือก') + ' คลิกขวาลากเพื่อลบ' : 'เลือกหน่วยก่อน จากรายชื่อข้างล่างหรือคลิกบนแผนที่ตอนปิดแปรง'}</div>` : '') : '') + `</div>`
     + (editable && ECO.states.length ? `<div class="btns" style="margin:4px 0 8px">${[0, 1, 2].map(t => `<button type="button" class="btn" data-aa="new" data-t="${t}">${window.MME_LANG === 'en' ? 'New ' + esc(NC[t]).toLowerCase() : 'ตั้ง' + esc(NC[t]) + 'ใหม่'}</button>`).join('')}</div>` : '');
   // the chosen unit
   if (ADM.sel && ADM.sel.startsWith('S:')) { const s = ECO.states.find(x => x.id === ADM.sel.slice(2)); if (s) h += `<div class="scard" style="padding:8px"><b>${esc(admNames(s)[3])} ${esc(s.name)}</b><div class="tr w">กด Shift ค้างแล้วคลิกบนแผนที่เพื่อผนวกหน่วยที่ใหญ่ที่สุดใต้ช่องนั้นพร้อมดินแดน</div><button type="button" class="btn" data-sopen="${s.id}">การ์ดของรัฐ</button>${admTitlesHTML(s, X)}</div>`; }
@@ -9421,7 +9719,7 @@ function admHTML() {
       + `<div class="tr w">ขึ้นกับ ${up ? `<a href="#" data-adm="${up.id}">${esc(admTitle(up))}</a>` : st ? `<a href="#" data-sopen="${st.id}">${esc(admNames(st)[3])} ${esc(st.name)}</a>` : 'ไม่มีรัฐ'}</div>`
       + (u.t >= 1 ? (() => { const H = admHold(u, X), parts = [...H.n].filter(([z]) => z).map(([z, k]) => { const st2 = ECO.states.find(x => x.id === z); return `${esc(st2 ? st2.name : '?')} ${k}/${H.total}`; }).join(' · ');
           return `<div class="tr w">ตามสิทธิ์ (de jure) มี ${H.total} ${esc(admNames(st)[0])} · ${H.holder ? `ครองโดย <b>${esc(H.holder.name)}</b>` : 'ยังไม่มีรัฐใดครองถึง 51%'}${parts ? ' · ' + parts : ''}</div>`; })() : '')
-      + `<div class="erow"><label>ชื่อ <input type="text" data-af="name" maxlength="60" value="${esc(u.name)}"${dis}></label>`
+      + `<div class="erow"><label>ชื่อ <input type="text" data-af="name" maxlength="60" value="${esc(u.name)}"${dis}></label><label>สี <input type="color" data-af="col" value="${u.col || (c => { const m = /hsl\((\d+),(\d+)%,(\d+)%\)/.exec(c || ''); if (!m) return c && c[0] === '#' ? c : '#888888'; const h = +m[1], s2 = +m[2] / 100, l = +m[3] / 100, f = n => { const k = (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); })(admColours(X).get(u.id))}"${dis}></label>`
       + (u.t === 2 ? `<label>ชนิด <select data-af="type"${dis}><option value="">${esc(admNames(st)[2])}</option><option value="march"${u.type === 'march' ? ' selected' : ''}>${esc(admNames(st).march)}</option><option value="princ"${u.type === 'princ' ? ' selected' : ''}>${esc(admNames(st).princ)}</option></select></label>` : '') + `</div>`
       + (u.t === 0 ? `<div class="erow"><label>การผนวก <select data-af="inc"${dis}>${Object.entries(ADMINC).map(([k, v]) => `<option value="${k}"${(u.inc || '') === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label><span class="lbl">${u.inc ? `เก็บภาษีได้ ${Math.round(ADMINC[u.inc][1] * 100)}% เสถียรภาพ ${ADMINC[u.inc][2]}` : 'เก็บภาษีเต็ม'}</span></div>` : '')
       + `<div class="erow"><label>ที่ตั้งศูนย์กลาง <select data-af="seat"${dis}><option value="">ไม่ระบุ</option>${cs.map(id => `<option value="${esc(id)}"${id === u.seat ? ' selected' : ''}>${esc((vc.get(id) || {}).name || 'ไม่มีชื่อ')}</option>`).join('')}</select></label></div>`
@@ -9450,6 +9748,9 @@ function admHTML() {
 $('ecobody').addEventListener('click', e => {
   if (ecoTab !== 'adm') return;
   const lvb = e.target.closest ? e.target.closest('#admLv button') : null; if (lvb) { ADM.lv = +lvb.dataset.lv; ecoRender(); return; }
+  const flb = e.target.closest ? e.target.closest('#admFill button') : null; if (flb) { ECO.admv.fill = +flb.dataset.fl; admSheetKey = ''; ecoChanged(false); ecoRender(); requestDraw(); return; }
+  const brb = e.target.closest ? e.target.closest('#admBrush button') : null; if (brb) { ADM.brush = brb.dataset.br; ecoRender(); return; }
+  const bnb = e.target.closest ? e.target.closest('#admBn button') : null; if (bnb) { ADM.bn = +bnb.dataset.bn; ecoRender(); return; }
   const go = e.target.closest ? e.target.closest('[data-adm]') : null; if (go) { e.preventDefault(); ADM.sel = go.dataset.adm; const u = admById(ADM.sel); if (u) { ADM.lv = u.t; admFocus(u); } ecoRender(); requestDraw(); return; }
   const cg = e.target.closest ? e.target.closest('[data-city]') : null; if (cg) { e.preventDefault(); const v = visibleCities().find(c => c.id === cg.dataset.city); if (v) { setMode('city'); selectCity(v.id); admFocusXY(v.x, v.y); } return; }
   const b = e.target.closest ? e.target.closest('[data-aa]') : null; if (!b) return; const a = b.dataset.aa;
@@ -9465,7 +9766,11 @@ $('ecobody').addEventListener('click', e => {
   else if (a === 'names0' || a === 'namesTh') admDo(() => { ECO.admn = { ...(a === 'names0' ? ADMN0 : ADMN_TH) }; });
 });
 $('ecobody').addEventListener('change', e => {
-  if (ecoTab !== 'adm' || !editable) return; const el = e.target, u = admById(ADM.sel);
+  if (ecoTab !== 'adm') return; const el = e.target, u = admById(ADM.sel);
+  if (el.dataset.alv != null) { ECO.admv.line[+el.dataset.alv] = el.checked; admSheetKey = ''; if (editable) ecoChanged(false); requestDraw(); return; }
+  if (el.id === 'admShow') { BEL.view = el.checked ? 'adm' : ''; const b = $('belBtn'); if (b) { b.textContent = BEL.view === 'adm' ? 'ชั้น: การปกครอง' : 'ชั้น: ปิด'; b.setAttribute('aria-pressed', String(!!BEL.view)); } requestDraw(); return; }
+  if (!editable) return;
+  if (el.dataset.af === 'col' && u) { admDo(() => { u.col = el.value; }); return; }
   if (el.dataset.an) { const v = el.value.trim().slice(0, 30); if (v) admDo(() => { ECO.admn[el.dataset.an] = v; }); return; }
   if (!u || !el.dataset.af) return; const f = el.dataset.af;
   admDo(() => { if (f === 'name') u.name = el.value.trim().slice(0, 60); else if (f === 'type') u.type = ADMFX[el.value] ? el.value : ''; else if (f === 'seat') u.seat = el.value; else if (f === 'inc' && u.t === 0) { if (ADMINC[el.value] && el.value) u.inc = el.value; else delete u.inc; } });
@@ -9937,7 +10242,7 @@ const MK = { stamp: -1, regions: [], at: null };
 // counts are Claude's reading of what one person uses in a year (grain about 200 kg, a weapon kept a year, a ship shared by many),
 // and each can be changed in the market window.
 const MKBOLT = window.MME_LANG === 'en' ? 'bolt' : 'ผืน';   // v0.22.0: ผืน also counts maps, which takes the English word first
-const MKUNIT0 = { grain: ['กก.', 200], protein: ['กก.', 60], salt: ['กก.', 6], herbs: ['กก.', 3], timber: ['ท่อน', 5], fuel: ['มัด', 100], stone: ['ก้อน', 20], ore: ['กก.', 50], cloth: [MKBOLT, 4], mana: ['ก้อน', 2], rare: ['บาท (น้ำหนัก)', 20], luxury: ['ชิ้น', 5], tools: ['ชิ้น', 2], arms: ['ชิ้น', 1], tech: ['ชิ้น', 1], ships: ['ลำ', 0.01], books: ['เล่ม', 3] , livestock: ['ตัว', 0.5], drink: ['ไห', 2], furniture: ['ชิ้น', 1], build: ['ก้อน', 100], fert: ['กระสอบ', 4], feed: ['กระสอบ', 4], textile: [MKBOLT, 3], pottery: ['ใบ', 10], food: ['ไห', 2], medicine: ['ขวด', 5], jewelry: ['ชิ้น', 0.2] };
+const MKUNIT0 = { grain: ['กก.', 200], protein: ['กก.', 60], salt: ['กก.', 6], herbs: ['กก.', 3], timber: ['ท่อน', 5], fuel: ['มัด', 100], stone: ['ก้อน', 20], ore: ['กก.', 50], cloth: [MKBOLT, 4], mana: ['ก้อน', 2], rare: ['บาท (น้ำหนัก)', 20], luxury: ['ชิ้น', 5], tools: ['ชิ้น', 2], arms: ['ชิ้น', 1], tech: ['ชิ้น', 1], ships: ['ลำ', 0.01], books: ['เล่ม', 3] , livestock: ['ตัว', 0.5], drink: ['ไห', 2], furniture: ['ชิ้น', 1], build: ['ก้อน', 100], fert: ['กระสอบ', 4], feed: ['กระสอบ', 4], textile: [MKBOLT, 3], pottery: ['ใบ', 10], food: ['ไห', 2], medicine: ['ขวด', 5], jewelry: ['ชิ้น', 0.2], perfume: ['ขวด', 3], clothing: ['ชุด', 2], leather: ['คู่', 2], paper: ['รีม', 3], soap: ['ก้อน', 20], oil: ['ไห', 2], sugar: ['กก.', 20], carpet: [MKBOLT, 0.5] };
 ECO.munit = {};
 const mkUnit = cat => { const o = ECO.munit[cat], d = MKUNIT0[cat] || ['ชิ้น', 1]; return [o && o[0] || d[0], o && o[1] > 0 ? o[1] : d[1]]; };
 const mkPiece = x => x >= 100 ? Math.round(x).toLocaleString(window.MME_LANG === 'en' ? 'en-GB' : 'th-TH') : x >= 1 ? x.toFixed(2) : x >= 0.01 ? x.toFixed(3) : x.toPrecision(2);
@@ -10545,7 +10850,7 @@ function specGround(h) {
       if (isSea(b)) { o.sea++; if (d <= 1) o.sea1++; } else if (b === 'L') o.lake++;
       else {
         if (b === 'M') o.M++; if (FOREST.has(b)) o.forest++; if (b === 'f') o.f++; if (b === 'j') o.j++; if (b === 'a') o.a++; if (b === 'o' || b === 'k') o.o++;
-        if (b === 'd') o.d++; if (b === 't' || b === 'n') o.cold++; if (b === 'w' || b === 'm') o.wet++; if ('gsvhe'.includes(b)) o.grass++; if ('scy'.includes(b)) o.dry++; if (b === 'p' || b === 'r') o.farm++; if (b === 'u') o.u++;
+        if (b === 'd') o.d++; if (b === 't' || b === 'n') o.cold++; if (b === 'w' || b === 'm') o.wet++; if ('gsvhex'.includes(b)) o.grass++; if ('scyx'.includes(b)) o.dry++; if (b === 'p' || b === 'r') o.farm++; if (b === 'u') o.u++;
         if ((RV[u] === '1' && shownAt(u)) || URVH.has(u)) o.riv++;
       }
       const fk = ECO.feat ? ECO.feat[u] : '.'; if (fk && fk !== '.' && featAt(u)) o.feat.add(fk);
@@ -10561,10 +10866,10 @@ function specGround(h) {
 const SPECG = { mine: 'เหมืองและหิน', salt: 'เกลือ', water: 'น้ำ', wood: 'ป่า', crop: 'ไร่สินค้าราคาดี', herd: 'เลี้ยงสัตว์', other: 'อื่น ๆ' , craft: 'ช่างฝีมือและของแปรรูป'};
 const SPEC = {
   iron: ['mine', 'หมู่บ้านเหมืองเหล็ก', ['iron'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
-  copper: ['mine', 'เหมืองทองแดงและดีบุก', ['copper'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  copper: ['mine', 'เหมืองทองแดงและดีบุก', ['copper', 'tin', 'lead'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   gold: ['mine', 'เหมืองทองคำ', ['gold'], g => g.M > 0 || g.riv > 0, 'มีภูเขาหรือแม่น้ำไม่เกินสองช่อง'],
-  silver: ['mine', 'เหมืองเงิน', ['silver'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
-  gems: ['mine', 'เหมืองพลอย', ['gems', 'bloodruby'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  silver: ['mine', 'เหมืองเงิน', ['silver', 'mercury'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
+  gems: ['mine', 'เหมืองพลอย', ['gems', 'jade', 'bloodruby'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   coal: ['mine', 'เหมืองถ่านหิน', ['coal'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   arcane: ['mine', 'เหมืองแร่เวท', ['mithril', 'hyperium', 'adamant', 'orichalcum', 'umbralite', 'manastone', 'sephine', 'floatstone', 'phantomstone'], g => g.M > 0, 'มีภูเขาไม่เกินสองช่อง'],
   sulfur: ['mine', 'บ่อกำมะถัน', ['sulfur'], g => g.u > 0 || g.feat.has('c') || g.feat.has('m') || g.feat.has('d'), 'มีทุ่งกำมะถัน ดินภูเขาไฟ หรือบ่อน้ำร้อนใกล้ ๆ'],
@@ -10572,7 +10877,7 @@ const SPEC = {
   potter: ['mine', 'หมู่บ้านช่างปั้น', ['clay'], g => g.riv > 0 || g.lake > 0 || g.wet > 0, 'มีแม่น้ำ ทะเลสาบ หรือที่ลุ่มใกล้ ๆ'],
   seasalt: ['salt', 'นาเกลือทะเล', ['seasalt'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
   rocksalt: ['salt', 'บ่อเกลือสินเธาว์', ['rocksalt', 'minesalt', 'desertsalt', 'plainsalt'], g => g.feat.has('e') || g.d > 0 || g.M > 0, 'มีแหล่งเกลือ ทะเลทราย หรือภูเขาใกล้ ๆ'],
-  seafish: ['water', 'หมู่บ้านประมงทะเล', ['seafish', 'dragonalgae'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
+  seafish: ['water', 'หมู่บ้านประมงทะเล', ['seafish', 'shellfish', 'dragonalgae'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
   lakefish: ['water', 'หมู่บ้านประมงน้ำจืด', ['lakefish'], g => g.lake > 0 || g.riv > 0, 'มีทะเลสาบหรือแม่น้ำใกล้ ๆ'],
   pearl: ['water', 'หมู่บ้านไข่มุก', ['pearl'], g => g.sea1 > 0, 'อยู่ติดทะเล (แนวปะการังหรือลากูนยิ่งดี)'],
   whale: ['water', 'ฐานล่าวาฬ', ['whaleoil'], g => g.sea1 > 0, 'อยู่ติดทะเล'],
@@ -10585,17 +10890,17 @@ const SPEC = {
   herbs: ['wood', 'หมู่บ้านสมุนไพรและเห็ด', ['herbs', 'crimsonvein', 'cliffmush', 'shadowflora', 'guardian', 'coriander', 'spiritsap'], g => g.forest > 0 || g.M > 0, 'มีป่าหรือภูเขาใกล้ ๆ'],
   peat: ['wood', 'หมู่บ้านขุดพีต', ['peat'], g => g.wet > 0 || g.feat.has('f'), 'มีบึงหรือบึงพรุใกล้ ๆ'],
   tea: ['crop', 'หมู่บ้านไร่ชา', ['tea'], g => g.M > 0, 'มีเนินภูเขาใกล้ ๆ'],
-  spice: ['crop', 'สวนเครื่องเทศ', ['spice'], g => g.j > 0 || g.farm > 0, 'มีป่าดงดิบหรือไร่อาณานิคมใกล้ ๆ'],
+  spice: ['crop', 'สวนเครื่องเทศ', ['spice', 'cinnamon', 'cloves', 'ginger', 'chili', 'saffron'], g => g.j > 0 || g.farm > 0, 'มีป่าดงดิบหรือไร่อาณานิคมใกล้ ๆ'],
   sugar: ['crop', 'ไร่อ้อย', ['sugar'], g => g.farm > 0 || g.j > 0, 'มีนาริมแม่น้ำ ไร่อาณานิคม หรือป่าดงดิบใกล้ ๆ'],
-  wine: ['crop', 'สวนองุ่นและมะกอก', ['wine'], g => g.dry + g.grass > 0, 'มีทุ่งหญ้าหรือทุ่งพุ่มไม้แห้งใกล้ ๆ'],
+  wine: ['crop', 'สวนองุ่นและมะกอก', ['wine', 'olives'], g => g.dry + g.grass > 0, 'มีทุ่งหญ้าหรือทุ่งพุ่มไม้แห้งใกล้ ๆ'],
   silk: ['crop', 'หมู่บ้านเลี้ยงไหม', ['silk', 'manasilk'], g => g.o + g.grass > 0, 'มีป่าผลัดใบหรือทุ่งหญ้าใกล้ ๆ'],
   dyes: ['crop', 'ไร่คราม', ['dyes'], g => g.farm + g.grass > 0, 'มีนา ไร่ หรือทุ่งหญ้าใกล้ ๆ'],
   cotton: ['crop', 'ไร่ฝ้าย', ['cotton'], g => g.dry + g.farm + g.grass > 0, 'มีทุ่งหรือไร่ใกล้ ๆ'],
-  flax: ['crop', 'หมู่บ้านลินิน', ['flax', 'ironvine'], g => g.grass + g.wet > 0, 'มีทุ่งหญ้าหรือที่ลุ่มใกล้ ๆ'],
+  flax: ['crop', 'หมู่บ้านลินินและป่าน', ['flax', 'hemp', 'jute', 'ironvine'], g => g.grass + g.wet > 0, 'มีทุ่งหญ้าหรือที่ลุ่มใกล้ ๆ'],
   dates: ['crop', 'สวนอินทผลัม', ['dates', 'oasisfruit'], g => g.d > 0 || g.feat.has('a'), 'มีทะเลทรายหรือโอเอซิสใกล้ ๆ'],
-  cocoa: ['crop', 'สวนโกโก้และกาแฟ', ['cocoa'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
+  cocoa: ['crop', 'สวนโกโก้และกาแฟ', ['cocoa', 'coffee'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
   incense: ['crop', 'หมู่บ้านกำยาน', ['incense'], g => g.d + g.dry > 0, 'มีทะเลทรายหรือดินแห้งใกล้ ๆ'],
-  sheep: ['herd', 'หมู่บ้านเลี้ยงแกะ', ['wool', 'sheep', 'stonewool'], g => g.grass + g.M > 0, 'มีทุ่งหญ้าหรือภูเขาใกล้ ๆ'],
+  sheep: ['herd', 'หมู่บ้านเลี้ยงแกะและแพะ', ['wool', 'sheep', 'goats', 'cashmere', 'stonewool'], g => g.grass + g.M > 0, 'มีทุ่งหญ้าหรือภูเขาใกล้ ๆ'],
   dairy: ['herd', 'ฟาร์มโคนม', ['cattle', 'amberdairy', 'bison'], g => g.grass > 0, 'มีทุ่งหญ้าใกล้ ๆ'],
   camel: ['herd', 'หมู่บ้านอูฐ', ['camel', 'drake'], g => g.d > 0, 'มีทะเลทรายใกล้ ๆ'],
   reindeer: ['herd', 'หมู่บ้านเลี้ยงเรนเดียร์', ['reindeer'], g => g.cold > 0, 'มีทุนดราหรือแดนหิมะใกล้ ๆ'],
@@ -10613,6 +10918,22 @@ const SPEC = {
   pickler: ['craft', 'หมู่บ้านของหมักดองและเนื้อเค็ม', [], g => g.sea1 + g.farm + g.grass > 0, 'มีทะเล นา หรือทุ่งใกล้ ๆ', 'food'],
   apothecary: ['craft', 'หมู่บ้านหมอยา', [], g => g.forest + g.M > 0, 'มีป่าหรือภูเขาใกล้ ๆ', 'medicine'],
   goldsmith: ['craft', 'หมู่บ้านช่างทอง', [], g => g.M + g.riv > 0, 'มีภูเขาหรือแม่น้ำใกล้ ๆ', 'jewelry'],
+  // v0.23.0: the new workshops, and the farms of the new goods
+  perfumer: ['craft', 'หมู่บ้านทำน้ำหอม', [], g => g.forest + g.grass + g.dry > 0, 'มีป่า ทุ่งดอกไม้ หรือดินแห้งใกล้ ๆ', 'perfume'],
+  tailor: ['craft', 'หมู่บ้านช่างตัดเสื้อ', [], g => true, 'ตั้งได้ทุกที่', 'clothing'],
+  saddler: ['craft', 'หมู่บ้านช่างหนังและอานม้า', [], g => g.grass > 0, 'มีทุ่งหญ้าใกล้ ๆ', 'leather'],
+  papermill: ['craft', 'หมู่บ้านทำกระดาษ', [], g => (g.riv > 0 || g.lake > 0) && g.forest > 0, 'มีน้ำและป่าใกล้ ๆ', 'paper'],
+  chandler: ['craft', 'หมู่บ้านทำสบู่และเทียน', [], g => g.grass + g.sea1 > 0, 'มีทุ่งหรือทะเลใกล้ ๆ', 'soap'],
+  oilpress: ['craft', 'โรงบีบน้ำมัน', [], g => g.dry + g.grass + g.farm > 0, 'มีสวนมะกอก ทุ่ง หรือไร่ใกล้ ๆ', 'oil'],
+  sugarmill: ['craft', 'โรงหีบอ้อยและเคี่ยวน้ำตาล', [], g => g.farm + g.j > 0, 'มีไร่หรือป่าดงดิบใกล้ ๆ', 'sugar'],
+  rugweaver: ['craft', 'หมู่บ้านทอพรม', [], g => g.grass + g.dry + g.M > 0, 'มีทุ่ง ดินแห้ง หรือภูเขาใกล้ ๆ', 'carpet'],
+  insects: ['herd', 'หมู่บ้านเลี้ยงจิ้งหรีดและหาแมลง', ['insects'], g => g.farm + g.grass + g.j > 0, 'มีนา ทุ่ง หรือป่าดงดิบใกล้ ๆ'],
+  pigs: ['herd', 'หมู่บ้านเลี้ยงหมูและไก่', ['pigs', 'poultry'], g => g.o + g.grass + g.farm > 0, 'มีป่าผลัดใบ ทุ่ง หรือนาใกล้ ๆ'],
+  yak: ['herd', 'หมู่บ้านเลี้ยงจามรี', ['yak', 'cashmere'], g => g.M + g.cold > 0, 'มีภูเขาหรือแดนหนาวใกล้ ๆ'],
+  orchard: ['crop', 'สวนผลไม้', ['fruit', 'citrus', 'nuts', 'coconut'], g => g.grass + g.o + g.farm > 0, 'มีทุ่ง ป่าผลัดใบ หรือไร่ใกล้ ๆ'],
+  tobacco: ['crop', 'ไร่ยาสูบ', ['tobacco'], g => g.farm + g.grass > 0, 'มีไร่หรือทุ่งใกล้ ๆ'],
+  quarrymarble: ['mine', 'บ่อหินอ่อน', ['marble'], g => g.M > 0, 'มีภูเขาใกล้ ๆ'],
+  ivory: ['wood', 'หมู่บ้านพรานงาช้าง', ['ivory', 'elephants'], g => g.j > 0, 'มีป่าดงดิบใกล้ ๆ'],
   relics: ['other', 'หมู่บ้านขุดซากเมืองเก่า', ['relics'], g => g.ruin > 0, 'มีซากเมืองเก่าใกล้ ๆ'],
 };
 ECO.spec = {};
@@ -10641,7 +10962,7 @@ function specForm() {
   const c = { id: v.id, x: v.x, y: v.y, h: hexAt(v.x, v.y) }, cur = specOf(sel), ro = editable ? '' : ' disabled';
   // what the ground allows, the trades whose goods its harvest already brings in first, the largest first
   const r0 = ECON ? ECON.cities.findIndex(x => x.id === sel) : -1, P0 = r0 >= 0 ? ECON.prod[r0] : null;
-  const worth = k => { if (!P0) return 0; let w = 0; for (const id of SPEC[k][2]) { const v = P0.get(id) || 0, g = ecoGood(id); if (v > 0 && g && ECAT[g.cat]) w += v * ECAT[g.cat].v; } return w; };
+  const worth = k => { if (!P0) return 0; let w = 0; for (const id of SPEC[k][2]) { const v = P0.get(id) || 0, g = ecoGood(id); if (v > 0 && g && ECAT[g.cat]) w += v * ECAT[g.cat].v * pvOf(id); } return w; };
   const fitAll = Object.keys(SPEC).filter(k => specFits(c, k)), craft = fitAll.filter(k => SPEC[k][5]), fit = fitAll.filter(k => !SPEC[k][5] && worth(k) > 0).sort((a, b) => worth(b) - worth(a)), thin = fitAll.filter(k => !SPEC[k][5] && !(worth(k) > 0));
   const opt = k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(SPEC[k][1])}</option>`;
   let h = `<label>ความชำนาญ <select id="cfSpecSel"${ro}><option value="">ไม่มี (เก็บทุกอย่างรอบตัว)</option>`;
@@ -10685,9 +11006,9 @@ const FARMH = {
   nomad: ['เลี้ยงเร่ร่อน', 'ฝูงสัตว์ ×1.15 ธัญพืช ×0.9'],
 };
 // what a herd gives (beyond the beasts themselves) and what is grown for sale, by good
-const HERDG = new Set(['cattle', 'sheep', 'poultry', 'camel', 'reindeer', 'amberdairy', 'dodod', 'bison', 'cavehog', 'drake', 'wool', 'hides', 'bisonhide', 'drakehide', 'stonewool', 'dung']);
-const CASHG = new Set(['tea', 'spice', 'sugar', 'cocoa', 'wine', 'incense', 'cotton', 'flax', 'silk', 'dyes', 'manasilk', 'ironvine', 'honey', 'dates', 'oasisfruit']);
-const FISHG = new Set(['lakefish', 'seafish', 'dragonalgae', 'game', 'phantomgame', 'pearl', 'whaleoil']);
+const HERDG = new Set(['cattle', 'sheep', 'goats', 'pigs', 'yak', 'cashmere', 'poultry', 'camel', 'reindeer', 'amberdairy', 'dodod', 'bison', 'cavehog', 'drake', 'wool', 'hides', 'bisonhide', 'drakehide', 'stonewool', 'dung']);
+const CASHG = new Set(['tea', 'spice', 'cinnamon', 'cloves', 'ginger', 'chili', 'saffron', 'coffee', 'tobacco', 'olives', 'citrus', 'fruit', 'nuts', 'hemp', 'jute', 'sugar', 'cocoa', 'wine', 'incense', 'cotton', 'flax', 'silk', 'dyes', 'manasilk', 'ironvine', 'honey', 'dates', 'oasisfruit']);
+const FISHG = new Set(['lakefish', 'seafish', 'shellfish', 'coral', 'dragonalgae', 'game', 'phantomgame', 'pearl', 'whaleoil']);
 ECO.farm = {};
 const farmOf = id => ({ ...FARM0, ...(ECO.farm[id] || {}) });
 let FARMR = null;                                    // in the second working: the share of its fertiliser, feed and beasts each town got
@@ -10764,7 +11085,7 @@ const PBUF = {
   cloth: [0.5, 0, 0, 'เครื่องนุ่งห่มพอ'], livestock: [0.5, 0.5, 0, 'สัตว์ใช้งานพอ'], mana: [0.5, 0, 0.01, 'พลังมานาใช้ทั่วเมือง'], rare: [0, 0, 0.02, 'เมืองมั่งคั่ง'], luxury: [0.5, 0, 0.01, 'ของหายากดึงพ่อค้า'],
   tools: [0, 0, 0.015, 'เครื่องมือดีทำงานไว'], arms: [0, 2, 0, 'ป้องกันตัวได้'], tech: [0, 0, 0.02, 'เครื่องกลช่วยงาน'], ships: [0, 0, 0.015, 'อู่เรือคึกคัก'], books: [0.5, 1, 0, 'คนมีความรู้'],
   drink: [1, -0.5, 0, 'โรงสุราคึกคัก'], furniture: [1, 0, 0, 'บ้านเรือนน่าอยู่'], build: [0.5, 1.5, 0, 'สร้างบ้านเมืองได้มาก'], fert: [0.5, 0, 0.005, 'ดินดี'], feed: [0.5, 0, 0.005, 'สัตว์อ้วนท้วน'],
-  textile: [1, 0, 0, 'แต่งกายดี'], pottery: [0.5, 0, 0, 'ภาชนะพอใช้'], food: [0.5, 1, 0, 'มีเสบียงสำรอง'], medicine: [1.5, 0, 0, 'คนป่วยน้อย'], jewelry: [0, 0, 0.02, 'ช่างทองดึงคนมีเงิน'],
+  textile: [0.5, 0, 0, 'ผ้าทอพอใช้'], clothing: [1, 0, 0, 'แต่งกายดี'], perfume: [0, 0, 0.015, 'ร้านเครื่องหอมดึงคนมีเงิน'], leather: [0.5, 0.5, 0, 'รองเท้าและอานพอใช้'], paper: [0.5, 0.5, 0, 'มีกระดาษจดบันทึก'], soap: [1, 0, 0, 'คนสะอาด โรคน้อย'], oil: [0.5, 0, 0, 'มีน้ำมันปรุงอาหาร'], sugar: [0.5, 0, 0.005, 'ขนมหวานในตลาด'], carpet: [0, 0, 0.015, 'ช่างทอพรมดึงพ่อค้า'], pottery: [0.5, 0, 0, 'ภาชนะพอใช้'], food: [0.5, 1, 0, 'มีเสบียงสำรอง'], medicine: [1.5, 0, 0, 'คนป่วยน้อย'], jewelry: [0, 0, 0.02, 'ช่างทองดึงคนมีเงิน'],
 };
 Object.assign(ETUNE, { pbufAt: [1.5, 1, 5, 0.1, 'เมืองที่ผลิตสินค้าหมวดหนึ่งได้เกินความต้องการของคนในเมืองเท่านี้ เริ่มได้ผลดีจากหมวดนั้น ได้เต็มที่เมื่อถึงสองเท่าของตัวเลขนี้', 'ประชากรและแรงงาน'] });
 let PBK = -1, PBI = new Map();
@@ -10787,6 +11108,1412 @@ function prodBuf(r, add) {
     return h + `<div class="tr"><b>ผลดีจากสินค้าที่ผลิตมาก</b> <span class="w">${r.pbuf.map(([cat, lv]) => `${esc(ECAT[cat].name)} ${Math.round(lv * 100)}%: ${esc(PBUF[cat][3])}`).join(' · ')}</span></div>`;
   };
 }
+
+// ---------- what people eat (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for food: what the economy and the faith of a place put on its people's plates, salted and grilled
+// fish where fish and salt are plenty, bread where the grassland is ploughed for wheat; a starting list of dishes as wide as the
+// goods allow, and dishes of the owner's own added later.
+// How a community's table is set, each year after the trade:
+//   pantry    every good it grew and every good the trade brought it, a head, turned into ingredients (wheat, fish, salt...);
+//             a good of the owner's own counts as itself and as the kind of food its class is
+//   dishes    a dish is cooked where each of its ingredients is in the pantry (an ingredient may be one of several, as
+//             wheat or barley); the faith and the culture strike out what they forbid (pork, beef, meat, wine)
+//   classes   a dish is dear, middling or cheap by its dearest ingredient; one the place has in plenty is cheaper there. The poor
+//             eat the cheap ones, the middle class the middling too, the rich all
+//   known for the dishes whose ingredients this place has most of, against the rest of the map
+//   well      a table of many dishes for the common people lifts how well they live a little (up to +2), one of few lowers it
+// Every dish, ingredient and number is Claude's starting set; the food tab turns dishes off and adds the owner's own.
+const FTAG = {
+  wheat: 'ข้าวสาลี', barley: 'ข้าวบาร์เลย์และข้าวไรย์', rice: 'ข้าว', millet: 'ข้าวฟ่างและข้าวโพด', potato: 'มันฝรั่งและพืชหัว', cassava: 'มันสำปะหลังและกล้วย',
+  beans: 'ถั่ว', veg: 'ผัก', fruit: 'ผลไม้', citrus: 'ส้มและมะนาว', grape: 'องุ่น', olive: 'มะกอก', nuts: 'ถั่วเปลือกแข็ง', coconut: 'มะพร้าว', dates: 'อินทผลัม',
+  fwfish: 'ปลาน้ำจืด', bug: 'แมลงและแมง', beef: 'เนื้อวัว', mutton: 'เนื้อแกะ', goat: 'เนื้อแพะ', pork: 'เนื้อหมู', chicken: 'ไก่และเป็ด', egg: 'ไข่', venison: 'เนื้อสัตว์ป่า', camel: 'อูฐ', yak: 'จามรี',
+  mare: 'นมม้า', milk: 'นม', butter: 'เนย', fish: 'ปลา', shellfish: 'กุ้ง หอย และปู', seaweed: 'สาหร่าย', salt: 'เกลือ',
+  pepper: 'พริกไทย', cinnamon: 'อบเชย', spice: 'กานพลูและจันทน์เทศ', ginger: 'ขิงและขมิ้น', chili: 'พริก', saffron: 'หญ้าฝรั่น', herb: 'สมุนไพร', mushroom: 'เห็ด',
+  honey: 'น้ำผึ้ง', tea: 'ชา', coffee: 'กาแฟ', cocoa: 'โกโก้', sugarcane: 'อ้อย', sugar: 'น้ำตาล', oil: 'น้ำมันพืช', alcohol: 'สุราและเบียร์', pickle: 'ของหมักดอง',
+};
+// groups: one ingredient that any of several fills
+const FGROUP = { grain: ['wheat', 'barley', 'rice', 'millet'], meat: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak'], anyspice: ['pepper', 'cinnamon', 'spice', 'ginger', 'chili', 'saffron'], sweet: ['sugar', 'sugarcane', 'honey', 'dates'] };
+const FGROUPN = { grain: 'ธัญพืชใดก็ได้', meat: 'เนื้อสัตว์ใดก็ได้', anyspice: 'เครื่องเทศใดก็ได้', sweet: 'ของหวานใดก็ได้' };
+// how dear an ingredient is: 0 cheap, 1 middling, 2 dear (one a place has in plenty counts a step cheaper there)
+const FTIER = { beef: 1, mutton: 1, goat: 1, pork: 1, chicken: 1, venison: 1, camel: 1, yak: 1, butter: 1, shellfish: 1, grape: 1, olive: 1, nuts: 1, citrus: 1, dates: 1, honey: 1, sugar: 1, sugarcane: 1, tea: 1, oil: 1, alcohol: 1, pepper: 2, cinnamon: 2, spice: 2, saffron: 2, coffee: 2, cocoa: 2 };
+// the goods of both worlds, as ingredients (a good not named here counts by its class: grain, meat, salt, herbs)
+const GTAG = {
+  wheat: ['wheat'], barley: ['barley'], rice: ['rice'], millet: ['millet'], tubers: ['potato'], dates: ['dates', 'fruit'], plantain: ['cassava'], pulses: ['beans'], vegetables: ['veg'],
+  fruit: ['fruit'], citrus: ['citrus', 'fruit'], olives: ['olive'], nuts: ['nuts'], coconut: ['coconut'], cattle: ['beef', 'milk', 'butter'], sheep: ['mutton'], goats: ['goat', 'milk'],
+  insects: ['bug'], silk: ['bug'], pigs: ['pork'], poultry: ['chicken', 'egg'], lakefish: ['fish', 'fwfish'], seafish: ['fish'], shellfish: ['shellfish'], reindeer: ['venison', 'milk'], game: ['venison'], camel: ['camel', 'milk'],
+  yak: ['yak', 'milk', 'butter'], horses: ['mare'], seasalt: ['salt'], rocksalt: ['salt'], spice: ['pepper'], cinnamon: ['cinnamon'], cloves: ['spice'], ginger: ['ginger'], chili: ['chili'],
+  saffron: ['saffron'], herbs: ['herb', 'mushroom'], honey: ['honey'], tea: ['tea'], sugar: ['sugarcane'], cocoa: ['cocoa'], coffee: ['coffee'], wine: ['grape'],
+  // Gresland's own
+  amber: ['wheat'], gloam: ['rice', 'bug'], blackwater: ['rice'], soulshape: ['fruit'], stonetuber: ['potato'], sunbeet: ['veg'], oasisfruit: ['dates', 'fruit'], windgoblet: ['veg'], waterrope: ['veg'],
+  amberdairy: ['milk', 'butter', 'beef'], dodod: ['egg', 'chicken'], bison: ['beef'], cavehog: ['pork'], drake: ['egg', 'venison'], dragonalgae: ['seaweed'], phantomgame: ['venison'],
+  desertsalt: ['salt'], minesalt: ['salt'], phantomsalt: ['salt'], plainsalt: ['salt'], coriander: ['herb'], cliffmush: ['mushroom'], crimsonvein: ['mushroom'], guardian: ['herb'],
+  bloodroot: ['honey'], bluebird: ['honey'], shadowflora: ['herb'],
+};
+const GCATTAG = { grain: ['wheat'], protein: ['beef'], salt: ['salt'], herbs: ['herb'] };
+const MADETAG = { oil: ['oil'], sugar: ['sugar'], drink: ['alcohol'], food: ['pickle'] };
+// the dishes: id, name, kind, ingredients ('a|b' is either), and a mark (a: an intoxicating drink)
+const FKIND = { staple: 'อาหารหลัก', main: 'กับข้าว', side: 'เครื่องเคียง', sweet: 'ของหวาน', drink: 'เครื่องดื่ม' };
+const DISH0 = [
+  ['bread', 'ขนมปังข้าวสาลี', 'staple', ['wheat']],
+  ['flat', 'แผ่นแป้งย่าง (นานและโรตี)', 'staple', ['wheat|barley|millet']],
+  ['rye', 'ขนมปังดำข้าวไรย์', 'staple', ['barley']],
+  ['gruel', 'ข้าวต้มบาร์เลย์และข้าวโอ๊ต', 'staple', ['barley', 'salt|milk']],
+  ['rice', 'ข้าวสวย', 'staple', ['rice']],
+  ['congee', 'ข้าวต้มและโจ๊ก', 'staple', ['rice', 'salt']],
+  ['noodle', 'เส้นก๋วยเตี๋ยวและบะหมี่', 'staple', ['rice|wheat', 'salt']],
+  ['tortilla', 'แผ่นแป้งข้าวโพด', 'staple', ['millet']],
+  ['ugali', 'โจ๊กข้าวฟ่างข้น', 'staple', ['millet']],
+  ['potato', 'มันฝรั่งต้มและอบ', 'staple', ['potato']],
+  ['cassava', 'มันสำปะหลังนึ่งและกล้วยต้ม', 'staple', ['cassava']],
+  ['saltfish', 'ปลาย่างเกลือ', 'main', ['fish', 'salt']],
+  ['curedfish', 'ปลาหมักเกลือและปลาร้า', 'main', ['fish', 'salt']],
+  ['fishsauce', 'น้ำปลาและน้ำบูดู', 'side', ['fish|shellfish', 'salt']],
+  ['fishstew', 'แกงปลาและต้มยำ', 'main', ['fish', 'herb|chili|pepper|ginger']],
+  ['fishrice', 'ข้าวคลุกปลาย่าง', 'main', ['rice', 'fish']],
+  ['shellsoup', 'ซุปหอยและกุ้ง', 'main', ['shellfish']],
+  ['seaweed', 'สาหร่ายนึ่งและซุปสาหร่าย', 'side', ['seaweed']],
+  ['roastbeef', 'เนื้อวัวย่าง', 'main', ['beef']],
+  ['beefstew', 'สตูเนื้อกับผัก', 'main', ['beef', 'veg|potato']],
+  ['kebab', 'แกะย่างเสียบไม้ (เคบับ)', 'main', ['mutton|goat']],
+  ['pilaf', 'ข้าวหุงเครื่องเทศกับเนื้อแกะ (พิลาฟ)', 'main', ['rice', 'mutton|goat', 'pepper|saffron|cinnamon']],
+  ['sausage', 'ไส้กรอกและแฮม', 'main', ['pork', 'salt']],
+  ['roastpork', 'หมูย่างและหมูแดง', 'main', ['pork']],
+  ['chicken', 'ไก่ย่างและไก่ต้ม', 'main', ['chicken']],
+  ['eggs', 'ไข่เจียวและไข่ต้ม', 'side', ['egg']],
+  ['curry', 'แกงเผ็ดเครื่องเทศ', 'main', ['meat|fish', 'chili|pepper|ginger', 'coconut|milk']],
+  ['dal', 'แกงถั่ว (ดาล)', 'main', ['beans', 'anyspice']],
+  ['beanstew', 'ถั่วตุ๋น', 'main', ['beans']],
+  ['smoked', 'เนื้อสัตว์ป่ารมควัน', 'main', ['venison', 'salt']],
+  ['jerky', 'เนื้อตากแห้ง', 'main', ['meat', 'salt']],
+  ['dumpling', 'เกี๊ยวและซาลาเปาไส้เนื้อ', 'main', ['wheat', 'meat']],
+  ['pie', 'พายเนื้อ', 'main', ['wheat', 'meat', 'butter|oil']],
+  ['fried', 'ของทอด', 'side', ['oil', 'meat|fish|veg']],
+  ['buttertea', 'ชาเนยจามรี', 'drink', ['tea', 'butter|yak', 'salt']],
+  ['kumis', 'นมม้าหมัก (คูมิส)', 'drink', ['mare'], 'a'],
+  ['camelmilk', 'นมอูฐและเนื้ออูฐย่าง', 'main', ['camel']],
+  ['yakstew', 'สตูจามรี', 'main', ['yak']],
+  ['cheese', 'เนยแข็งและโยเกิร์ต', 'side', ['milk', 'salt']],
+  ['soup', 'ซุปผักและซุปถั่ว', 'main', ['veg|beans']],
+  ['salad', 'ผักสดคลุกน้ำมันมะกอก', 'side', ['veg', 'olive|oil']],
+  ['olives', 'มะกอกดองกับขนมปังจิ้มน้ำมัน', 'side', ['olive', 'wheat|salt']],
+  ['mushroom', 'เห็ดผัดและซุปเห็ด', 'side', ['mushroom']],
+  ['pickles', 'ผักดองเกลือ', 'side', ['veg', 'salt']],
+  ['preserves', 'ของหมักดองและเนื้อเค็มจากโรงงาน', 'side', ['pickle']],
+  ['herbsoup', 'ต้มสมุนไพร', 'side', ['herb']],
+  ['coconut', 'แกงกะทิ', 'main', ['coconut', 'meat|fish|veg']],
+  ['honeycake', 'ขนมปังน้ำผึ้ง', 'sweet', ['honey', 'wheat|barley']],
+  // insects and their kin (v0.23.0, the owner asked for fried bugs): where the paddies and the warm wet lands give them, or the silk house its pupae
+  ['friedbugs', 'แมลงทอด (จิ้งหรีด ตั๊กแตน ดักแด้)', 'side', ['bug', 'oil|salt']],
+  ['roastbugs', 'แมลงคั่วเกลือและแมลงย่างไม้', 'side', ['bug', 'salt']],
+  ['spiders', 'แมงมุมทอดและแมงป่องเสียบไม้', 'side', ['bug', 'oil']],
+  ['antegg', 'แกงไข่มดแดงและยำไข่มด', 'main', ['bug', 'herb|veg']],
+  ['bugpaste', 'น้ำพริกแมงดาและน้ำพริกแมลง', 'side', ['bug', 'chili|pepper|herb']],
+  ['bugrice', 'ข้าวเหนียวกับแมลงคั่ว', 'main', ['rice|millet', 'bug']],
+  ['grubs', 'หนอนรถด่วนและตัวอ่อนแมลงผัด', 'side', ['bug', 'oil|herb']],
+  ['beebrood', 'ผึ้งรวงและตัวอ่อนผึ้งกับน้ำผึ้ง', 'sweet', ['bug', 'honey']],
+  ['bugflour', 'ขนมแป้งจิ้งหรีด', 'sweet', ['bug', 'wheat|millet|cassava']],
+  ['sweets', 'ขนมหวานน้ำตาล', 'sweet', ['sugar|sugarcane']],
+  ['datecake', 'ขนมอินทผลัม', 'sweet', ['dates']],
+  ['fruit', 'ผลไม้สดและผลไม้แห้ง', 'sweet', ['fruit|citrus|grape|dates']],
+  ['halva', 'ฮัลวาและขนมถั่ว', 'sweet', ['nuts', 'sugar|honey']],
+  ['cocoa', 'เครื่องดื่มโกโก้', 'drink', ['cocoa', 'sugar|honey']],
+  ['coconutsweet', 'ขนมกะทิ', 'sweet', ['coconut', 'sugar|sugarcane|rice']],
+  ['spicecake', 'ขนมปังเครื่องเทศ', 'sweet', ['wheat', 'cinnamon|spice|ginger', 'sugar|honey']],
+  ['tea', 'ชา', 'drink', ['tea']],
+  ['coffee', 'กาแฟ', 'drink', ['coffee']],
+  ['juice', 'น้ำผลไม้', 'drink', ['citrus|fruit']],
+  ['wine', 'ไวน์องุ่น', 'drink', ['grape'], 'a'],
+  ['beer', 'เบียร์และเอล', 'drink', ['barley|wheat'], 'a'],
+  ['ricewine', 'สาโทและเหล้าขาว', 'drink', ['rice'], 'a'],
+  ['mead', 'เหล้าน้ำผึ้ง (มีด)', 'drink', ['honey'], 'a'],
+  ['rum', 'เหล้ารัมและเหล้าอ้อย', 'drink', ['sugarcane'], 'a'],
+  ['spirits', 'สุราจากโรงสุรา', 'drink', ['alcohol'], 'a'],
+].map(([id, name, kind, need, f]) => ({ id, name, kind, need, alc: f === 'a' ? 1 : 0, base: 1 }));
+// what a faith or a culture keeps off the plate (v0.23.0, Claude's set beside the old)
+Object.assign(RELT, {
+  nopork: { name: 'ห้ามกินหมู', why: 'ไม่กินเนื้อหมู กินเนื้ออื่นแทน' },
+  nobeef: { name: 'วัวศักดิ์สิทธิ์', why: 'ไม่กินเนื้อวัว ดื่มนมได้' },
+  noalcohol: { name: 'ห้ามสุรา', why: 'ไม่ดื่มสุราและเบียร์ ซื้อเครื่องดื่มหมักน้อยลงมาก ความเป็นอยู่ +0.5', fx: { well: 0.5 }, need: { drink: 0.2 } },
+  kosher: { name: 'กฎอาหารเคร่งครัด', why: 'ไม่กินหมู ไม่กินกุ้งหอยปู ไม่กินแมลง' },
+});
+Object.assign(CULT, {
+  spicy: { name: 'ชอบรสจัด', why: 'ใช้เครื่องเทศมากขึ้น 20% อาหารเครื่องเทศเป็นของขึ้นชื่อ', need: { herbs: 1.2 } },
+  sweettooth: { name: 'ชอบของหวาน', why: 'ใช้น้ำตาลและขนมหวานมากขึ้น 30%', need: { sugar: 1.3 } },
+  bugeater: { name: 'กินแมลง', why: 'แมลงและแมงเป็นของกินทั่วไป อาหารแมลงขึ้นโต๊ะมากขึ้นครึ่งหนึ่ง' },
+  feast: { name: 'งานเลี้ยงใหญ่', why: 'ใช้เนื้อสัตว์และเครื่องดื่มหมักมากขึ้น ดึงนักท่องเที่ยวเล็กน้อย', fx: { att: 0.03 }, need: { protein: 1.1, drink: 1.2 } },
+});
+const FBAN = { nopork: ['pork'], nobeef: ['beef'], kosher: ['pork', 'shellfish', 'bug'], veggie: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak', 'fish', 'shellfish', 'bug'] };
+ECO.dishes = []; ECO.dishOff = {};
+{
+  const ld = ecoLoad, sr = ecoSerial;
+  ecoLoad = function (b) {
+    ld(b); b = b || {}; ECO.dishes = []; ECO.dishOff = {};
+    for (const d of (Array.isArray(b.dishes) ? b.dishes : []).slice(0, 300)) {
+      if (!d || typeof d.id !== 'string' || !/^d[a-z0-9]{2,20}$/.test(d.id) || ECO.dishes.some(x => x.id === d.id)) continue;
+      const need = (Array.isArray(d.need) ? d.need : []).filter(x => typeof x === 'string' && x.length <= 80).slice(0, 6);
+      ECO.dishes.push({ id: d.id, name: ecoStr(d.name, 60) || 'อาหารใหม่', kind: FKIND[d.kind] ? d.kind : 'main', need, alc: d.alc ? 1 : 0, cls: ['', 'hi', 'mid', 'low'].includes(d.cls) ? d.cls : '', note: ecoStr(d.note, 300) });
+    }
+    for (const [k, v] of Object.entries(b.dishOff || {}).slice(0, 200)) if (v && DISH0.some(x => x.id === k)) ECO.dishOff[k] = 1;
+  };
+  ecoSerial = function () { const o = sr(); if (ECO.dishes.length) o.dishes = ECO.dishes.map(d => ({ ...d })); if (Object.keys(ECO.dishOff).length) o.dishOff = { ...ECO.dishOff }; return o; };
+}
+const dishAll = () => DISH0.filter(d => !ECO.dishOff[d.id]).concat(ECO.dishes);
+const ftagName = t => FTAG[t] || FGROUPN[t] || (GBY.get(t) ? GBY.get(t).name : t);
+// ---- a year's pantries ----
+let FOOD = null;
+function foodYear() {
+  const E = ECON; if (!E || !E.prod) return null;
+  const key = E.ver + '|' + BEL.stamp + '|' + JSON.stringify(ECO.dishes) + JSON.stringify(ECO.dishOff);
+  if (FOOD && FOOD.key === key) return FOOD;
+  const n = E.cities.length, P = E.cities.map(() => new Map());
+  const add = (k, id, x) => {
+    if (!(x > 0)) return; const M = P[k], cat = catOf(id); M.set(id, (M.get(id) || 0) + x);   // the good itself, for a dish of the owner's that names it
+    const tags = GTAG[id] || (ECAT[cat] && ECAT[cat].made ? MADETAG[cat] : GCATTAG[cat]) || null; if (!tags) return;
+    for (const t of tags) M.set(t, (M.get(t) || 0) + x);
+  };
+  for (let k = 0; k < n; k++) for (const [id, x] of E.prod[k]) add(k, id, x);
+  for (let k = 0; k < n; k++) { const mk = E.MK && E.MK[k]; if (!mk) continue; for (const m of EMADEC) if (mk[m] && MADETAG[m]) add(k, m, mk[m][0]); }
+  for (const f of E.flows) for (const [id, x] of Object.entries(f.goods || {})) add(f.to, id.split(':')[0] in ECAT ? id.split(':')[0] : id, x);
+  // per head, and the map's mean of each ingredient over the communities that have it at all
+  const mean = new Map(), cnt = new Map();
+  for (let k = 0; k < n; k++) { const pop = Math.max(0.2, E.cities[k].pop); for (const [t, x] of P[k]) { const v = x / pop; P[k].set(t, v); mean.set(t, (mean.get(t) || 0) + v); cnt.set(t, (cnt.get(t) || 0) + 1); } }
+  for (const [t, s] of mean) mean.set(t, s / cnt.get(t));
+  const dishes = dishAll(), out = new Map(), seen = new Map();
+  for (let k = 0; k < n; k++) {
+    const c = E.cities[k], M = P[k], b = typeof belCity === 'function' ? belCity(c.id) : null, tr = [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])];
+    const ban = new Set(), why = []; for (const t of tr) if (FBAN[t]) { for (const x of FBAN[t]) ban.add(x); why.push((RELT[t] || CULT[t]).name); }
+    const dry = tr.includes('noalcohol'); if (dry) why.push(RELT.noalcohol.name);
+    const has = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].filter(x => !ban.has(x)).map(has)); if (ban.has(t)) return 0; const v = M.get(t) || 0; return v >= Math.max(0.004, 0.2 * (mean.get(t) || 0)) ? v : 0; };   // a trickle does not make a dish: a fifth of the map's usual amount
+    const rich = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].map(rich)); const v = M.get(t) || 0, m = mean.get(t) || 1e-9; return v / m; };
+    const list = [];
+    for (const d of dishes) {
+      if (d.alc && dry) continue; let ok = true, sc = Infinity, tier = 0, banned = false;
+      for (const req of d.need) {
+        const alts = req.split('|'), best = alts.map(t => [t, has(t)]).filter(x => x[1] > 0).sort((a, b) => rich(b[0]) - rich(a[0]))[0];
+        if (!best) { ok = false; if (alts.some(t => ban.has(t) || (FGROUP[t] && FGROUP[t].some(x => ban.has(x))))) banned = true; break; }
+        sc = Math.min(sc, rich(best[0])); const tt = FGROUP[best[0]] ? 0 : (FTIER[best[0]] || 0); tier = Math.max(tier, rich(best[0]) > 1.6 ? Math.max(0, tt - 1) : tt);
+      }
+      if (!ok || !d.need.length) continue;
+      const fav = tr.includes('spicy') && d.need.some(r => /pepper|chili|ginger|cinnamon|spice|saffron|anyspice/.test(r)) ? 1.5 : tr.includes('sweettooth') && d.kind === 'sweet' ? 1.5 : tr.includes('feast') && (d.alc || d.need.some(r => /meat|beef|mutton|pork/.test(r))) ? 1.3 : tr.includes('bugeater') && d.need.includes('bug') ? 1.5 : 1;
+      list.push({ d, sc: sc * fav, tier: d.cls === 'hi' ? 2 : d.cls === 'mid' ? 1 : d.cls === 'low' ? 0 : tier });
+    }
+    list.sort((a, b) => b.sc - a.sc);
+    const eat = q => list.filter(x => x.tier <= q).map(x => x.d);
+    const low = eat(0), varN = new Set(low.map(d => d.id)).size;
+    const well = clamp((varN - 6) * 0.2, -1.5, 2);
+    const madeOnly = d => d.need.every(r => r.split('|').every(t => t === 'alcohol' || t === 'pickle' || t === 'oil' || t === 'sugar'));
+    const known = list.filter(x => !madeOnly(x.d)).slice(0, 5).map(x => x.d);   // what the ground gives, not what any workshop sells
+    out.set(c.id, { pan: M, ban, staples: list.filter(x => x.d.kind === 'staple').slice(0, 3).map(x => x.d), known, hi: eat(2), mid: eat(1), low, why, well, n: list.length });
+    for (const x of list) seen.set(x.d.id, (seen.get(x.d.id) || 0) + 1);
+  }
+  FOOD = { key, out, seen, mean }; return FOOD;
+}
+function foodOf(id) { const F = foodYear(); return F ? F.out.get(id) || null : null; }
+function foodWell(r) { const f = foodOf(r.c.id); return f ? Math.round(f.well * 10) / 10 : 0; }
+const dishNames = (L, k) => L.slice(0, k).map(d => esc(d.name)).join(' · ');
+// ---- in the community's card and its peek ----
+{
+  const anchor = $('cfTraits'); if (anchor && !$('cfFood')) { const d = document.createElement('div'); d.className = 'optrow foodrow'; d.id = 'cfFood'; anchor.insertAdjacentElement('afterend', d); }
+  const fill = () => {
+    const box = $('cfFood'); if (!box) return; const f = sel ? foodOf(sel) : null; if (!f) { box.innerHTML = ''; box.hidden = true; return; } box.hidden = false;
+    box.innerHTML = `<div class="tr"><b>อาหารการกิน</b> <small>${f.n} เมนู</small></div>`
+      + (f.staples.length ? `<div class="tr w">อาหารหลัก: ${dishNames(f.staples, 3)}</div>` : `<div class="tr w">ไม่มีอาหารหลักที่ทำเองได้ อาศัยของที่ซื้อมาแบบดิบ ๆ</div>`)
+      + (f.known.length ? `<div class="tr w">ขึ้นชื่อ: ${dishNames(f.known, 5)}</div>` : '')
+      + `<div class="tr w">ชนชั้นสูงกิน ${f.hi.length} เมนู · ชนชั้นกลาง ${f.mid.length} · ชนชั้นล่าง ${f.low.length}${f.low.length ? ' (' + dishNames(f.low, 4) + ')' : ''}</div>`
+      + (f.why.length ? `<div class="tr w">ข้อห้าม: ${f.why.map(esc).join(' · ')}</div>` : '')
+      + (Math.abs(f.well) >= 0.1 ? `<div class="tr w">ความหลากหลายของอาหารคนทั่วไป: ความเป็นอยู่ ${f.well > 0 ? '+' : ''}${f.well.toFixed(1)}</div>` : '');
+  };
+  const rf = refreshForm; refreshForm = function () { rf(); fill(); };
+  const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
+}
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const f = foodOf(c.id); return px(c, E) + (f && f.known.length ? `<div class="s">ขึ้นชื่อเรื่อง ${dishNames(f.known, 3)}</div>` : ''); }; }
+// ---- the food tab ----
+{
+  const row = $('ecoTab'); if (row && !row.querySelector('[data-t="food"]')) { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = 'food'; b.textContent = 'อาหาร'; row.insertBefore(b, row.querySelector('[data-t="orgs"]')); }
+  const er = ecoRender; ecoRender = function () {
+    if (ecoTab !== 'food') return er();
+    ecoTab = 'tune'; er(); ecoTab = 'food'; if ($('ecocard').hidden) return;
+    segPick('ecoTab', 't', ecoTab, t => { ecoTab = t; ecoRender(); requestDraw(); if (window.MME && MME.shell && MME.shell.reveal) MME.shell.reveal('ecocard'); });
+    $('ecoHead').textContent = 'อาหารการกิน: เมนูจากของที่แต่ละที่มี'; $('ecoHint').textContent = 'เมนูหนึ่งทำได้ในชุมชนที่มีวัตถุดิบครบ ทั้งที่ผลิตเองและที่ค้ามา ศาสนาและวัฒนธรรมตัดเมนูที่ห้ามออก ปิดเมนูตั้งต้นที่ไม่อยากให้มี หรือเพิ่มเมนูของตัวเองได้ข้างล่าง';
+    $('ecobody').innerHTML = foodHTML();
+  };
+}
+let foodSel = null;
+function foodHTML() {
+  const F = foodYear(), dis = editable ? '' : ' disabled', nC = ECON ? ECON.cities.length : 0;
+  const tagOpts = cur => `<option value="">ไม่ใช้</option><optgroup label="กลุ่ม">${Object.entries(FGROUPN).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('')}</optgroup><optgroup label="วัตถุดิบ">${Object.entries(FTAG).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}</option>`).join('')}</optgroup><optgroup label="สินค้าของแผนที่">${EGOODS.concat(ECO.custom || []).map(g => `<option value="${esc(g.id)}"${g.id === cur ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</optgroup>`;
+  let h = '';
+  if (F && nC) {
+    const top = dishAll().map(d => [d, F.seen.get(d.id) || 0]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+    h += `<h4>เมนูที่พบมากที่สุดในแผนที่</h4><div class="tr w">${top.slice(0, 14).map(([d, k]) => `${esc(d.name)} <small>${k}/${nC}</small>`).join(' · ') || 'ยังไม่มีชุมชนไหนทำอาหารได้'}</div>`;
+  }
+  h += `<h4>เมนูของแผนที่นี้</h4>`;
+  if (ECO.dishes.length) h += ECO.dishes.map(d => {
+    const open = foodSel === d.id;
+    return `<details class="efold scard" data-dish="${d.id}"${open ? ' open' : ''}><summary>${esc(d.name)} <small>${FKIND[d.kind]} · ${d.need.map(r => r.split('|').map(ftagName).map(esc).join(' หรือ ')).join(' + ') || 'ยังไม่มีวัตถุดิบ'}${F ? ' · ' + (F.seen.get(d.id) || 0) + ' ชุมชน' : ''}</small></summary><div class="eform">`
+      + `<div class="erow"><label>ชื่อ <input type="text" data-df="name" maxlength="60" value="${esc(d.name)}"${dis}></label><label>ประเภท <select data-df="kind"${dis}>${Object.entries(FKIND).map(([k, v]) => `<option value="${k}"${k === d.kind ? ' selected' : ''}>${v}</option>`).join('')}</select></label>`
+      + `<label>ใครกิน <select data-df="cls"${dis}><option value="">ตามราคาวัตถุดิบ</option><option value="hi"${d.cls === 'hi' ? ' selected' : ''}>ชนชั้นสูง</option><option value="mid"${d.cls === 'mid' ? ' selected' : ''}>ชนชั้นกลางขึ้นไป</option><option value="low"${d.cls === 'low' ? ' selected' : ''}>ทุกชนชั้น</option></select></label><label><input type="checkbox" data-df="alc"${d.alc ? ' checked' : ''}${dis}> มีแอลกอฮอล์</label></div>`
+      + `<div class="erow">${[0, 1, 2, 3, 4].map(i => { const r = (d.need[i] || '').split('|'); return `<label>วัตถุดิบ ${i + 1} <select data-dn="${i}" data-alt="0"${dis}>${tagOpts(r[0] || '')}</select> หรือ <select data-dn="${i}" data-alt="1"${dis}>${tagOpts(r[1] || '')}</select></label>`; }).join('')}</div>`
+      + `<div class="erow"><label style="flex:1">คำอธิบาย <input type="text" data-df="note" maxlength="300" value="${esc(d.note || '')}" style="width:100%"${dis}></label></div>`
+      + `<div class="btns"><button type="button" class="btn warn" data-fa="del"${dis}>ลบเมนูนี้</button></div></div></details>`;
+  }).join(''); else h += '<p class="note">ยังไม่มีเมนูที่เพิ่มเอง</p>';
+  h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>เพิ่มเมนู</button></div>`;
+  h += `<details class="efold" data-fold="dish0"><summary>เมนูตั้งต้น ${DISH0.length} เมนู <small>เอาติ๊กออกเพื่อปิดเมนูในแผนที่นี้</small></summary><div class="eform"><div class="polset">`
+    + DISH0.map(d => `<label title="${esc(d.need.map(r => r.split('|').map(ftagName).join(' หรือ ')).join(' + '))}"><input type="checkbox" data-d0="${d.id}"${ECO.dishOff[d.id] ? '' : ' checked'}${dis}> ${esc(d.name)}${F ? ` <small>${F.seen.get(d.id) || 0}</small>` : ''}</label>`).join('') + `</div></div></details>`;
+  h += `<p class="note">ข้อห้ามด้านอาหารตั้งได้ในคุณลักษณะของศาสนา (ห้ามกินหมู วัวศักดิ์สิทธิ์ ห้ามสุรา กฎอาหารเคร่งครัด มังสวิรัติ) และของวัฒนธรรม (ชอบรสจัด ชอบของหวาน งานเลี้ยงใหญ่)</p>`;
+  return h;
+}
+$('ecobody').addEventListener('change', e => {
+  if (ecoTab !== 'food' || !editable) return; const el = e.target;
+  if (el.dataset.d0) { if (el.checked) delete ECO.dishOff[el.dataset.d0]; else ECO.dishOff[el.dataset.d0] = 1; ecoChanged(true); ecoRender(); return; }
+  const box = el.closest('[data-dish]'), d = box && ECO.dishes.find(x => x.id === box.dataset.dish); if (!d) return; foodSel = d.id;
+  if (el.dataset.df === 'name') d.name = el.value.trim().slice(0, 60) || 'อาหารใหม่';
+  else if (el.dataset.df === 'kind') d.kind = FKIND[el.value] ? el.value : 'main';
+  else if (el.dataset.df === 'cls') d.cls = ['hi', 'mid', 'low'].includes(el.value) ? el.value : '';
+  else if (el.dataset.df === 'alc') d.alc = el.checked ? 1 : 0;
+  else if (el.dataset.df === 'note') d.note = el.value.slice(0, 300);
+  else if (el.dataset.dn != null) {
+    const reqs = [0, 1, 2, 3, 4].map(i => [...box.querySelectorAll(`[data-dn="${i}"]`)].map(s => s.value).filter(Boolean).join('|'));
+    d.need = reqs.filter(Boolean);
+  } else return;
+  ecoChanged(true); ecoRender();
+});
+$('ecobody').addEventListener('click', e => {
+  if (ecoTab !== 'food' || !editable) return; const b = e.target.closest ? e.target.closest('[data-fa]') : null; if (!b) return;
+  if (b.dataset.fa === 'new') { let id; do { id = 'd' + Math.random().toString(36).slice(2, 9); } while (ECO.dishes.some(x => x.id === id)); ECO.dishes.push({ id, name: 'อาหารใหม่', kind: 'main', need: ['grain'], alc: 0, cls: '', note: '' }); foodSel = id; }
+  else if (b.dataset.fa === 'del') { const box = b.closest('[data-dish]'); ECO.dishes = ECO.dishes.filter(x => x.id !== box.dataset.dish); }
+  else return;
+  ecoChanged(true); ecoRender();
+});
+
+// ---------- prosperity (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for a measure of how prosperous each community and each state is, in five levels, set against the
+// other communities and states of the whole map: where its economy and the life of its people stand overall.
+// A community's score, 0 to 100: its income a head against the map's (on a log scale, so twice the mean is as far above as half
+// is below), how well its people live, how settled they are, how much its table holds and how healthy they are, weighed 40, 25, 15, 10 and 10. Its level is
+// where the score falls among every community of the map, by fifths; a level is held back a step where people plainly live badly
+// (well-being under 30) and lifted a step where they plainly live well (over 80), so a map of equals is not split by force.
+// A state's score is its communities' scores weighed by their people, placed in the same ranking of all communities.
+// The weights and the two guards are Claude's.
+const PROS = [
+  ['ยากแค้น', '#b04a3c', 'คนส่วนใหญ่อดอยาก รายได้ต่ำกว่าแทบทุกที่ในแผนที่'],
+  ['ขัดสน', '#c8853c', 'พอประทังชีวิต รายได้และความเป็นอยู่ต่ำกว่าส่วนใหญ่ของแผนที่'],
+  ['พอมีพอกิน', '#c8b450', 'อยู่กลาง ๆ ของแผนที่'],
+  ['มั่งคั่ง', '#7cae58', 'รายได้และความเป็นอยู่ดีกว่าส่วนใหญ่ของแผนที่'],
+  ['รุ่งเรือง', '#3c9c8c', 'อยู่ในกลุ่มที่มั่งคั่งและอยู่ดีที่สุดของแผนที่'],
+];
+let PROSY = { city: new Map(), state: new Map(), sorted: [] };
+function prosApply(rows) {
+  const city = new Map(), state = new Map(); if (!rows || !rows.length) { PROSY = { city, state, sorted: [] }; return; }
+  let ppl = 0, inc = 0; for (const r of rows) { ppl += r.people; inc += r.inc; } const mean = ppl > 0 ? inc / ppl : 0;
+  const sc = rows.map(r => {
+    const y = r.people > 0 ? r.inc / r.people : 0, iy = mean > 0 && y > 0 ? clamp(50 + 25 * Math.log2(y / mean), 0, 100) : 0;
+    const f = typeof foodOf === 'function' ? foodOf(r.c.id) : null, fd = f ? clamp(f.low.length * 6, 0, 100) : 50;
+    const hl = r.health ? r.health.score : 60;   // v0.23.0: and health (29zk), a tenth
+    return 0.4 * iy + 0.25 * clamp(r.well == null ? 50 : r.well, 0, 100) + 0.15 * clamp(r.stab == null ? 50 : r.stab, 0, 100) + 0.1 * fd + 0.1 * hl;
+  });
+  const sorted = sc.slice().sort((a, b) => a - b), n = sorted.length;
+  const rank = v => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; } return n > 1 ? lo / (n - 1) : 0.5; };
+  const tierOf = (v, well) => { let t = Math.min(4, Math.floor(rank(v) * 5 - 1e-9)); if (t < 0) t = 0; if (well != null && well < 30) t = Math.max(0, t - 1); if (well != null && well > 80) t = Math.min(4, t + 1); return t; };
+  rows.forEach((r, k) => { const t = tierOf(sc[k], r.well); city.set(r.c.id, { score: sc[k], tier: t }); r.pros = t; if (r.s) { const o = state.get(r.s.id) || { s: r.s, w: 0, sum: 0, well: 0 }; o.w += r.people; o.sum += sc[k] * r.people; o.well += (r.well || 0) * r.people; state.set(r.s.id, o); } });
+  for (const o of state.values()) { o.score = o.w > 0 ? o.sum / o.w : 0; o.tier = tierOf(o.score, o.w > 0 ? o.well / o.w : null); }
+  PROSY = { city, state, sorted };
+}
+{ const inc = ecoIncome; ecoIncome = function (rows) { const out = inc(rows); prosApply(out); return out; }; }
+const prosChip = t => `<span class="chip0 pros" style="border-color:${PROS[t][1]};color:${PROS[t][1]}" title="${esc(PROS[t][2])}">${esc(PROS[t][0])}</span>`;
+const prosCity = id => { if (!PROSY.city.size && ECON) ecoIncome(ecoGdp()); return PROSY.city.get(id) || null; };
+const prosState = id => { if (!PROSY.state.size && ECON) ecoIncome(ecoGdp()); return PROSY.state.get(id) || null; };
+// in the state's chips, the community's card, the peek, and the GDP tab
+{ const sc = stateChips; stateChips = function (s, cnt) { const p = prosState(s.id); return sc(s, cnt) + (p ? prosChip(p.tier) : ''); }; }
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const p = prosCity(c.id); return px(c, E) + (p ? `<div class="m">ความรุ่งเรือง: <b style="color:${PROS[p.tier][1]}">${esc(PROS[p.tier][0])}</b></div>` : ''); }; }
+{
+  const anchor = $('cfFood'); if (anchor && !$('cfPros')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfPros'; anchor.insertAdjacentElement('beforebegin', d); }
+  const fill = () => { const box = $('cfPros'); if (!box) return; const p = sel ? prosCity(sel) : null; if (!p) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
+    box.innerHTML = `<div class="tr"><b>ความเจริญรุ่งเรือง</b> ${prosChip(p.tier)} <small>คะแนน ${Math.round(p.score)} จาก 100 · ระดับ ${p.tier + 1} จาก 5</small></div><div class="tr w">${esc(PROS[p.tier][2])}</div>`; };
+  const rf = refreshForm; refreshForm = function () { rf(); fill(); };
+  const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
+}
+{ const g = ecoGdpHTML; ecoGdpHTML = function () { return g() + prosGdpHTML(); }; }
+function prosGdpHTML() {
+  if (!ECON) return ''; ecoIncome(ecoGdp()); const cnt = [0, 0, 0, 0, 0]; for (const p of PROSY.city.values()) cnt[p.tier]++;
+  const st = [...PROSY.state.values()].sort((a, b) => b.score - a.score);
+  return `<h4>ความเจริญรุ่งเรือง</h4><div class="tr w">ชุมชนแต่ละระดับ: ${PROS.map((p, t) => `${prosChip(t)} ${cnt[t]}`).join(' ')}</div>`
+    + (st.length ? st.map(o => `<div class="tr"><i class="sdot" style="background:${o.s.color}"></i><a href="#" data-sopen="${o.s.id}">${esc(o.s.name)}</a> ${prosChip(o.tier)} <small>คะแนน ${Math.round(o.score)}</small></div>`).join('') : '')
+    + `<p class="note">คะแนนรวมรายได้ต่อหัวเทียบค่าเฉลี่ยของแผนที่ (40%) ความเป็นอยู่ (25%) เสถียรภาพ (15%) ความหลากหลายของอาหาร (10%) และสุขภาพ (10%) แล้วจัดระดับตามอันดับในหมู่ชุมชนทั้งแผนที่ทีละหนึ่งในห้า รัฐใช้คะแนนเฉลี่ยของชุมชนถ่วงด้วยประชากร</p>`;
+}
+
+// ---------- works on the edges of hexes: walls, palisades, moats (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for lines laid on the edges of the hexes the way Catan lays its roads: choose a kind of line and
+// drag it along the edges, for the walls of the settings his friends build, some cities with very great walls, more striking than
+// the fort mark a community can tick. And they do something:
+//   crossing  a caravan off the road, a traveller and a road being laid pay to cross the edge (a gate is where a road runs: a
+//             caravan on a road crosses free, and a road laid anew goes round a great wall if it can)
+//   defence   a community counts the works within three hexes of it; they hold off raiders (29zi) and show in its card
+// Each kind: name, colour, width, how it looks, what crossing costs, what it is worth in defence, and the owner's words on it.
+const EK_BASE = {
+  w: { name: 'กำแพงเมือง', col: '#c2b8a6', w: 2.4, look: 'wall', cross: 0.6, def: 3 },
+  g: { name: 'กำแพงใหญ่', col: '#b0a48c', w: 4, look: 'great', cross: 5, def: 6 },
+  p: { name: 'รั้วไม้ระเนียด', col: '#8a6a44', w: 1.7, look: 'fence', cross: 0.4, def: 1.5 },
+  m: { name: 'คูเมือง', col: '#4f86b0', w: 2.6, look: 'water', cross: 1.5, def: 2 },
+  e: { name: 'คันดินและคูดิน', col: '#9c8b5e', w: 2.6, look: 'bank', cross: 0.8, def: 1.5 },
+  h: { name: 'แนวรั้วต้นไม้', col: '#4f7a40', w: 1.8, look: 'hedge', cross: 0.3, def: 0.3 },
+  b: { name: 'แนวเขตแดน', col: '#e0d0a0', w: 1.3, look: 'dash', cross: 0, def: 0 },
+};
+const EK_LOOK = { wall: 'กำแพงมีเชิงเทิน', great: 'กำแพงใหญ่มีหอคอย', fence: 'รั้วไม้', water: 'คูน้ำ', bank: 'คันดิน', hedge: 'แนวต้นไม้', dash: 'เส้นประ' };
+const EK_CODES = 'qrstuvwxyz0123456789';
+ECO.edges = new Map(); ECO.ekinds = {};
+let EK = {}, edgePick = null, edgeSel = null, edgeStamp = 0;
+function edgeKinds() {
+  const K = {};
+  for (const [c, z] of Object.entries(EK_BASE)) { const o = ECO.ekinds[c] || {}; if (o.del) continue; K[c] = { ...z, ...o, base: true, edited: !!ECO.ekinds[c] }; }
+  for (const [c, o] of Object.entries(ECO.ekinds)) if (!EK_BASE[c] && !o.del) K[c] = { name: 'สิ่งปลูกสร้างใหม่', col: '#c8a070', w: 2, look: 'wall', cross: 0.5, def: 2, ...o, base: false };
+  return K;
+}
+EK = edgeKinds();
+// the edge between hex i and its k-th neighbour, the same key from either side
+const edgeKey = (i, k) => { const v = NB[i * 6 + k]; return v < 0 || i < v ? i * 6 + k : v * 6 + REVK[k]; };
+const edgeEnds = key => { const i = Math.floor(key / 6), k = key % 6, a = EDGE[k], t0 = a * Math.PI / 3, t1 = (a + 1) * Math.PI / 3; return [CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0), CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)]; };
+function edgeNear(mx, my) {
+  const h = hexAt(mx, my); if (h < 0) return -1; let best = -1, bd = Infinity;
+  for (let k = 0; k < 6; k++) { const a = EDGE[k], mxp = CX[h] + R * 0.87 * Math.cos((a + 0.5) * Math.PI / 3), myp = CY[h] + R * 0.87 * Math.sin((a + 0.5) * Math.PI / 3), d = Math.hypot(mxp - mx, myp - my); if (d < bd) { bd = d; best = k; } }
+  return best < 0 ? -1 : edgeKey(h, best);
+}
+// the corners of the hexes, for a drag that walks from corner to corner along the edges (a pointer near a hex's middle picks no
+// stray spoke): the corner nearest the pointer, the three corners one edge away, and the edge between two of them
+const KOF = []; EDGE.forEach((a, k) => { KOF[a] = k; });
+const cornerXY = (h, a) => [CX[h] + R * Math.cos(a * Math.PI / 3), CY[h] + R * Math.sin(a * Math.PI / 3)];
+const vkey = (x, y) => Math.round(x * 4) + ',' + Math.round(y * 4);
+function vertexAt(x, y) { const h = hexAt(x, y); if (h < 0) return null; let ba = 0, bd = Infinity; for (let a = 0; a < 6; a++) { const [cx, cy] = cornerXY(h, a), d = Math.hypot(cx - x, cy - y); if (d < bd) { bd = d; ba = a; } } const [cx, cy] = cornerXY(h, ba); return { h, a: ba, x: cx, y: cy, key: vkey(cx, cy) }; }
+function vertexNext(v) {
+  const out = new Map(), hs = [v.h, NB[v.h * 6 + KOF[v.a]], NB[v.h * 6 + KOF[(v.a + 5) % 6]]];
+  for (const g of hs) { if (g < 0) continue; let b = -1; for (let a = 0; a < 6; a++) { const [cx, cy] = cornerXY(g, a); if (vkey(cx, cy) === v.key) b = a; } if (b < 0) continue;
+    for (const [e, o] of [[b, (b + 1) % 6], [(b + 5) % 6, (b + 5) % 6]]) { const [x, y] = cornerXY(g, o), key = vkey(x, y); if (!out.has(key)) out.set(key, { h: g, a: o, x, y, key, edge: edgeKey(g, KOF[e]) }); } }
+  return [...out.values()];
+}
+function edgeCosts() {
+  EDGEC.fill(0);
+  for (const [key, c] of ECO.edges) { const k0 = EK[c]; if (!k0 || !(k0.cross > 0)) continue; const i = Math.floor(key / 6), k = key % 6, v = NB[i * 6 + k]; EDGEC[i * 6 + k] += k0.cross; if (v >= 0) EDGEC[v * 6 + REVK[k]] += k0.cross; }
+}
+function edgeChanged(tables) { EK = edgeKinds(); edgeStamp++; edgeCosts(); bumpRoutes(); DEFC.key = -1; ecoChanged(!!tables); edgeCard(); edgePalette(); requestDraw(); }
+// ---- the document ----
+{
+  const ld = ecoLoad, sr = ecoSerial;
+  ecoLoad = function (b) {
+    ld(b); b = b || {}; ECO.edges = new Map(); ECO.ekinds = {};
+    const ok = c => typeof c === 'string' && c.length === 1 && (EK_BASE[c] || EK_CODES.includes(c));
+    if (b.ekinds && typeof b.ekinds === 'object') for (const [c, o] of Object.entries(b.ekinds).slice(0, 40)) {
+      if (!ok(c) || !o || typeof o !== 'object') continue; const z = {};
+      if (o.del) z.del = 1; if (typeof o.name === 'string') z.name = o.name.slice(0, 40); if (/^#[0-9a-f]{6}$/i.test(o.col || '')) z.col = o.col; if (EK_LOOK[o.look]) z.look = o.look;
+      if (o.w != null) z.w = ecoNum(o.w, 0.5, 8, 2); if (o.cross != null) z.cross = ecoNum(o.cross, 0, 20, 0); if (o.def != null) z.def = ecoNum(o.def, 0, 20, 0); if (typeof o.desc === 'string' && o.desc.trim()) z.desc = o.desc.slice(0, 600);
+      ECO.ekinds[c] = z;
+    }
+    if (b.edges && typeof b.edges === 'object') for (const [c, list] of Object.entries(b.edges)) { if (!ok(c) || !Array.isArray(list)) continue; for (const key of list.slice(0, N * 3)) if (Number.isInteger(key) && key >= 0 && key < N * 6) ECO.edges.set(key, c); }
+    EK = edgeKinds(); edgeStamp++; edgeCosts(); bumpRoutes(); DEFC.key = -1;
+  };
+  ecoSerial = function () {
+    const o = sr(); if (ECO.edges.size) { const by = {}; for (const [key, c] of ECO.edges) (by[c] || (by[c] = [])).push(key); o.edges = by; }
+    if (Object.keys(ECO.ekinds).length) o.ekinds = JSON.parse(JSON.stringify(ECO.ekinds)); return o;
+  };
+}
+{ const ap = applyOp; applyOp = function (op, dir, fx) { if (op.k !== 'eg') return ap(op, dir, fx); for (const [key, a, b] of op.ch) { const v = dir > 0 ? b : a; if (v) ECO.edges.set(key, v); else ECO.edges.delete(key); } edgeChanged(false); }; }
+// ---- on the map ----
+function edgeStroke(c, list, k, px) {
+  const w = Math.max(1.4 * px, k.w * R / 7), segs = list.map(edgeEnds);
+  const line = (lw, col, dash) => { c.beginPath(); for (const s of segs) { c.moveTo(s[0], s[1]); c.lineTo(s[2], s[3]); } c.lineWidth = lw; c.strokeStyle = col; c.setLineDash(dash || []); c.stroke(); c.setLineDash([]); };
+  c.lineCap = k.look === 'dash' ? 'butt' : 'round';
+  if (k.look === 'wall' || k.look === 'great') {
+    line(w + 1.6 * px, 'rgba(24,20,16,.85)'); line(w, k.col); line(w * 0.45, 'rgba(255,255,255,.18)', [w * 0.5, w * 0.5]);   // the stone, and the crenels along its top
+    const tw = k.look === 'great' ? w * 0.62 : w * 0.5, seen = new Set();
+    for (const s of segs) for (const [x, y] of [[s[0], s[1]], [s[2], s[3]]]) { const key = Math.round(x * 4) + ',' + Math.round(y * 4); if (seen.has(key)) continue; seen.add(key); if (seen.size % (k.look === 'great' ? 2 : 3)) continue;
+      c.beginPath(); c.arc(x, y, tw, 0, 2 * Math.PI); c.fillStyle = k.col; c.fill(); c.lineWidth = 1 * px; c.strokeStyle = 'rgba(24,20,16,.85)'; c.stroke(); }
+  } else if (k.look === 'fence') {
+    line(w * 0.6 + 1 * px, 'rgba(30,22,14,.7)'); line(w * 0.6, k.col);
+    c.beginPath(); for (const s of segs) { const dx = s[2] - s[0], dy = s[3] - s[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; for (let t = 0.1; t < 1; t += 0.2) { const x = s[0] + dx * t, y = s[1] + dy * t; c.moveTo(x - nx * w * 0.9, y - ny * w * 0.9); c.lineTo(x + nx * w * 0.9, y + ny * w * 0.9); } }
+    c.lineWidth = Math.max(0.8 * px, w * 0.35); c.strokeStyle = k.col; c.stroke();
+  } else if (k.look === 'water') { line(w + 1.2 * px, 'rgba(20,40,60,.7)'); line(w, k.col); line(w * 0.35, 'rgba(200,230,255,.45)'); }
+  else if (k.look === 'bank') { line(w + 1.2 * px, 'rgba(40,32,20,.6)'); line(w, k.col); line(w * 0.3, 'rgba(60,48,30,.6)', [w * 0.7, w * 0.5]); }
+  else if (k.look === 'hedge') { c.beginPath(); for (const s of segs) for (let t = 0.08; t < 1; t += 0.17) { const x = s[0] + (s[2] - s[0]) * t, y = s[1] + (s[3] - s[1]) * t; c.moveTo(x + w * 0.7, y); c.arc(x, y, w * 0.7, 0, 2 * Math.PI); } c.fillStyle = k.col; c.fill(); c.lineWidth = 0.8 * px; c.strokeStyle = 'rgba(20,34,16,.7)'; c.stroke(); }
+  else line(w, k.col, [w * 2.2, w * 1.4]);
+}
+function edgeDraw(c, px) {
+  if (!ECO.edges.size && !(mode === 'terrain' && edgePick != null)) return;
+  const by = new Map(); for (const [key, code] of ECO.edges) { if (!EK[code]) continue; (by.get(code) || by.set(code, []).get(code)).push(key); }
+  c.save(); for (const [code, list] of by) edgeStroke(c, list, EK[code], px);
+  if (mode === 'terrain' && edgePick != null && cursor && !act) {            // the edge the pointer would take
+    const v = vertexAt(cursor[0], cursor[1]); if (v) { c.beginPath(); c.arc(v.x, v.y, Math.max(3.5 * px, R / 4), 0, 2 * Math.PI); c.lineWidth = 1.5 * px; c.strokeStyle = edgePick === 'x' ? 'rgba(240,90,70,.9)' : 'rgba(255,240,190,.95)'; c.stroke(); }
+  }
+  c.restore();
+}
+{ const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (live) edgeDraw(c, 1 / view.s); }; }
+// ---- laying them: pick a kind in the terrain options, then drag along the edges; the right button or the eraser takes them up ----
+let edgeAct = null;
+function edgeSet(key, touched) {
+  const was = edgeAct.ch.has(key) ? edgeAct.ch.get(key)[0] : ECO.edges.get(key) || '', want = edgeAct.erase ? '' : edgePick;
+  if ((ECO.edges.get(key) || '') === want) return; edgeAct.ch.set(key, [was, want]); if (want) ECO.edges.set(key, want); else ECO.edges.delete(key); touched.push(Math.floor(key / 6));
+}
+function edgePaintAt(e) {
+  const [mx, my] = toMap(e.clientX, e.clientY), a = edgeAct.last || [mx, my], n = Math.max(1, Math.ceil(Math.hypot(mx - a[0], my - a[1]) / (R * 0.2))), touched = [];
+  for (let s = edgeAct.last ? 1 : 0; s <= n; s++) {
+    const v = vertexAt(a[0] + (mx - a[0]) * s / n, a[1] + (my - a[1]) * s / n); if (!v) continue;
+    if (!edgeAct.v) { edgeAct.v = v; continue; } if (v.key === edgeAct.v.key) continue;
+    for (let step = 0; step < 8 && edgeAct.v.key !== v.key; step++) {   // one edge at a time toward the corner under the pointer
+      const nx = vertexNext(edgeAct.v); if (!nx.length) break; let best = nx[0], bd = Infinity; for (const w of nx) { const d = Math.hypot(w.x - v.x, w.y - v.y); if (d < bd) { bd = d; best = w; } }
+      if (Math.hypot(edgeAct.v.x - v.x, edgeAct.v.y - v.y) <= bd + 1e-6) break; edgeSet(best.edge, touched); edgeAct.v = best;
+    }
+  }
+  edgeAct.last = [mx, my]; requestDrawHexes(touched, mx, my, 1);
+}
+box.addEventListener('pointerdown', e => {
+  if (mode !== 'terrain' || edgePick == null || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
+  e.stopPropagation(); e.preventDefault(); edgeAct = { ch: new Map(), erase: edgePick === 'x' || e.button === 2, v: null }; edgePaintAt(e);
+}, true);
+box.addEventListener('contextmenu', e => { if (mode === 'terrain' && edgePick != null) e.preventDefault(); });
+__on(window, 'pointermove', e => { if (edgeAct) edgePaintAt(e); else if (mode === 'terrain' && edgePick != null && e.target === cv) { const [mx, my] = toMap(e.clientX, e.clientY); requestDrawHexes(null, mx, my, 1); } });
+__on(window, 'pointerup', () => {
+  if (!edgeAct) return; const ch = [...edgeAct.ch].map(([k, [a, b]]) => [k, a, b]).filter(x => x[1] !== x[2]); edgeAct = null;
+  if (ch.length) { pushOp({ k: 'eg', ch }); edgeChanged(false); } else requestDraw();
+});
+{ const sb = setBrush; setBrush = function (b) { edgePick = null; edgePalSync(); return sb(b); }; }
+function edgePalSync() {
+  for (const s of document.querySelectorAll('#edgePal .sw')) s.setAttribute('aria-pressed', String(s.dataset.e === edgePick));
+  if (edgePick != null) { for (const s of document.querySelectorAll('#pal .sw, #featPal .sw')) s.setAttribute('aria-pressed', 'false'); $('bname').textContent = edgePick === 'x' ? 'กำลังลบสิ่งปลูกสร้างบนขอบช่อง' : 'กำลังวาง' + (EK[edgePick] ? EK[edgePick].name : '') + ' ลากไปตามขอบช่อง'; }
+}
+function edgePalette() {
+  let p = $('edgePal');
+  if (!p) { const fp = $('featPal'); if (!fp) return; const row = document.createElement('div'); row.className = 'optrow fprow'; row.innerHTML = '<span class="lbl">ขอบช่อง</span><div class="pal fpal" id="edgePal"></div>'; fp.closest('.optrow').insertAdjacentElement('afterend', row); p = $('edgePal'); }
+  p.innerHTML = Object.entries(EK).map(([c, k]) => `<button type="button" class="sw" data-e="${c}" aria-pressed="false" title="${esc(edgeSum(k))}"><i style="background:${k.col}"></i>${esc(k.name)}</button>`).join('')
+    + `<button type="button" class="sw" data-e="x" aria-pressed="false"><i class="rs"></i>ลบสิ่งปลูกสร้างบนขอบ</button>`;
+  for (const s of p.querySelectorAll('.sw')) s.onclick = () => { edgePick = s.dataset.e; edgeSel = edgePick !== 'x' ? edgePick : edgeSel; if (typeof featPick !== 'undefined') { featPick = null; featPalSync(); } edgePalSync(); edgeCard(); requestDraw(); };
+  edgePalSync();
+}
+{ const fs = featPalSync; featPalSync = function () { if (featPick != null && edgePick != null) { edgePick = null; for (const s of document.querySelectorAll('#edgePal .sw')) s.setAttribute('aria-pressed', 'false'); } return fs(); }; }
+const edgeSum = k => [k.cross > 0 ? `ข้ามยากขึ้น ${k.cross}` : 'ข้ามได้ตามปกติ', k.def > 0 ? `ป้องกัน ${k.def}` : '', k.desc ? k.desc.slice(0, 80) : ''].filter(Boolean).join(' · ');
+// ---- the card of the kinds, under the features ----
+function edgeCount() { const n = {}; for (const c of ECO.edges.values()) n[c] = (n[c] || 0) + 1; return n; }
+function edgeCard() {
+  const body = $('featbody'); if (!body || mode !== 'terrain') return; let sec = $('edgesec'); if (!sec) { sec = document.createElement('div'); sec.id = 'edgesec'; body.appendChild(sec); }
+  const n = edgeCount(), dis = editable ? '' : ' disabled';
+  let h = `<h4 style="margin:12px 0 4px">สิ่งปลูกสร้างบนขอบช่อง</h4><p class="hint" style="margin-top:0">เลือกชนิดในแถว "ขอบช่อง" แล้วลากไปตามขอบของช่องบนแผนที่ แบบวางถนนในเกม Catan คลิกขวาลากเพื่อลบ ถนนที่ผ่านคือประตู คาราวานบนถนนผ่านฟรี นอกถนนต้องอ้อมหรือเสียเวลาข้าม ชุมชนนับสิ่งปลูกสร้างในรัศมีสามช่องเป็นการป้องกันจากโจรและผู้ปล้น</p>`
+    + `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-ea="new"${dis}>เพิ่มชนิดใหม่</button></div>`;
+  for (const [c, k] of Object.entries(EK)) {
+    h += `<details class="tfold fk" data-ek="${c}"${edgeSel === c ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${n[c] || 0} ช่วง</small></summary><div class="tr w">${esc(edgeSum(k))}</div>`
+      + `<div class="erow"><label>ชื่อ <input type="text" data-ef="name" maxlength="40" value="${esc(k.name)}"${dis}></label><label>สี <input type="color" data-ef="col" value="${k.col}"${dis}></label><label>หน้าตา <select data-ef="look"${dis}>${Object.entries(EK_LOOK).map(([v, t]) => `<option value="${v}"${v === k.look ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
+      + `<div class="erow"><label>ความหนา <input type="number" data-ef="w" min="0.5" max="8" step="0.1" value="${k.w}"${dis}></label><label title="ต้นทุนที่เพิ่มเมื่อข้ามขอบนี้นอกถนน เทียบกับการเดินหนึ่งช่องบนทุ่งหญ้า">ข้ามยาก <input type="number" data-ef="cross" min="0" max="20" step="0.1" value="${k.cross}"${dis}></label><label>ป้องกัน <input type="number" data-ef="def" min="0" max="20" step="0.5" value="${k.def}"${dis}></label></div>`
+      + `<div class="erow"><label style="flex:1">คำอธิบาย <textarea data-ef="desc" maxlength="600" rows="2" style="width:100%"${dis}>${esc(k.desc || '')}</textarea></label></div>`
+      + `<div class="btns"><button type="button" class="btn" data-note="e:${c}" data-nt="${esc(k.name)}">${noteOf('e:' + c) ? 'อ่านและแก้ข้อมูลเพิ่มเติม' : 'เขียนข้อมูลเพิ่มเติม'}</button>${k.base ? `<button type="button" class="btn" data-ea="reset"${k.edited ? '' : ' disabled'}${dis}>คืนค่าตั้งต้น</button>` : ''}<button type="button" class="btn warn" data-ea="del"${dis}>${k.base ? 'ซ่อนชนิดนี้' : 'ลบชนิดนี้'}</button></div></details>`;
+  }
+  sec.innerHTML = h;
+}
+{ const fc = featCard; featCard = function () { fc(); edgeCard(); }; }
+const edgeEdit = (c, f) => { const o = ECO.ekinds[c] || (ECO.ekinds[c] = {}); f(o, EK[c]); edgeChanged(true); };
+$('featbody') && $('featbody').addEventListener('change', e => {
+  if (!editable) return; const el = e.target, d = el.closest('[data-ek]'); if (!d || !el.dataset.ef) return; const c = d.dataset.ek, f = el.dataset.ef; edgeSel = c;
+  edgeEdit(c, o => { o[f] = f === 'name' ? (el.value.trim() || EK[c].name).slice(0, 40) : f === 'desc' ? el.value.slice(0, 600) : f === 'look' ? (EK_LOOK[el.value] ? el.value : 'wall') : f === 'col' ? (/^#[0-9a-f]{6}$/i.test(el.value) ? el.value : EK[c].col) : f === 'w' ? ecoNum(el.value, 0.5, 8, 2) : ecoNum(el.value, 0, 20, 0); });
+});
+$('featbody') && $('featbody').addEventListener('click', e => {
+  const el = e.target.closest ? e.target.closest('button[data-ea]') : null; if (!el || !editable) return; const a = el.dataset.ea, d = el.closest('[data-ek]'), c = d ? d.dataset.ek : null;
+  if (a === 'new') { const code = [...EK_CODES].find(x => !ECO.ekinds[x]); if (!code) return; ECO.ekinds[code] = { name: 'สิ่งปลูกสร้างใหม่', col: '#c8a070', w: 2, look: 'wall', cross: 0.5, def: 2 }; edgeSel = code; edgeChanged(true); }
+  else if (a === 'reset' && c) { delete ECO.ekinds[c]; edgeChanged(true); }
+  else if (a === 'del' && c) { if (EK_BASE[c]) ECO.ekinds[c] = { ...(ECO.ekinds[c] || {}), del: 1 }; else delete ECO.ekinds[c]; if (edgePick === c) edgePick = null; edgeChanged(true); }
+});
+// ---- what a community's works are worth: the works within three hexes, each edge counted once ----
+const DEFC = { key: -1, m: new Map() };
+function edgeDefOf(c) {
+  if (DEFC.key !== edgeStamp) { DEFC.key = edgeStamp; DEFC.m.clear(); }
+  const h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) return { def: 0, parts: [] }; const ck = c.id + '|' + h; let o = DEFC.m.get(ck); if (o) return o;
+  const near = new Set(brush(h, 4)), parts = {}; let def = 0;
+  for (const [key, code] of ECO.edges) { const i = Math.floor(key / 6); if (!near.has(i)) continue; const k = EK[code]; if (!k || !(k.def > 0)) continue; def += k.def * 0.25; parts[k.name] = (parts[k.name] || 0) + 1; }
+  o = { def: Math.min(30, def), parts: Object.entries(parts) }; DEFC.m.set(ck, o); return o;
+}
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const d = ECO.edges.size ? edgeDefOf(c) : null; return px(c, E) + (d && d.parts.length ? `<div class="s">${d.parts.map(([n, k]) => esc(n) + ' ' + k + ' ช่วง').join(' · ')}</div>` : ''); }; }
+edgePalette(); edgeCard();
+
+// ---------- raiding (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for raiders: tribal states raid their neighbours more than others; the land beside a raiding state
+// becomes a danger zone, a raiding ground, where communities lose goods; a community holds them off only with a strong army of its
+// state or troops and works of its own; a safe community pushes its safety out around it; a raider with many or good troops
+// reaches further; where safety and raiding meet, they weigh their strength and push each other back.
+// How it is reckoned each year, after the trade and the armies:
+//   raiders   each state's will to raid comes from its form of government (a council of tribes and a khanate most, a land without
+//             a state much, a feudal kingdom or a junta some, the rest little), or from what the owner set; times the strength of
+//             its army is its raiding strength. Allies are not raided, nor its own land.
+//   reach     from the raider's own edge, over the land of others, as far as its strength carries: three hexes for each doubling
+//             of twice its strength against the map's mean army, up to fourteen (under a hex and a half, no raiding ground); walls, moats and fences on the way slow it
+//   safety    every community not of the raider has a strength of its own: its state's army (its garrison seats most), a fort, a
+//             ring of walls, the works on the edges near it, and its size; it spreads as far as that strength carries
+//   the front at each hex the raiders' pressure, falling off with the distance, is weighed against the safety there; the raiding
+//             ground is the hexes where the raiders win, reached from the raider's own edge only through hexes they also win,
+//             so a ring of safe communities holds the raiders back behind it
+//   loss      a community on the raiding ground loses a share of its year's income, more where the raiders win by more (6% to
+//             35%); seven tenths of it goes to the raider's communities, by their people; its people live worse by a point
+//             for every 2% lost; and where the raider keeps slaves, some of its people are carried off as captives
+// Every number is Claude's, for the owner to tune in the numbers tab.
+Object.assign(ETUNE, {
+  raidReach: [1, 0, 4, 0.05, 'คูณระยะที่ผู้ปล้นแผ่เขตปล้นออกไป', 'การปล้นสะดม'],
+  raidSafe: [1, 0, 4, 0.05, 'คูณกำลังและรัศมีความปลอดภัยของชุมชน', 'การปล้นสะดม'],
+  raidTake: [1, 0, 4, 0.05, 'คูณส่วนของรายได้ที่ชุมชนในเขตปล้นเสียไป', 'การปล้นสะดม'],
+  raidCapt: [0.01, 0, 0.1, 0.001, 'ส่วนของคนในชุมชนที่ถูกปล้นซึ่งถูกจับเป็นเชลย เมื่อรัฐผู้ปล้นถือทาสได้', 'การปล้นสะดม'],
+});
+const RAIDGOV = { tribal: 1, khanate: 1.2, feudal: 0.35, junta: 0.4, mandala: 0.3, empire: 0.25, company: 0.2, elective: 0.2, absmon: 0.15, theocracy: 0.15 };
+const ERAID = { auto: ['ตามระบอบการปกครอง', ''], never: ['ไม่ปล้น', 0], low: ['ปล้นบ้าง', 0.4], high: ['ปล้นเป็นอาชีพ', 1.3] };
+function raidWill(s) { if (!s) return 0; if (ERAID[s.raid] && s.raid !== 'auto') return ERAID[s.raid][1]; if (s.sys === 'anar') return 0.8; return RAIDGOV[s.gov] != null ? RAIDGOV[s.gov] : 0.08; }
+let RAID = { key: '', zone: new Int16Array(0), safe: new Float32Array(0), press: new Float32Array(0), by: new Map(), st: new Map(), cap: null }, raidShow = false;
+function raidHeap() { const H = []; return { push(t, i) { H.push([t, i]); let q = H.length - 1; while (q) { const p = (q - 1) >> 1; if (H[p][0] <= H[q][0]) break; [H[p], H[q]] = [H[q], H[p]]; q = p; } }, pop() { const t = H[0], l = H.pop(); if (H.length) { H[0] = l; let q = 0; for (;;) { const x = 2 * q + 1, y = x + 1; let m = q; if (x < H.length && H[x][0] < H[m][0]) m = x; if (y < H.length && H[y][0] < H[m][0]) m = y; if (m === q) break; [H[m], H[q]] = [H[q], H[m]]; q = m; } } return t; }, get n() { return H.length; } }; }
+function raidCompute() {
+  const E = ECON; if (!E || !ECO.states.length) { RAID = { key: '', zone: new Int16Array(N).fill(-1), safe: new Float32Array(N), press: new Float32Array(N), by: new Map(), st: new Map(), cap: null }; return RAID; }
+  const key = E.ver + '|' + (typeof edgeStamp !== 'undefined' ? edgeStamp : 0) + '|' + ARMY.ver + '|' + ECO.states.map(s => s.id + (s.gov || '') + (s.raid || '') + s.sys + JSON.stringify(s.rel)).join() + '|' + ['raidReach', 'raidSafe', 'raidTake'].map(TU).join();
+  if (RAID.key === key) return RAID;
+  const pows = [...ARMY.st.values()].map(R => R.pow).filter(x => x > 0), ref = pows.length ? pows.reduce((a, b) => a + b, 0) / pows.length : 1;   // the map's mean army
+  const stix = new Map(ECO.states.map((s, i) => [s.id, i])), friend = (a, b) => a === b || (a && b && (a.rel[b.id] === 'ally' || b.rel[a.id] === 'ally'));
+  const edgeSlow = (u, k) => (typeof EDGEC !== 'undefined' ? EDGEC[u * 6 + k] : 0);
+  // the raiders' pressure, from each raider's own edge
+  const press = new Float32Array(N), who = new Int16Array(N).fill(-1), stat = new Map();
+  for (const s of ECO.states) {
+    const will = raidWill(s), R = ARMY.st.get(s.id), pow = R ? R.pow : s.sys === 'anar' ? ref * 0.5 : 0, str = will * pow; if (!(str > 0)) continue;
+    const reach = clamp(3 * Math.log2(1 + 2 * str / Math.max(1e-9, ref)) * TU('raidReach'), 0, 14); if (reach < 1.5) continue;   // a state that hardly raids reaches under a hex and a half: no raiding ground
+    const dist = new Float32Array(N).fill(Infinity), H = raidHeap();
+    for (let i = 0; i < N; i++) { if (ECO.cells[i] !== s.id || isW(eff(i))) continue; for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v < 0 || isW(eff(v))) continue; const z = ECO.cells[v], o = z && z !== '.' ? ECO.states[stix.get(z)] : null; if (z === s.id || friend(s, o)) continue; const t = 1 + edgeSlow(i, k); if (t < dist[v]) { dist[v] = t; H.push(t, v); } } }
+    while (H.n) { const [t, u] = H.pop(); if (t > dist[u] || t > reach) continue; for (let k = 0; k < 6; k++) { const v = NB[u * 6 + k]; if (v < 0 || isW(eff(v))) continue; const z = ECO.cells[v], o = z && z !== '.' ? ECO.states[stix.get(z)] : null; if (z === s.id || friend(s, o)) continue; const nt = t + (eff(v) === 'M' ? 2 : 1) + edgeSlow(u, k); if (nt < dist[v] && nt <= reach) { dist[v] = nt; H.push(nt, v); } } }
+    let n = 0; for (let i = 0; i < N; i++) { if (!(dist[i] <= reach)) continue; const p = str * (1 - dist[i] / (reach + 1)); if (p > press[i]) { press[i] = p; who[i] = stix.get(s.id); } n++; }
+    stat.set(s.id, { s, will, pow, str, reach, hexes: 0, cities: 0, took: 0, capt: 0, ground: n });
+  }
+  // the safety of every community, spread round it
+  const safe = new Float32Array(N), cs = E.cities;
+  for (let k = 0; k < cs.length; k++) {
+    const c = cs[k], h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) continue; const s = c.sto || null, R = s ? ARMY.st.get(s.id) : null;
+    const garrison = R ? R.pow * (R.seats.includes(c.id) ? (R.seats[0] === c.id ? 0.4 : 0.6 / Math.max(1, R.seats.length - 1)) : 0.08 / Math.max(1, cs.length / Math.max(1, ECO.states.length))) : 0;
+    const tr = comTr(c.id), works = typeof edgeDefOf === 'function' && ECO.edges.size ? edgeDefOf(c).def : 0;
+    const D = (garrison + ref * (0.04 * Math.sqrt(Math.max(0.1, c.pop)) + (c.kind === 'fort' ? 0.3 : 0) + (tr.includes('fort') ? 0.25 : 0) + (tr.includes('wall') ? 0.2 : 0) + 0.05 * works)) * TU('raidSafe');
+    const rad = clamp(1 + 2 * Math.log2(1 + D / Math.max(1e-9, ref)), 0, 8), ring = brush(h, Math.ceil(rad) + 1);
+    for (const i of ring) { const d = Math.hypot(CX[i] - CX[h], CY[i] - CY[h]) / DY; if (d > rad) continue; const v = D * (1 - d / (rad + 1)); if (v > safe[i]) safe[i] = v; }
+  }
+  // the front: the hexes the raiders win, reached from their edge through such hexes only
+  const zone = new Int16Array(N).fill(-1), q = [];
+  for (let i = 0; i < N; i++) { if (who[i] < 0 || press[i] <= safe[i]) continue; const sid = ECO.states[who[i]].id; let edge = false; for (let k = 0; k < 6 && !edge; k++) { const v = NB[i * 6 + k]; if (v >= 0 && ECO.cells[v] === sid) edge = true; } if (edge) { zone[i] = who[i]; q.push(i); } }
+  for (let h = 0; h < q.length; h++) { const u = q[h]; for (let k = 0; k < 6; k++) { const v = NB[u * 6 + k]; if (v < 0 || zone[v] >= 0 || who[v] !== zone[u] || press[v] <= safe[v]) continue; zone[v] = zone[u]; q.push(v); } }
+  for (let i = 0; i < N; i++) if (zone[i] >= 0) { const o = stat.get(ECO.states[zone[i]].id); if (o) o.hexes++; }
+  RAID = { key, zone, safe, press, by: new Map(), st: stat, cap: null, ref }; return RAID;
+}
+// the year's losses, in the people's income, before their lot is reckoned (29g)
+{
+  const sa = socApply; socApply = function (rows) {
+    const Rd = raidCompute(); Rd.by.clear(); Rd.cap = new Float64Array(rows.length); for (const o of Rd.st.values()) { o.cities = 0; o.took = 0; o.capt = 0; }
+    if (Rd.st.size && rows.length) {
+      const gain = new Map();
+      rows.forEach((r, k) => {
+        const c = r.c, h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) return; const z = Rd.zone[h]; if (z < 0) return; const s = ECO.states[z]; if (!s) return;
+        const win = clamp((Rd.press[h] - Rd.safe[h]) / Math.max(1e-9, Rd.press[h]), 0, 1), share = clamp((0.06 + 0.29 * win) * TU('raidTake'), 0, 0.6), lost = Math.max(0, r.inc) * share;
+        r.inc -= lost; r.raid = { by: s, share, lost }; const o = Rd.st.get(s.id); o.cities++; o.took += lost; gain.set(s.id, (gain.get(s.id) || 0) + 0.7 * lost);
+        const law = s.sys === 'anar' ? 'free' : s.slave; if (law && law !== 'abol') { const n = r.people * TU('raidCapt') * (0.5 + win); r.raid.capt = n; o.capt += n; Rd.by.set(k, { s, n }); }
+      });
+      for (const [sid, g] of gain) { const mine = rows.map((r, k) => [r, k]).filter(([r]) => r.s && r.s.id === sid), tot = mine.reduce((a, [r]) => a + r.people, 0); if (!(tot > 0)) continue; for (const [r] of mine) { r.inc += g * r.people / tot; r.raidGot = (r.raidGot || 0) + g * r.people / tot; } }
+      // the captives go to the raider's greatest communities, where its law lets them be held or sold
+      for (const [k, x] of Rd.by) { const mine = rows.map((r, j) => [r, j]).filter(([r]) => r.s && r.s.id === x.s.id).sort((a, b) => b[0].people - a[0].people).slice(0, 3); if (!mine.length) continue; for (const [, j] of mine) Rd.cap[j] += x.n / mine.length; rows[k].people = Math.max(1, rows[k].people - x.n); }
+    }
+    const out = sa(rows);
+    rows.forEach(r => { if (!r.raid) return; const pen = Math.round(r.raid.share * 50 * 10) / 10; r.well = clamp((r.well || 0) - pen, 0, 100); if (r.wellWhy) r.wellWhy.push(['ถูก' + r.raid.by.name + 'ปล้นสะดม', -pen]); });
+    return out;
+  };
+}
+// ---- on the map: the raiding grounds in the raider's colour, hatched; the safe ground round the communities faintly ----
+let raidCv = null, raidCvKey = '';
+function raidSheet() {
+  const Rd = RAID, key = Rd.key + '|' + ECO.states.map(s => s.color).join(); if (raidCv && raidCvKey === key) return raidCv; raidCvKey = key;
+  if (!raidCv) { raidCv = document.createElement('canvas'); raidCv.width = Math.max(1, Math.ceil(G.w / (2 * SHK))); raidCv.height = Math.max(1, Math.ceil(G.h / (2 * SHK))); }
+  const c = raidCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, raidCv.width, raidCv.height); c.setTransform(0.5 / SHK, 0, 0, 0.5 / SHK, 0, 0);
+  c.beginPath(); for (let i = 0; i < N; i++) if (Rd.safe[i] > 0 && Rd.zone[i] < 0 && !isW(eff(i)) && Rd.safe[i] >= Rd.press[i]) hexPath(c, i, 1.02); c.fillStyle = 'rgba(120,200,170,.16)'; c.fill();
+  const by = new Map(); for (let i = 0; i < N; i++) if (Rd.zone[i] >= 0) (by.get(Rd.zone[i]) || by.set(Rd.zone[i], []).get(Rd.zone[i])).push(i);
+  for (const [z, hs] of by) {
+    const s = ECO.states[z]; if (!s) continue; c.save(); c.beginPath(); for (const i of hs) hexPath(c, i, 1.02); c.globalAlpha = 0.28; c.fillStyle = s.color; c.fill(); c.globalAlpha = 1; c.clip();
+    c.beginPath(); for (let x = -G.h; x < G.w; x += R * 1.1) { c.moveTo(x, 0); c.lineTo(x + G.h, G.h); } c.lineWidth = R * 0.22; c.strokeStyle = 'rgba(150,20,20,.55)'; c.stroke(); c.restore();
+  }
+  return raidCv;
+}
+{ const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !raidShow || !ECON) return; raidCompute(); if (!RAID.st.size) return; const s = raidSheet(); c.drawImage(s, 0, 0, s.width * 2 * SHK, s.height * 2 * SHK); }; }
+{
+  const ctl = document.querySelector('#mapbox .ctl'); if (ctl && !$('raidBtn')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'raidBtn'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'เขตปล้น'; b.title = 'แสดงเขตปล้นสะดม (ลายเส้นสีของรัฐผู้ปล้น) และพื้นที่ปลอดภัยรอบชุมชน'; ctl.insertBefore(b, $('seasonBtn')); b.onclick = () => { raidShow = !raidShow; b.setAttribute('aria-pressed', String(raidShow)); requestDraw(); }; }
+}
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { if (!ECON || !RAID.st.size) return px(c, E); const h = c.h != null ? c.h : hexAt(c.x, c.y), z = h >= 0 ? RAID.zone[h] : -1; return px(c, E) + (z >= 0 && ECO.states[z] ? `<div class="s">ในเขตปล้นของ${esc(ECO.states[z].name)}</div>` : h >= 0 && RAID.press[h] > 0 ? `<div class="s">ต้านการปล้นไว้ได้</div>` : ''); }; }
+// ---- in a state's card and the GDP tab ----
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!editable || el.dataset.f !== 'sraid') return; const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ERAID[el.value]) return;
+  if (el.value === 'auto') delete s.raid; else s.raid = el.value; ecoChanged(false); ecoRender();
+});
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && ERAID[r.raid] && r.raid !== 'auto') s.raid = r.raid; } }; }
+function raidStateHTML(s) {
+  const dis = editable ? '' : ' disabled', o = RAID.st.get(s.id), cur = s.raid || 'auto', will = raidWill(s);
+  let h = `<label class="ef"><span>การปล้นสะดม</span><select data-f="sraid"${dis}>${Object.entries(ERAID).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label>`;
+  h += `<div class="tr w">${cur === 'auto' ? 'ตามระบอบ: ' + (will >= 1 ? 'ปล้นบ่อย' : will >= 0.3 ? 'ปล้นบ้าง' : will > 0.1 ? 'ปล้นนาน ๆ ครั้ง' : 'แทบไม่ปล้น') + ' · ' : ''}${o ? `ปล้นได้ไกล ${o.reach.toFixed(1)} ช่อง เขตปล้นตอนนี้ ${o.hexes} ช่อง ${o.cities} ชุมชน ได้ของ ${ecoNumF(o.took * 0.7)} ${esc(ECO.central.name)}${o.capt >= 1 ? ` เชลย ${ecoNumF(Math.round(o.capt))} คน` : ''}` : 'ปีนี้ไม่ได้ปล้นใคร'}</div>`;
+  const hit = [...RAID.st.values()].filter(x => x.s !== s);
+  if (ECON && hit.length) { let n = 0; for (const c of ECON.cities) if (c.sto === s) { const hh = c.h != null ? c.h : hexAt(c.x, c.y); if (hh >= 0 && RAID.zone[hh] >= 0) n++; } if (n) h += `<div class="tr w neg">ชุมชนของรัฐนี้ ${n} แห่งอยู่ในเขตปล้นของรัฐอื่น เพิ่มกองทัพ ป้อม หรือกำแพงเพื่อดันเขตปล้นออกไป</div>`; }
+  return h;
+}
+{ const g = ecoGdpHTML; ecoGdpHTML = function () { return g() + raidGdpHTML(); }; }
+function raidGdpHTML() {
+  if (!ECON) return ''; ecoIncome(ecoGdp()); const L = [...RAID.st.values()].filter(o => o.hexes || o.cities).sort((a, b) => b.took - a.took); if (!L.length) return '';
+  return `<h4>การปล้นสะดม</h4>` + L.map(o => `<div class="tr"><i class="sdot" style="background:${o.s.color}"></i><a href="#" data-sopen="${o.s.id}">${esc(o.s.name)}</a> <span class="w">เขตปล้น ${o.hexes} ช่อง · ${o.cities} ชุมชน · ได้ ${ecoNumF(o.took * 0.7)} ${esc(ECO.central.name)}${o.capt >= 1 ? ` · เชลย ${ecoNumF(Math.round(o.capt))} คน` : ''}</span></div>`).join('')
+    + `<p class="note">กดปุ่ม "เขตปล้น" บนแผนที่เพื่อดูเขตปล้น (ลายเส้นสีของรัฐผู้ปล้น) และพื้นที่ปลอดภัยรอบชุมชน (สีเขียวจาง)</p>`;
+}
+
+// ---------- wild animals (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for wild animals: kinds of the setting's own, made, described, given stats and the goods they
+// yield, placed by pin or by brush; living where the climate, the ground and the people allow, fewer as the towns spread; some
+// tamed into herds; some keeping a fixed home they defend and do not leave.
+// Where a kind lives, hex by hex, each year:
+//   fit       its ground (the kinds of ground it lives on), its warmth (the year's mean, full inside its range and gone five
+//             degrees beyond) and its rain the same way; one that needs a river, a lake or the sea's edge lives only beside them
+//   people    every community presses on the land round it, harder and further as it is greater; a shy kind gives way sooner
+//   the owner a brush adds a kind's range where the owner wants it or takes it away; a pin is a den, a nest or a herd's ground.
+//             A kind that keeps a fixed home lives only within its range of its pins once it has any
+// What it does:
+//   hunting   a community takes the goods of the kinds on the land it works (meat, hides, fur, ivory...) by how many live there
+//   herds     a kind that can be tamed is kept as a herd by the communities that have it, as beasts of work or for meat and milk
+//   danger    beasts that kill make the people of their land live a little worse
+//   food      its meat goes on the table (29zf) as the meat it is
+// The kinds of our own world are Claude's set, on for a new map and off on Gresland, whose own beasts are the owner's to add.
+const WGLYPH = { hoof: 'สัตว์กีบ', paw: 'สัตว์อุ้งเท้า', bird: 'นก', fish: 'ปลา', trunk: 'สัตว์ใหญ่', scale: 'สัตว์เกล็ด', beast: 'สัตว์ในตำนาน' };
+const WWATER = { '': 'ไม่จำเป็น', river: 'ต้องมีแม่น้ำหรือทะเลสาบ', coast: 'ริมทะเล', water: 'อยู่ในน้ำ' };
+const WILD0 = {
+  deer: { name: 'กวางป่า', col: '#b07a4a', g: 'hoof', on: 'fokaejghv', t: [-5, 26], p: [400, 3000], dens: 0.8, shy: 0.6, y: { protein: 0.008, cloth: 0.004 }, ft: 'venison' },
+  boar: { name: 'หมูป่า', col: '#6e5a48', g: 'hoof', on: 'fokajewme', t: [0, 30], p: [300, 4000], dens: 0.7, shy: 0.4, danger: 2, y: { protein: 0.01 }, tame: { cat: 'protein', rate: 0.02 }, ft: 'pork' },
+  wolf: { name: 'หมาป่า', col: '#8a8f99', g: 'paw', on: 'fokthsxgn', t: [-15, 22], p: [150, 2000], dens: 0.3, shy: 0.7, terr: 1, range: 3, danger: 3, y: { luxury: 0.002 }, tame: { cat: 'livestock', rate: 0.003 } },
+  bear: { name: 'หมี', col: '#5a3e2a', g: 'paw', on: 'fokaM', t: [-10, 20], p: [300, 3000], dens: 0.2, shy: 0.8, terr: 1, range: 4, danger: 4, size: 4, y: { protein: 0.004, luxury: 0.003 } },
+  aurochs: { name: 'วัวป่าออรอค', col: '#4e3a2c', g: 'hoof', on: 'goehsx', t: [0, 24], p: [300, 1800], dens: 0.4, shy: 0.7, danger: 3, size: 4, y: { protein: 0.02, cloth: 0.006 }, tame: { cat: 'protein', rate: 0.03 }, ft: 'beef' },
+  horse: { name: 'ม้าป่า', col: '#9a6e3e', g: 'hoof', on: 'xsg', t: [-5, 22], p: [150, 900], dens: 0.6, shy: 0.6, danger: 1, size: 3, y: { protein: 0.006 }, tame: { cat: 'livestock', rate: 0.012 } },
+  saiga: { name: 'ละมั่งสเตปป์และกาเซลล์', col: '#c8a066', g: 'hoof', on: 'xscdy', t: [-5, 30], p: [80, 600], dens: 0.7, shy: 0.6, y: { protein: 0.008, luxury: 0.001 }, ft: 'venison' },
+  camel: { name: 'อูฐป่า', col: '#c49a5c', g: 'hoof', on: 'dycx', t: [5, 35], p: [0, 350], dens: 0.3, shy: 0.6, danger: 1, size: 4, y: { protein: 0.006 }, tame: { cat: 'livestock', rate: 0.01 }, ft: 'camel' },
+  elephant: { name: 'ช้างป่า', col: '#8c8c84', g: 'trunk', on: 'jvw', t: [18, 35], p: [500, 4000], dens: 0.3, shy: 0.7, danger: 3, size: 5, y: { luxury: 0.006 }, tame: { cat: 'livestock', rate: 0.006 } },
+  tiger: { name: 'เสือ', col: '#d9822b', g: 'paw', on: 'jvwfoa', t: [-5, 32], p: [400, 4000], dens: 0.12, shy: 0.9, terr: 1, range: 5, danger: 5, size: 4, y: { luxury: 0.002 } },
+  lion: { name: 'สิงโต', col: '#c9a24a', g: 'paw', on: 'vsc', t: [15, 35], p: [200, 1200], dens: 0.15, shy: 0.8, terr: 1, range: 5, danger: 5, size: 4, y: { luxury: 0.001 } },
+  beaver: { name: 'บีเวอร์และนาก', col: '#7a5a3a', g: 'paw', on: 'fomwg', t: [-10, 18], p: [400, 3000], water: 'river', dens: 0.5, shy: 0.7, size: 1, y: { luxury: 0.004 } },
+  fox: { name: 'สุนัขจิ้งจอก', col: '#c8642e', g: 'paw', on: 'fokgsxtec', t: [-20, 25], p: [100, 2500], dens: 0.4, shy: 0.5, size: 1, y: { luxury: 0.002 } },
+  ibex: { name: 'แพะภูเขาและแกะป่า', col: '#a89070', g: 'hoof', on: 'M', t: [-10, 22], p: [150, 2500], dens: 0.5, shy: 0.7, size: 2, y: { protein: 0.006, cloth: 0.004 }, tame: { cat: 'protein', rate: 0.015 }, ft: 'goat' },
+  caribou: { name: 'กวางเรนเดียร์ป่า', col: '#9aa0a8', g: 'hoof', on: 'tnf', t: [-20, 5], p: [150, 1200], dens: 0.6, shy: 0.6, size: 3, y: { protein: 0.01, cloth: 0.006 }, tame: { cat: 'livestock', rate: 0.006 }, ft: 'venison' },
+  seal: { name: 'แมวน้ำและวอลรัส', col: '#6a7a8a', g: 'fish', on: 'tnfh', t: [-20, 8], p: [0, 3000], water: 'coast', dens: 0.5, shy: 0.6, size: 3, y: { fuel: 0.008, luxury: 0.002 } },
+  salmon: { name: 'ปลาแซลมอนว่ายทวนน้ำ', col: '#d87a6a', g: 'fish', on: 'fokthgs', t: [-5, 15], p: [300, 4000], water: 'river', dens: 0.7, shy: 0.3, size: 1, y: { protein: 0.02 }, ft: 'fish' },
+  fowl: { name: 'เป็ดและห่านป่า', col: '#7a9a6a', g: 'bird', on: 'mwpeg', t: [-10, 30], p: [400, 4000], water: 'river', dens: 0.8, shy: 0.5, size: 1, y: { protein: 0.006, luxury: 0.001 }, tame: { cat: 'protein', rate: 0.008 }, ft: 'chicken' },
+  croc: { name: 'จระเข้', col: '#4a6a3a', g: 'scale', on: 'wmjp', t: [20, 35], p: [600, 4000], water: 'river', dens: 0.3, shy: 0.6, danger: 4, size: 4, y: { cloth: 0.004 } },
+  falcon: { name: 'เหยี่ยวและนกอินทรี', col: '#8a6a4a', g: 'bird', on: 'Mxsdcy', t: [-10, 35], p: [0, 2500], dens: 0.3, shy: 0.8, terr: 1, range: 3, size: 1, y: { luxury: 0.002 } },
+  yak: { name: 'จามรีป่า', col: '#3a3430', g: 'hoof', on: 'xtM', t: [-15, 10], p: [100, 1200], dens: 0.4, shy: 0.7, size: 4, y: { protein: 0.01, cloth: 0.006 }, tame: { cat: 'protein', rate: 0.02 }, ft: 'yak' },
+};
+const W_FT = ['', 'venison', 'beef', 'mutton', 'goat', 'pork', 'chicken', 'egg', 'fish', 'shellfish', 'camel', 'yak', 'milk'];
+ECO.wild = {}; ECO.wadd = {}; ECO.wdeny = {}; ECO.wpins = [];
+let WK = {}, wStamp = 0, wPick = null, wSel = null, wTool = 'add', wShow = false;
+function wildKinds() {
+  const K = {}, on = BLANK;
+  for (const [id, z] of Object.entries(WILD0)) { const o = ECO.wild[id] || {}; if (o.del || (!on && !o.use)) continue; K[id] = { glyph: 'hoof', water: '', danger: 0, size: 2, terr: 0, range: 3, shy: 0.5, tame: null, ft: '', desc: '', ...z, g: z.g, ...o, y: o.y ? { ...o.y } : { ...z.y }, base: true, edited: !!ECO.wild[id] }; }
+  for (const [id, o] of Object.entries(ECO.wild)) if (!WILD0[id] && !o.del) K[id] = { name: 'สัตว์ชนิดใหม่', col: '#b08c5a', g: 'beast', on: 'gfo', t: [-10, 35], p: [0, 5000], water: '', dens: 0.4, shy: 0.5, terr: 0, range: 3, danger: 0, size: 2, tame: null, ft: '', desc: '', ...o, y: { ...(o.y || {}) }, base: false };
+  return K;
+}
+WK = wildKinds();
+function wildChanged(tables) { WK = wildKinds(); wStamp++; WD.key = ''; wildRegister(); ecoChanged(!!tables); if (mode === 'info' && iptool === 'animal') wildCard(); requestDraw(); }
+function wildRegister() {
+  for (const id of [...GBY.keys()]) if (id.startsWith('an.')) GBY.delete(id);
+  for (const [s, k] of Object.entries(WK)) { for (const cat of Object.keys(k.y)) if (ECAT[cat]) GBY.set('an.' + s + '.' + cat, { id: 'an.' + s + '.' + cat, name: ECAT[cat].name + 'จาก' + k.name, cat }); if (k.tame && ECAT[k.tame.cat]) GBY.set('an.' + s + '.tame', { id: 'an.' + s + '.tame', name: k.name + 'ที่เลี้ยงไว้', cat: k.tame.cat }); }
+}
+// ---- the document ----
+{
+  const ld = ecoLoad, sr = ecoSerial;
+  ecoLoad = function (b) {
+    ld(b); b = b || {}; ECO.wild = {}; ECO.wadd = {}; ECO.wdeny = {}; ECO.wpins = [];
+    const okId = id => typeof id === 'string' && /^[a-z][a-z0-9]{1,20}$/.test(id), num = (v, lo, hi, d) => ecoNum(v, lo, hi, d);
+    for (const [id, o] of Object.entries(b.wild || {}).slice(0, 80)) {
+      if (!okId(id) || !o || typeof o !== 'object') continue; const z = {};
+      if (o.del) z.del = 1; if (o.use) z.use = 1; if (typeof o.on === 'string') z.on = o.on.replace(/[^A-Za-z]/g, '').slice(0, 30);
+      if (typeof o.name === 'string') z.name = o.name.slice(0, 40); if (/^#[0-9a-f]{6}$/i.test(o.col || '')) z.col = o.col; if (WGLYPH[o.g]) z.g = o.g; if (o.water != null && WWATER[o.water] != null) z.water = o.water;
+      if (typeof o.desc === 'string') z.desc = o.desc.slice(0, 600);
+      if (Array.isArray(o.t)) z.t = [num(o.t[0], -60, 60, -10), num(o.t[1], -60, 60, 30)]; if (Array.isArray(o.p)) z.p = [num(o.p[0], 0, 9000, 0), num(o.p[1], 0, 9000, 4000)];
+      for (const f of ['dens', 'shy']) if (o[f] != null) z[f] = num(o[f], 0, 1, 0.5); for (const f of ['danger', 'size']) if (o[f] != null) z[f] = num(o[f], 0, 5, 0);
+      if (o.terr != null) z.terr = o.terr ? 1 : 0; if (o.range != null) z.range = num(o.range, 1, 12, 3); if (W_FT.includes(o.ft)) z.ft = o.ft;
+      if (o.y && typeof o.y === 'object') { z.y = {}; for (const [cat, r] of Object.entries(o.y).slice(0, 12)) if (typeof cat === 'string' && cat.length <= 40 && +r > 0) z.y[cat] = Math.min(1, +r); }
+      if (o.tame === null) z.tame = null; else if (o.tame && typeof o.tame === 'object' && typeof o.tame.cat === 'string') z.tame = { cat: o.tame.cat.slice(0, 40), rate: num(o.tame.rate, 0, 1, 0.01) };
+      ECO.wild[id] = z;
+    }
+    for (const key of ['wadd', 'wdeny']) for (const [id, list] of Object.entries(b[key] || {}).slice(0, 80)) if (okId(id) && Array.isArray(list)) ECO[key][id] = new Set(list.filter(i => Number.isInteger(i) && i >= 0 && i < N).slice(0, N));
+    for (const p of (Array.isArray(b.wpins) ? b.wpins : []).slice(0, 2000)) if (p && okId(p.s) && Number.isFinite(+p.x) && Number.isFinite(+p.y)) ECO.wpins.push({ id: typeof p.id === 'string' ? p.id.slice(0, 20) : uid('w'), s: p.s, x: r1(+p.x), y: r1(+p.y), name: ecoStr(p.name, 60) });
+    WK = wildKinds(); wStamp++; WD.key = ''; wildRegister();
+  };
+  ecoSerial = function () {
+    const o = sr(); if (Object.keys(ECO.wild).length) o.wild = JSON.parse(JSON.stringify(ECO.wild));
+    for (const key of ['wadd', 'wdeny']) { const m = {}; for (const [id, s] of Object.entries(ECO[key])) if (s.size) m[id] = [...s]; if (Object.keys(m).length) o[key] = m; }
+    if (ECO.wpins.length) o.wpins = ECO.wpins.map(p => ({ ...p })); return o;
+  };
+}
+// ---- where each kind lives ----
+const WD = { key: '', d: new Map(), press: null };
+function wildPress() {                                    // how hard the people press on each hex, 0 to 1
+  const P = new Float32Array(N).fill(1), cs = ECON ? ECON.cities : [];
+  for (const c of cs) {
+    const h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) continue; const pop = Math.max(0.2, c.pop), a = clamp(0.3 + 0.15 * Math.log2(1 + pop), 0.3, 0.95), r = 1.5 + 0.6 * Math.log2(1 + pop);
+    for (const i of brush(h, Math.ceil(3 * r))) { const d = Math.hypot(CX[i] - CX[h], CY[i] - CY[h]) / DY; P[i] *= 1 - Math.min(0.95, a * Math.exp(-d / r)); }
+  }
+  for (let i = 0; i < N; i++) P[i] = 1 - P[i]; return P;
+}
+function wildDens(id) {
+  const key = wStamp + '|' + (CL_ARR ? CL_ARR.stamp : 0) + '|' + (ECON ? ECON.ver : 0) + '|' + painted.size;
+  if (WD.key !== key) { WD.key = key; WD.d.clear(); WD.press = null; }
+  let d = WD.d.get(id); if (d) return d; const k = WK[id]; d = new Float32Array(N); WD.d.set(id, d); if (!k) return d;
+  const A = climEnsure(), P = WD.press || (WD.press = wildPress()), on = new Set(k.on || ''), add = ECO.wadd[id], deny = ECO.wdeny[id];
+  const band = (v, lo, hi, soft) => v >= lo && v <= hi ? 1 : clamp(1 - (v < lo ? lo - v : v - hi) / soft, 0, 1);
+  const nearW = i => { if (RV[i] === '1' || RV[i] === '2' || URVH.has(i)) return 'river'; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0) continue; const b = eff(v); if (b === 'L') return 'river'; if (isSea(b)) return 'coast'; } return ''; };
+  for (let i = 0; i < N; i++) {
+    const b = eff(i); if (deny && deny.has(i)) continue; let f = 0;
+    if (k.water === 'water') f = isW(b) ? 1 : 0;
+    else if (!isW(b)) {
+      f = on.has(b) ? 1 : 0;
+      if (f && !isNaN(A.h[i])) f *= band((A.ts[i] + A.tw[i]) / 2, k.t[0], k.t[1], 5) * band(A.p[i], k.p[0], k.p[1], Math.max(100, 0.25 * (k.p[1] - k.p[0])));
+      if (f && k.water) { const w = nearW(i); if (!w || (k.water === 'coast' && w !== 'coast')) f = 0; }
+    }
+    if (add && add.has(i)) f = Math.max(f, 0.9);
+    if (f > 0.01) d[i] = k.dens * f * Math.pow(1 - P[i], 1 + 3 * (k.shy || 0));
+  }
+  const pins = ECO.wpins.filter(p => p.s === id);
+  if (pins.length) {
+    const ph = pins.map(p => hexAt(p.x, p.y)).filter(h => h >= 0), rr = k.range || 3;
+    if (k.terr) { const keep = new Float32Array(N); for (const h of ph) for (const i of brush(h, Math.ceil(rr) + 1)) { const dd = Math.hypot(CX[i] - CX[h], CY[i] - CY[h]) / DY; if (dd > rr) continue; keep[i] = Math.max(keep[i], Math.max(d[i], k.dens * 0.7 * (1 - dd / (rr + 1)))); } d.set(keep); }
+    else for (const h of ph) for (const i of brush(h, 2)) d[i] = Math.max(d[i], k.dens * 0.6);
+  }
+  return d;
+}
+// ---- the year: hunting, herds, and the beasts that kill ----
+{
+  const fp = featProd; featProd = function (cities, prod, own, dist) {
+    fp(cities, prod, own, dist); const ids = Object.keys(WK); for (const c of cities) c.wild = {}; if (!ids.length) return;
+    const D = ids.map(id => wildDens(id)), n = cities.length;
+    for (let i = 0; i < N; i++) { const k = own[i]; if (k < 0 || k >= n) continue; const c = cities[k], w = Math.max(0.5, 1 - 0.5 * dist[i] / Math.max(1, c.reach)); for (let s = 0; s < ids.length; s++) { const v = D[s][i]; if (v > 0.01) c.wild[ids[s]] = (c.wild[ids[s]] || 0) + v * w; } }
+    cities.forEach((c, k) => {
+      for (const [s, amt] of Object.entries(c.wild)) {
+        const kd = WK[s]; for (const [cat, r] of Object.entries(kd.y)) { if (!ECAT[cat] || ECAT[cat].made || ECAT[cat].people || !(r > 0)) continue; const id = 'an.' + s + '.' + cat; prod[k].set(id, (prod[k].get(id) || 0) + r * amt * orgProd(c, cat) * socRaw(c, cat)); }
+        if (kd.tame && ECAT[kd.tame.cat] && amt >= 0.3) { const id = 'an.' + s + '.tame'; prod[k].set(id, (prod[k].get(id) || 0) + kd.tame.rate * Math.sqrt(amt) * Math.sqrt(Math.max(0.2, c.pop)) * socRaw(c, kd.tame.cat)); }
+      }
+    });
+  };
+}
+Object.assign(ETUNE, { wildDanger: [0.15, 0, 2, 0.01, 'ความเป็นอยู่ที่ลดลงต่อความหนาแน่นของสัตว์อันตรายหนึ่งหน่วยต่อระดับอันตราย', 'สัตว์ป่า'] });
+{ const sa = socApply; socApply = function (rows) {
+  sa(rows); if (!ECON) return rows;
+  rows.forEach((r, k) => { const c = ECON.cities[k]; if (!c || !c.wild) return; let pen = 0; for (const [s, a] of Object.entries(c.wild)) { const kd = WK[s]; if (kd && kd.danger >= 2) pen += a * (kd.danger - 1) * TU('wildDanger') / Math.max(1, Math.sqrt(c.pop)); } pen = Math.min(3, pen); if (pen < 0.3) return; r.well = clamp(r.well - pen, 0, 100); if (r.wellWhy) r.wellWhy.push(['สัตว์ร้ายในพื้นที่', -Math.round(pen * 10) / 10]); });
+  return rows;
+}; }
+// ---- the meat of the wild on the table ----
+{ const fy = foodYear; foodYear = function () { for (const [s, k] of Object.entries(WK)) { const t = k.ft || null; for (const cat of Object.keys(k.y)) { const id = 'an.' + s + '.' + cat; if (cat === 'protein') GTAG[id] = [t || 'venison']; else delete GTAG[id]; } const tm = 'an.' + s + '.tame'; if (k.tame && k.tame.cat === 'protein') GTAG[tm] = [t || 'venison', 'milk']; else if (k.tame && k.tame.cat === 'livestock') GTAG[tm] = ['mare']; } return fy(); }; }
+// ---- on the map: where the chosen kind lives as dots, the pins as rings ----
+const wildShown = () => (mode === 'info' && iptool === 'animal') || wShow;
+let wCv = null, wCvKey = '';
+function wildSheet() {
+  const ids = wPick && WK[wPick] ? [wPick] : Object.keys(WK), key = WD.key + '|' + ids.join() + '|' + wStamp; if (wCv && wCvKey === key) return wCv; wCvKey = key;
+  if (!wCv) { wCv = document.createElement('canvas'); wCv.width = Math.max(1, Math.ceil(G.w / SHK)); wCv.height = Math.max(1, Math.ceil(G.h / SHK)); }
+  const c = wCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, wCv.width, wCv.height); c.setTransform(1 / SHK, 0, 0, 1 / SHK, 0, 0);
+  const D = ids.map(id => wildDens(id));
+  for (let s = 0; s < ids.length; s++) { const k = WK[ids[s]], d = D[s]; c.beginPath(); for (let i = 0; i < N; i++) { const v = d[i]; if (v < 0.04) continue; if (ids.length > 1) { let top = true; for (let t = 0; t < ids.length; t++) if (D[t][i] > v) { top = false; break; } if (!top) continue; } const r = R * (0.18 + 0.4 * Math.min(1, v)), ox = ((i * 7) % 5 - 2) * R * 0.08; c.moveTo(CX[i] + ox + r, CY[i]); c.arc(CX[i] + ox, CY[i], r, 0, 2 * Math.PI); } c.globalAlpha = 0.85; c.fillStyle = k.col; c.fill(); c.lineWidth = R * 0.05; c.strokeStyle = 'rgba(20,16,12,.7)'; c.stroke(); c.globalAlpha = 1; }
+  return wCv;
+}
+{ const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !wildShown() || !Object.keys(WK).length) return; const s = wildSheet(); c.drawImage(s, 0, 0, s.width * SHK, s.height * SHK); }; }
+{
+  const top = drawOnTop; drawOnTop = function (c, px) {
+    if (top) top(c, px); if (!wildShown()) return;
+    for (const p of ECO.wpins) { const k = WK[p.s]; if (!k) continue; if (wPick && p.s !== wPick && mode === 'info') continue; const rr = Math.max(5 * px, R * 0.45);
+      if (k.terr) { c.beginPath(); c.arc(p.x, p.y, (k.range || 3) * DY, 0, 2 * Math.PI); c.setLineDash([4 * px, 4 * px]); c.lineWidth = 1.2 * px; c.strokeStyle = k.col; c.stroke(); c.setLineDash([]); }
+      c.beginPath(); c.arc(p.x, p.y, rr, 0, 2 * Math.PI); c.fillStyle = 'rgba(20,18,16,.85)'; c.fill(); c.lineWidth = 2 * px; c.strokeStyle = k.col; c.stroke();
+      c.font = `700 ${rr * 1.1}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = k.col; c.fillText(k.name.replace(/^สัตว์/, '').slice(0, 1), p.x, p.y + rr * 0.05);
+      if (p.name && view.s > 1.2) { c.font = `600 ${10 * px}px serif`; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(p.name, p.x, p.y + rr * 1.9); c.fillStyle = '#f6ecd4'; c.fillText(p.name, p.x, p.y + rr * 1.9); } }
+  };
+}
+{
+  const ctl = document.querySelector('#mapbox .ctl'); if (ctl && !$('wildBtn')) { const b = document.createElement('button'); b.type = 'button'; b.id = 'wildBtn'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'สัตว์ป่า'; b.title = 'แสดงถิ่นของสัตว์ป่าและหมุดถิ่นประจำ'; ctl.insertBefore(b, $('seasonBtn')); b.onclick = () => { wShow = !wShow; b.setAttribute('aria-pressed', String(wShow)); requestDraw(); }; }
+}
+// ---- the tool: in the information mode, beside the special zones ----
+{
+  const row = $('ifTool'); if (row && !row.querySelector('[data-t="animal"]')) { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = 'animal'; b.textContent = 'สัตว์ป่า'; row.appendChild(b); }
+  const si = setIptool; setIptool = function (t) {
+    if (t !== 'animal') { si(t); return; }
+    si('pick'); iptool = 'animal'; segPick('ifTool', 't', 'animal', setIptool); $('ifKind').hidden = true;
+    $('ifHint').textContent = editable ? 'เลือกชนิดสัตว์ในแผงข้าง แล้วเลือกเครื่องมือ: ระบายถิ่นเพิ่ม ระบายห้ามอยู่ หรือปักหมุดถิ่นประจำ คลิกขวาลากเพื่อลบสิ่งที่ระบาย' : 'ดูถิ่นของสัตว์ป่า';
+    wildCard(); requestDraw();
+  };
+  segPick('ifTool', 't', iptool, setIptool);
+  const ri = renderInfoCard; renderInfoCard = function () { if (mode === 'info' && iptool === 'animal') { $('infocard').hidden = false; wildCard(); return; } ri(); };
+}
+let wAct = null;
+function wildPaintAt(e) {
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(wAct, mx, my, bsize); if (!ids.length) return;
+  const key = wAct.deny ? 'wdeny' : 'wadd', other = wAct.deny ? 'wadd' : 'wdeny', S = ECO[key][wPick] || (ECO[key][wPick] = new Set()), O = ECO[other][wPick];
+  for (const i of ids) { if (wAct.erase) { if (S.has(i)) { S.delete(i); wAct.n++; } } else { if (!S.has(i)) { S.add(i); wAct.n++; } if (O && O.has(i)) O.delete(i); } }
+  wStamp++; WD.key = ''; requestDrawHexes(ids, mx, my, bsize);
+}
+box.addEventListener('pointerdown', e => {
+  if (mode !== 'info' || iptool !== 'animal' || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
+  e.stopPropagation(); e.preventDefault(); if (!wPick || !WK[wPick]) { flash('เลือกชนิดสัตว์ในแผงข้างก่อน'); return; }
+  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  if (wTool === 'pin') {
+    const near = ECO.wpins.find(p => p.s === wPick && Math.hypot(p.x - mx, p.y - my) < Math.max(8 / view.s, R * 0.6));
+    const before = JSON.stringify(ECO.wpins);
+    if (e.button === 2 || near) { if (near) ECO.wpins = ECO.wpins.filter(p => p !== near); }
+    else ECO.wpins.push({ id: uid('w'), s: wPick, x: r1(mx), y: r1(my), name: '' });
+    if (JSON.stringify(ECO.wpins) !== before) { pushOp({ k: 'wpin', a: before, b: JSON.stringify(ECO.wpins) }); wildChanged(true); }
+    return;
+  }
+  wAct = { before: wildSnap(), deny: wTool === 'deny', erase: e.button === 2, n: 0 }; wildPaintAt(e);
+}, true);
+box.addEventListener('contextmenu', e => { if (mode === 'info' && iptool === 'animal') e.preventDefault(); });
+__on(window, 'pointermove', e => { if (wAct) wildPaintAt(e); });
+__on(window, 'pointerup', () => { if (!wAct) return; const a = wAct.before, n = wAct.n; wAct = null; if (n) { pushOp({ k: 'wpaint', a, b: wildSnap() }); wildChanged(true); } else requestDraw(); });
+const wildSnap = () => JSON.stringify({ a: Object.fromEntries(Object.entries(ECO.wadd).map(([k, s]) => [k, [...s]])), d: Object.fromEntries(Object.entries(ECO.wdeny).map(([k, s]) => [k, [...s]])) });
+{ const ap = applyOp; applyOp = function (op, dir, fx) {
+  if (op.k === 'wpin') { ECO.wpins = JSON.parse(dir > 0 ? op.b : op.a); wildChanged(false); return; }
+  if (op.k === 'wpaint') { const o = JSON.parse(dir > 0 ? op.b : op.a); ECO.wadd = Object.fromEntries(Object.entries(o.a).map(([k, l]) => [k, new Set(l)])); ECO.wdeny = Object.fromEntries(Object.entries(o.d).map(([k, l]) => [k, new Set(l)])); wildChanged(false); return; }
+  return ap(op, dir, fx);
+}; }
+// ---- the card: the kinds, what each is, where it lives and what it gives ----
+function wildCard() {
+  if (mode !== 'info' || iptool !== 'animal') return; const body = $('infobody'); if (!body) return;
+  const dis = editable ? '' : ' disabled', cnt = {}; if (ECON) for (const c of ECON.cities) for (const s of Object.keys(c.wild || {})) cnt[s] = (cnt[s] || 0) + 1;
+  const raws = ERAW.filter(cat => !ECAT[cat].people), codes = CODES.split('').filter(b => b !== 'S' && b !== 'i');
+  let h = `<h3>สัตว์ป่า</h3>`;
+  if (editable) h += `<div class="erow"><span class="lbl">เครื่องมือ</span><div class="seg" id="wTool">${[['add', 'ระบายถิ่นเพิ่ม'], ['deny', 'ระบายห้ามอยู่'], ['pin', 'ปักหมุดถิ่นประจำ']].map(([k, n]) => `<button type="button" data-wt="${k}" aria-pressed="${k === wTool}">${n}</button>`).join('')}</div></div>`;
+  h += `<div class="pal fpal" id="wPal">${Object.entries(WK).map(([s, k]) => `<button type="button" class="sw" data-ws="${s}" aria-pressed="${s === wPick}"><i style="background:${k.col}"></i>${esc(k.name)}</button>`).join('')}</div>`;
+  h += `<div class="btns"><button type="button" class="btn" data-wa="new"${dis}>เพิ่มสัตว์ชนิดใหม่</button>${!BLANK ? `<button type="button" class="btn" data-wa="earth"${dis}>เปิดสัตว์ของโลกจริงทั้งชุด</button>` : ''}</div>`;
+  for (const [s, k] of Object.entries(WK)) {
+    const open = wSel === s;
+    h += `<details class="tfold fk" data-wk="${s}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${cnt[s] || 0} ชุมชน${k.terr ? ' · หวงถิ่น' : ''}${k.tame ? ' · เลี้ยงได้' : ''}${k.danger >= 3 ? ' · อันตราย' : ''}</small></summary>`;
+    if (open) h += `<div class="erow"><label>ชื่อ <input type="text" data-wf="name" maxlength="40" value="${esc(k.name)}"${dis}></label><label>สี <input type="color" data-wf="col" value="${k.col}"${dis}></label><label>ลักษณะ <select data-wf="g"${dis}>${Object.entries(WGLYPH).map(([v, t]) => `<option value="${v}"${v === k.g ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
+      + `<div class="erow"><label style="flex:1">คำอธิบาย <textarea data-wf="desc" maxlength="600" rows="2" style="width:100%"${dis}>${esc(k.desc || '')}</textarea></label></div>`
+      + `<div class="btns"><button type="button" class="btn" data-note="a:${s}" data-nt="${esc(k.name)}">${noteOf('a:' + s) ? 'อ่านและแก้ข้อมูลเพิ่มเติม' : 'เขียนข้อมูลเพิ่มเติม'}</button></div>`
+      + `<div class="tr"><b>ค่าสถานะ</b></div><div class="ftax"><label>ขนาด <input type="number" data-wf="size" min="0" max="5" step="1" value="${k.size}"${dis}></label><label>อันตราย <input type="number" data-wf="danger" min="0" max="5" step="1" value="${k.danger}"${dis}></label><label>ชุกชุม <input type="number" data-wf="dens" min="0" max="1" step="0.05" value="${k.dens}"${dis}></label><label title="ยิ่งมากยิ่งหนีคนเร็ว">ขี้อาย <input type="number" data-wf="shy" min="0" max="1" step="0.05" value="${k.shy}"${dis}></label></div>`
+      + `<div class="erow"><label><input type="checkbox" data-wf="terr"${k.terr ? ' checked' : ''}${dis}> หวงถิ่น ไม่ย้ายถิ่น</label><label>รัศมีถิ่น <input type="number" data-wf="range" min="1" max="12" step="1" value="${k.range}"${dis}> ช่อง</label></div>`
+      + `<div class="tr"><b>ถิ่นที่อยู่</b> <span class="w">ภูมิประเทศที่อยู่ได้</span></div><div class="polset">${codes.map(b => `<label><input type="checkbox" data-wb="${b}"${(k.on || '').includes(b) ? ' checked' : ''}${dis}> ${esc(biomeInfo(b).name)}</label>`).join('')}</div>`
+      + `<div class="ftax"><label>อุณหภูมิเฉลี่ย <input type="number" data-wf="t0" min="-60" max="60" step="1" value="${k.t[0]}"${dis}> ถึง <input type="number" data-wf="t1" min="-60" max="60" step="1" value="${k.t[1]}"${dis}> °C</label><label>ฝน <input type="number" data-wf="p0" min="0" max="9000" step="50" value="${k.p[0]}"${dis}> ถึง <input type="number" data-wf="p1" min="0" max="9000" step="50" value="${k.p[1]}"${dis}> มม.</label><label>น้ำ <select data-wf="water"${dis}>${Object.entries(WWATER).map(([v, t]) => `<option value="${v}"${v === (k.water || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
+      + `<div class="tr"><b>ทรัพยากรจากการล่า</b> <span class="w">ต่อความหนาแน่นหนึ่งหน่วยในพื้นที่เก็บเกี่ยว</span></div>`
+      + Object.entries(k.y).filter(([cat]) => ECAT[cat]).map(([cat, r]) => `<div class="erow"><span class="lbl">${esc(ECAT[cat].name)}</span><input type="number" data-wy="${cat}" min="0" max="1" step="0.001" value="${r}"${dis}><button type="button" class="btn warn" data-wa="ydel" data-cat="${cat}"${dis}>ลบ</button></div>`).join('')
+      + `<div class="erow"><select data-wa="yadd"${dis}><option value="">เพิ่มทรัพยากร…</option>${raws.filter(cat => !(cat in k.y)).map(cat => `<option value="${cat}">${esc(ECAT[cat].name)}</option>`).join('')}</select><label>เนื้อเป็น <select data-wf="ft"${dis}>${W_FT.map(t => `<option value="${t}"${t === (k.ft || '') ? ' selected' : ''}>${t ? esc(FTAG[t] || t) : 'เนื้อสัตว์ป่า'}</option>`).join('')}</select></label></div>`
+      + `<div class="erow"><label><input type="checkbox" data-wf="tame"${k.tame ? ' checked' : ''}${dis}> เลี้ยงเป็นปศุสัตว์ได้</label>${k.tame ? `<label>ได้ <select data-wf="tcat"${dis}>${['livestock', 'protein', 'cloth', 'luxury'].map(cat => `<option value="${cat}"${cat === k.tame.cat ? ' selected' : ''}>${esc(ECAT[cat].name)}</option>`).join('')}</select></label><label>อัตรา <input type="number" data-wf="trate" min="0" max="1" step="0.001" value="${k.tame.rate}"${dis}></label>` : ''}</div>`
+      + `<div class="btns">${k.base ? `<button type="button" class="btn" data-wa="reset"${k.edited ? '' : ' disabled'}${dis}>คืนค่าตั้งต้น</button>` : ''}<button type="button" class="btn warn" data-wa="del"${dis}>${k.base ? 'ซ่อนชนิดนี้' : 'ลบชนิดนี้'}</button></div>`;
+    h += `</details>`;
+  }
+  const hid = Object.keys(WILD0).filter(s => (ECO.wild[s] && ECO.wild[s].del) || (!BLANK && !(ECO.wild[s] && ECO.wild[s].use)));
+  if (hid.length) h += `<details class="efold"><summary>ชนิดที่ปิดไว้ ${hid.length} ชนิด</summary><div class="eform">${hid.map(s => `<button type="button" class="btn" data-wa="unhide" data-s="${s}"${dis}>${esc(WILD0[s].name)}</button>`).join(' ')}</div></details>`;
+  h += `<p class="note">ความหนาแน่นคิดจากภูมิประเทศ อุณหภูมิ ฝน และน้ำที่สัตว์ต้องการ แล้วลดลงตามแรงกดดันจากชุมชนรอบ ๆ สัตว์ขี้อายหายเร็วกว่า ชุมชนได้ทรัพยากรจากการล่าสัตว์ในพื้นที่เก็บเกี่ยว สัตว์ที่เลี้ยงได้กลายเป็นปศุสัตว์ของชุมชนที่มีมันมาก สัตว์อันตรายทำให้ความเป็นอยู่ลดลงเล็กน้อย สัตว์หวงถิ่นที่ปักหมุดแล้วอยู่เฉพาะในรัศมีของหมุด</p>`;
+  body.innerHTML = h;
+}
+const wildEdit = (s, f) => { const o = ECO.wild[s] || (ECO.wild[s] = {}); if (WILD0[s] && !BLANK) o.use = 1; f(o, WK[s]); wildChanged(true); };
+$('infobody') && $('infobody').addEventListener('click', e => {
+  if (mode !== 'info' || iptool !== 'animal') return; const t = e.target.closest ? e.target : null; if (!t) return;
+  const ws = t.closest('[data-ws]'); if (ws) { wPick = wPick === ws.dataset.ws ? null : ws.dataset.ws; wSel = wPick || wSel; wCvKey = ''; wildCard(); requestDraw(); return; }
+  const wt = t.closest('[data-wt]'); if (wt) { wTool = wt.dataset.wt; wildCard(); return; }
+  const b = t.closest('button[data-wa]'); if (!b || !editable) return; const a = b.dataset.wa, d = b.closest('[data-wk]'), s = d ? d.dataset.wk : null;
+  if (a === 'new') { let id; do { id = 'u' + Math.random().toString(36).slice(2, 8); } while (ECO.wild[id] || WILD0[id]); ECO.wild[id] = { name: 'สัตว์ชนิดใหม่', col: '#b08c5a', g: 'beast', on: 'gfo', t: [-10, 35], p: [0, 5000], dens: 0.4, shy: 0.5, y: { protein: 0.006 } }; wSel = wPick = id; wildChanged(true); }
+  else if (a === 'earth') { for (const id of Object.keys(WILD0)) { const o = ECO.wild[id] || (ECO.wild[id] = {}); o.use = 1; delete o.del; } wildChanged(true); }
+  else if (a === 'ydel' && s) wildEdit(s, (o, k) => { o.y = { ...k.y }; delete o.y[b.dataset.cat]; });
+  else if (a === 'reset' && s) { delete ECO.wild[s]; if (!BLANK) ECO.wild[s] = { use: 1 }; wildChanged(true); }
+  else if (a === 'del' && s) { if (WILD0[s]) ECO.wild[s] = { ...(ECO.wild[s] || {}), del: 1 }; else delete ECO.wild[s]; if (wPick === s) wPick = null; wildChanged(true); }
+  else if (a === 'unhide') { const id = b.dataset.s, o = ECO.wild[id] || (ECO.wild[id] = {}); delete o.del; if (!BLANK) o.use = 1; wildChanged(true); }
+});
+$('infobody') && $('infobody').addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.wk && d.open && wSel !== d.dataset.wk) { wSel = d.dataset.wk; wildCard(); } }, true);
+$('infobody') && $('infobody').addEventListener('change', e => {
+  if (mode !== 'info' || iptool !== 'animal' || !editable) return; const el = e.target;
+  if (el.dataset.wa === 'yadd' && el.value) { const s = el.closest('[data-wk]').dataset.wk; wildEdit(s, (o, k) => { o.y = { ...k.y, [el.value]: 0.004 }; }); return; }
+  const d = el.closest('[data-wk]'); if (!d) return; const s = d.dataset.wk, k = WK[s]; wSel = s;
+  if (el.dataset.wb) { wildEdit(s, o => { const on = new Set((k.on || '').split('')); if (el.checked) on.add(el.dataset.wb); else on.delete(el.dataset.wb); o.on = [...on].join('') || 'g'; }); return; }
+  if (el.dataset.wy) { wildEdit(s, o => { o.y = { ...k.y, [el.dataset.wy]: ecoNum(el.value, 0, 1, 0) }; if (!(o.y[el.dataset.wy] > 0)) delete o.y[el.dataset.wy]; }); return; }
+  const f = el.dataset.wf; if (!f) return;
+  wildEdit(s, o => {
+    if (f === 'name') o.name = (el.value.trim() || k.name).slice(0, 40); else if (f === 'col') o.col = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : k.col; else if (f === 'g') o.g = WGLYPH[el.value] ? el.value : 'beast';
+    else if (f === 'desc') o.desc = el.value.slice(0, 600); else if (f === 'water') o.water = WWATER[el.value] != null ? el.value : ''; else if (f === 'ft') o.ft = W_FT.includes(el.value) ? el.value : '';
+    else if (f === 'terr') o.terr = el.checked ? 1 : 0; else if (f === 'range') o.range = ecoNum(el.value, 1, 12, 3);
+    else if (f === 'size' || f === 'danger') o[f] = ecoNum(el.value, 0, 5, 0); else if (f === 'dens' || f === 'shy') o[f] = ecoNum(el.value, 0, 1, 0.5);
+    else if (f === 't0' || f === 't1') { o.t = [...k.t]; o.t[f === 't0' ? 0 : 1] = ecoNum(el.value, -60, 60, 0); } else if (f === 'p0' || f === 'p1') { o.p = [...k.p]; o.p[f === 'p0' ? 0 : 1] = ecoNum(el.value, 0, 9000, 0); }
+    else if (f === 'tame') o.tame = el.checked ? { cat: 'livestock', rate: 0.008 } : null; else if (f === 'tcat') o.tame = { ...(k.tame || { rate: 0.008 }), cat: ECAT[el.value] ? el.value : 'livestock' }; else if (f === 'trate') o.tame = { ...(k.tame || { cat: 'livestock' }), rate: ecoNum(el.value, 0, 1, 0.008) };
+  });
+});
+// ---- the community's card and the peek ----
+const wildLv = a => a >= 3 ? 'ชุกชุม' : a >= 1 ? 'มาก' : a >= 0.3 ? 'พอมี' : 'น้อย';
+function wildOf(id) { const c = ECON ? ECON.cities.find(x => x.id === id) : null; return c && c.wild ? Object.entries(c.wild).filter(([s]) => WK[s]).sort((a, b) => b[1] - a[1]) : []; }
+{
+  const anchor = $('cfFood'); if (anchor && !$('cfWild')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfWild'; anchor.insertAdjacentElement('afterend', d); }
+  const fill = () => { const box = $('cfWild'); if (!box) return; const L = sel ? wildOf(sel) : []; if (!L.length) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
+    const tame = L.filter(([s, a]) => WK[s].tame && a >= 0.3).map(([s]) => esc(WK[s].name)), bad = L.filter(([s]) => WK[s].danger >= 3).map(([s]) => esc(WK[s].name));
+    box.innerHTML = `<div class="tr"><b>สัตว์ป่าในพื้นที่</b> <span class="w">${L.slice(0, 8).map(([s, a]) => `${esc(WK[s].name)} (${wildLv(a)})`).join(' · ')}</span></div>` + (tame.length ? `<div class="tr w">เลี้ยงเป็นปศุสัตว์: ${tame.join(' · ')}</div>` : '') + (bad.length ? `<div class="tr w">สัตว์อันตราย: ${bad.join(' · ')}</div>` : ''); };
+  const rf = refreshForm; refreshForm = function () { rf(); fill(); };
+  const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
+}
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const L = wildOf(c.id); return px(c, E) + (L.length ? `<div class="s">สัตว์ป่า: ${L.slice(0, 3).map(([s]) => esc(WK[s].name)).join(' · ')}</div>` : ''); }; }
+{ const lt = landTipHTML; landTipHTML = function (id) { const ids = Object.keys(WK); if (!ids.length || !wildShown()) return lt(id); const L = ids.map(s => [s, wildDens(s)[id]]).filter(x => x[1] > 0.04).sort((a, b) => b[1] - a[1]); return lt(id) + (L.length ? `<div class="s">สัตว์ป่า: ${L.slice(0, 4).map(([s, v]) => `${esc(WK[s].name)} ${Math.round(v * 100)}%`).join(' · ')}</div>` : ''); }; }
+wildRegister();
+
+// ---------- health and hygiene (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for health and hygiene with a measure in levels, as prosperity has, hanging on the ground, the
+// culture, the faith, the food, the laws of the town, and goods and services.
+// A community's health, 0 to 100, from 48:
+//   ground    the share of its worked land that is swamp, wet jungle or paddy, where fevers breed (to −15), less where the
+//             year is cool; dry waste and the hard cold (to −4); a river or a lake for clean water (+3); hills and mountains (+2)
+//   crowding  the more people, the faster sickness passes (−2.5 for each doubling past a market town's size); a slum (−8)
+//   food      the variety of the common table (to +8); land too short to feed it (to −10)
+//   goods     medicine (to +10), soap (to +6) and herbs (to +3), as far as what reaches the town meets its need
+//   services  water and drains (+8), a house of healing (+6), an organisation of charity (+3) or of faith (+1.5)
+//   belief    cleansing rites and bathhouses (+5, +4), folk healers (+4), holy water (+2), fasting or no meat (+1)
+//   law       the state's rules for the town: none, basic (wells and refuse, +4) or strict (drains and quarantine, +9, at a
+//             hundredth of the town's income)
+//   raids     a raiding ground (−4)
+//   raw food  a culture that eats meat and fish raw (asked 28 Nov 2026, after Isan's koi pla and Siberia's frozen fish): liver
+//             flukes from raw freshwater fish (to −8, as warm as the land is, since the far north eats its fish frozen and
+//             hard freezing kills the young flukes), sickness from raw pork and blood (to −4), raw greens washed in foul water
+//             (−2, none with drains or a strict law), all halved by a strict law; but in the cold, where greens and fruit are
+//             scarce, raw meat and offal keep the vitamins that cooking loses (+4). The cold without greens and without raw
+//             food brings scurvy (−3)
+// Its level, by bands: dire under 35, poor under 50, fair under 65, good under 80, excellent above. How long people live follows
+// (22 years and 0.4 for each point), and the chance of a plague the other way. Health lifts or lowers well-being (to ±3), and
+// prosperity counts it (29zg). Every number is Claude's.
+const HLV = [
+  ['ทรุดโทรม', '#a8402e', 'โรคชุกชุม คนตายเร็ว เด็กรอดน้อย'],
+  ['ย่ำแย่', '#c8803c', 'เจ็บป่วยบ่อย โรคระบาดมาเป็นระยะ'],
+  ['พอใช้', '#c8b450', 'เจ็บป่วยตามฤดู แต่คนส่วนใหญ่รอด'],
+  ['ดี', '#6aae5a', 'น้ำสะอาด อาหารพอ หมอและยาหาได้'],
+  ['ดีเยี่ยม', '#3c9c9c', 'คนแข็งแรง อายุยืน โรคระบาดแทบไม่มี'],
+];
+const ESAN = { none: ['ไม่มีกฎ', 0, 0, 'แต่ละบ้านจัดการน้ำและขยะเอง'], basic: ['พื้นฐาน', 4, 0, 'บ่อน้ำสาธารณะ ที่ทิ้งขยะนอกเมือง และห้ามทิ้งของเสียลงน้ำดื่ม สุขภาพ +4'], strict: ['เข้มงวด', 9, 0.01, 'ท่อระบายน้ำ ตรวจตลาด และกักคนป่วยเมื่อมีโรคระบาด สุขภาพ +9 ใช้รายได้ของเมืองหนึ่งในร้อย'] };
+Object.assign(COMT, {
+  sewer: { name: 'มีประปาและท่อระบายน้ำ', well: 1, why: 'น้ำสะอาด ของเสียไม่ค้างในเมือง สุขภาพ +8' },
+  hospital: { name: 'มีโรงหมอหรือโรงพยาบาล', well: 1, att: 0.02, why: 'รักษาคนป่วยและคนเดินทาง สุขภาพ +6' },
+});
+Object.assign(RELT, {
+  ablution: { name: 'ชำระล้างร่างกาย', why: 'ล้างมือล้างเท้าก่อนพิธีและก่อนกินทุกวัน สุขภาพ +5' },
+  healers: { name: 'นักบวชผู้รักษา', why: 'ศาสนสถานรับรักษาคนป่วย สุขภาพ +4 ใช้สมุนไพรมากขึ้น', need: { herbs: 1.1 } },
+});
+Object.assign(CULT, {
+  bathhouse: { name: 'โรงอาบน้ำสาธารณะ', why: 'อาบน้ำร่วมกันเป็นกิจวัตร ใช้สบู่มากขึ้น สุขภาพ +4', need: { soap: 1.3 } },
+  rawfood: { name: 'กินดิบ', why: 'ก้อยปลา ลาบเลือด เนื้อและปลาดิบ เสี่ยงพยาธิและเชื้อโรคเมื่อมีปลาน้ำจืดหรือหมู (เบาลงในแดนหนาวที่กินปลาแช่แข็ง) แต่ได้วิตามินจากเนื้อดิบในแดนหนาวที่ขาดผักผลไม้' },
+  folkmed: { name: 'หมอพื้นบ้าน', why: 'รู้จักสมุนไพรรอบตัว สุขภาพ +4', need: { herbs: 1.15 } },
+});
+const HBEL = { ablution: 5, healers: 4, bathhouse: 4, folkmed: 4, water: 2, fasting: 1, veggie: 1 };
+let HEALTH = new Map(), HSTATE = new Map();
+function healthOf(r, k) {
+  const E = ECON, c = r.c, h = c.h != null ? c.h : hexAt(c.x, c.y), parts = []; let s = 48;
+  const add = (why, v) => { if (Math.abs(v) >= 0.5) { parts.push([why, Math.round(v * 10) / 10]); s += v; } };
+  // the ground the community works
+  let n = 0, fever = 0, dry = 0, hill = 0; const A = climEnsure();
+  for (const i of brush(h >= 0 ? h : 0, 4)) { const b = eff(i); if (isW(b)) continue; n++; if (b === 'm' || b === 'w' || b === 'j' || b === 'p') fever++; if (b === 'd' || b === 'y' || b === 'n' || b === 't') dry++; if (b === 'M') hill++; }
+  const warm = h >= 0 && !isNaN(A.h[h]) ? clamp(((A.ts[h] + A.tw[h]) / 2 - 8) / 14, 0.2, 1.2) : 1;
+  if (n) { add('ไข้ป่าจากบึง ป่าดงดิบ และนาน้ำขัง', -15 * (fever / n) * warm); add('แดนแห้งแล้งหรือหนาวจัด', -4 * dry / n); add('อากาศดีบนเนินเขา', Math.min(2, 4 * hill / n)); }
+  let water = false; if (h >= 0) { if (RV[h] === '1' || URVH.has(h)) water = true; for (let j = 0; j < 6 && !water; j++) { const v = NB[h * 6 + j]; if (v >= 0 && (eff(v) === 'L' || RV[v] === '1')) water = true; } }
+  if (water) add('มีแม่น้ำหรือทะเลสาบให้น้ำสะอาด', 3);
+  // crowding
+  const ppl = r.people, tr = comTr(c.id);
+  add('คนอยู่แออัด โรคติดต่อง่าย', -2.5 * Math.max(0, Math.log2(Math.max(1, ppl) / 5000)));
+  if (tr.includes('slum')) add('ย่านแออัด', -8);
+  // food
+  const f = typeof foodOf === 'function' ? foodOf(c.id) : null; if (f) add('อาหารของคนทั่วไป', clamp((f.low.length - 6) * 0.8, -4, 8));
+  if (E.cities[k] && E.cities[k].foodCut < 1) add('ที่ดินไม่พอเลี้ยงคน', -10 * (1 - E.cities[k].foodCut));
+  // goods and services
+  const have = cat => { const mk = E.MK && E.MK[k] && E.MK[k][cat]; if (!mk) return 0; const need = Math.max(1e-6, mk[1]); return clamp((mk[0] - mk[3] + mk[2]) / need, 0, 1.5); };
+  { const m = 10 * Math.min(1, have('medicine')) - 2, so = 6 * Math.min(1, have('soap')) - 1; add(m >= 0 ? 'ยาและตำรับยา' : 'ขาดยา', m); add(so >= 0 ? 'สบู่' : 'ขาดสบู่', so); } add('สมุนไพร', 3 * Math.min(1, have('herbs')));
+  if (tr.includes('sewer')) add('ประปาและท่อระบายน้ำ', 8); if (tr.includes('hospital')) add('โรงหมอหรือโรงพยาบาล', 6);
+  for (const o of E.cities[k] ? E.cities[k].org || [] : []) { if (o.kind === 'charity') add('องค์กรการกุศล ' + o.name, 3); else if (o.kind === 'faith') add('องค์กรศาสนา ' + o.name, 1.5); }
+  // belief
+  const b = typeof belCity === 'function' ? belCity(c.id) : null; for (const t of [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])]) if (HBEL[t]) add((RELT[t] || CULT[t]).name, HBEL[t]);
+  // law
+  const st = r.s, law = st && ESAN[st.san] ? st.san : 'none'; if (law !== 'none') add('กฎสุขอนามัยของรัฐ (' + ESAN[law][0] + ')', ESAN[law][1]);
+  if (r.raid) add('อยู่ในเขตปล้น', -4);
+  // raw food, and the cold without greens
+  const F = typeof foodYear === 'function' ? foodYear() : null, pan = f && f.pan, ban = f && f.ban || new Set();
+  const rich = t => { if (!pan || ban.has(t)) return 0; const v = pan.get(t) || 0, m = F && F.mean.get(t) || 0; return v >= Math.max(0.004, 0.2 * m) && m > 0 ? Math.min(1, v / m) : 0; };
+  const cold = warm < 0.5, greens = Math.max(rich('veg'), rich('fruit'), rich('citrus'), rich('grape'), rich('dates'));
+  const allTr = [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])], raw = allTr.includes('rawfood');
+  if (raw) {
+    const soft = law === 'strict' ? 0.5 : 1;
+    add('พยาธิใบไม้ตับจากปลาน้ำจืดดิบ', -8 * rich('fwfish') * clamp(warm, 0.25, 1.2) * soft);
+    add('เชื้อโรคจากหมูและเลือดดิบ', -4 * rich('pork') * soft);
+    if (rich('veg') && !tr.includes('sewer') && law !== 'strict') add('ผักสดล้างน้ำไม่สะอาด', law === 'basic' ? -1 : -2);
+    if (cold && greens < 0.3) add('วิตามินจากเนื้อและเครื่องในดิบในแดนไร้ผัก', 4);
+  } else if (cold && greens < 0.3 && f) add('ขาดผักผลไม้ในแดนหนาว (โรคลักปิดลักเปิด)', -3);
+  s = clamp(s, 0, 100); const lv = s < 35 ? 0 : s < 50 ? 1 : s < 65 ? 2 : s < 80 ? 3 : 4;
+  return { score: s, lv, life: Math.round(22 + 0.4 * s), plague: s < 40 ? 2 : s < 62 ? 1 : 0, parts, law };
+}
+{ const sa = socApply; socApply = function (rows) {
+  const out = sa(rows); HEALTH = new Map(); HSTATE = new Map(); if (!ECON) return out;
+  rows.forEach((r, k) => {
+    const H = healthOf(r, k); HEALTH.set(r.c.id, H); r.health = H;
+    const w = clamp((H.score - 55) / 8, -3, 3); if (Math.abs(w) >= 0.3) { r.well = clamp(r.well + w, 0, 100); if (r.wellWhy) r.wellWhy.push([w > 0 ? 'สุขภาพดี' : 'สุขภาพย่ำแย่', Math.round(w * 10) / 10]); }
+    if (H.law === 'strict') r.inc -= ESAN.strict[2] * Math.max(0, r.inc);
+    if (r.s) { const o = HSTATE.get(r.s.id) || { s: r.s, w: 0, sum: 0 }; o.w += r.people; o.sum += H.score * r.people; HSTATE.set(r.s.id, o); }
+  });
+  for (const o of HSTATE.values()) { o.score = o.w > 0 ? o.sum / o.w : 0; o.lv = o.score < 35 ? 0 : o.score < 50 ? 1 : o.score < 65 ? 2 : o.score < 80 ? 3 : 4; }
+  return out;
+}; }
+const hChip = lv => `<span class="chip0 pros" style="border-color:${HLV[lv][1]};color:${HLV[lv][1]}" title="${esc(HLV[lv][2])}">สุขภาพ${esc(HLV[lv][0])}</span>`;
+const PLAGUE = ['ต่ำ', 'ปานกลาง', 'สูง'];
+const hCity = id => { if (!HEALTH.size && ECON) ecoIncome(ecoGdp()); return HEALTH.get(id) || null; };
+const hState = id => { if (!HSTATE.size && ECON) ecoIncome(ecoGdp()); return HSTATE.get(id) || null; };
+{ const sc = stateChips; stateChips = function (s, cnt) { const p = hState(s.id); return sc(s, cnt) + (p ? hChip(p.lv) : ''); }; }
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const H = hCity(c.id); return px(c, E) + (H ? `<div class="m">สุขภาพ: <b style="color:${HLV[H.lv][1]}">${esc(HLV[H.lv][0])}</b> · อายุขัยราว ${H.life} ปี</div>` : ''); }; }
+{
+  const anchor = $('cfPros'); if (anchor && !$('cfHealth')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfHealth'; anchor.insertAdjacentElement('afterend', d); }
+  const fill = () => { const box = $('cfHealth'); if (!box) return; const H = sel ? hCity(sel) : null; if (!H) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
+    const pos = H.parts.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), neg = H.parts.filter(x => x[1] < 0).sort((a, b) => a[1] - b[1]);
+    box.innerHTML = `<div class="tr"><b>สุขภาพและสุขอนามัย</b> ${hChip(H.lv)} <small>คะแนน ${Math.round(H.score)} จาก 100 · อายุขัยเฉลี่ยราว ${H.life} ปี · เสี่ยงโรคระบาด${PLAGUE[H.plague]}</small></div>`
+      + (pos.length ? `<div class="tr w">ช่วย: ${pos.slice(0, 5).map(([w, v]) => `${esc(w)} +${v}`).join(' · ')}</div>` : '') + (neg.length ? `<div class="tr w">ซ้ำเติม: ${neg.slice(0, 5).map(([w, v]) => `${esc(w)} ${v}`).join(' · ')}</div>` : ''); };
+  const rf = refreshForm; refreshForm = function () { rf(); fill(); };
+  const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
+}
+// the state's law, beside its raiding in the card
+{ const rs = raidStateHTML; raidStateHTML = function (s) { const dis = editable ? '' : ' disabled', cur = ESAN[s.san] ? s.san : 'none', H = hState(s.id);
+  return rs(s) + `<label class="ef"><span>กฎสุขอนามัยของเมือง</span><select data-f="ssan"${dis}>${Object.entries(ESAN).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label><div class="tr w">${esc(ESAN[cur][3])}${H ? ` · สุขภาพเฉลี่ยของรัฐ ${Math.round(H.score)} (${esc(HLV[H.lv][0])})` : ''}</div>`; }; }
+$('ecobody').addEventListener('change', e => { const el = e.target; if (!editable || el.dataset.f !== 'ssan') return; const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ESAN[el.value]) return; if (el.value === 'none') delete s.san; else s.san = el.value; ecoChanged(false); ecoRender(); });
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && ESAN[r.san] && r.san !== 'none') s.san = r.san; } }; }
+{ const g = ecoGdpHTML; ecoGdpHTML = function () { return g() + healthGdpHTML(); }; }
+function healthGdpHTML() {
+  if (!ECON) return ''; ecoIncome(ecoGdp()); if (!HEALTH.size) return ''; const cnt = [0, 0, 0, 0, 0]; let ls = 0, lw = 0; for (const [id, H] of HEALTH) { cnt[H.lv]++; } for (const r of ecoGdp()) { const H = HEALTH.get(r.c.id); if (H) { ls += H.life * r.people; lw += r.people; } }
+  const st = [...HSTATE.values()].sort((a, b) => b.score - a.score);
+  return `<h4>สุขภาพและสุขอนามัย</h4><div class="tr w">ชุมชนแต่ละระดับ: ${HLV.map((x, t) => `${hChip(t)} ${cnt[t]}`).join(' ')}</div>${lw ? `<div class="tr w">อายุขัยเฉลี่ยทั้งแผนที่ราว ${Math.round(ls / lw)} ปี</div>` : ''}`
+    + st.map(o => `<div class="tr"><i class="sdot" style="background:${o.s.color}"></i><a href="#" data-sopen="${o.s.id}">${esc(o.s.name)}</a> ${hChip(o.lv)} <small>คะแนน ${Math.round(o.score)}</small></div>`).join('')
+    + `<p class="note">สุขภาพคิดจากภูมิประเทศรอบชุมชน (บึง ป่าดงดิบ และนาน้ำขังเสี่ยงไข้ป่า) น้ำสะอาด ความแออัด อาหาร ยา สบู่ และสมุนไพรที่หาได้ ประปา โรงหมอ องค์กรการกุศล ความเชื่อ และกฎสุขอนามัยของรัฐ สุขภาพดีทำให้ความเป็นอยู่ดีขึ้น และนับรวมในความเจริญรุ่งเรือง</p>`;
+}
+
+// ---------- the timeline: a span of years, edits dated by year, and an economy carried from year to year (v0.23.0) ----------
+// The owner asked (28 Nov 2026) for a span of years the user sets, the map's data changed year by year, and a year shown as
+// it stood when the slider reaches it; with it, three things the single year could not hold: works that grow where prices
+// pay (supply answering price), stores held back or let go as prices move (hoarding), and money with its price level
+// (inflation). He chose: an edit made in a year holds from that year on until another edit changes it; only the edits are
+// kept, never a copy of each year; the economy keeps a resting point every ten years and reuses the roads when the map
+// stands still; and the years are worked out one at a time with the page still answering. Money comes from precious metal
+// dug and coined, and from states that print when they spend more than they take in.
+//
+// The record: base, the whole map as it stood in the first year (every document the map saves), and keys, year → for each
+// document the difference from the year before, in the room's own form of a difference (net.js): letter by letter for the
+// terrain and the land of states, thing by thing for lists with an id, key by key for plain objects. A year's map is the base
+// with every difference up to that year laid on in order; an edit made in a year is that year's difference, worked out
+// against the year before, so what later years changed still lies on top of it.
+const SYNCF = MME.sync || null;
+// In a room (the owner asked, 28 Nov 2026): the owner of the map alone turns the timeline on or off, sets its span, moves the
+// year and writes the record. A friend sees the year and the bar, edits the map of that year as always, and the owner's page
+// files every edit it takes in, a friend's as well as its own, so two people editing one year never overwrite each other's
+// record. Before the year moves the owner asks the room to send what it has not yet sent, and waits for the answers (two
+// seconds at most, on a poor line up to six): an edit made in one year does not land in the next.
+const tlGuest = () => !!(ENV.room && ENV.room.role && ENV.room.role !== 'host');
+const TLDOCS = () => [...Object.keys(DOCS), 'economy', 'climate'];
+let TL = { on: false, from: 1000, to: 1100, cur: 1000, base: null, keys: {} };
+let tlLoaded = false, tlDirty = false, tlSaving = false, tlT = 0, tlBusy = 0, tlRecT = 0, tlFoldC = null;
+const tlJ = v => JSON.stringify(v === undefined ? null : v);
+const tlClone = v => v == null ? null : JSON.parse(JSON.stringify(v));
+function tlNow() { const o = {}; for (const k of Object.keys(DOCS)) o[k] = tlClone(serial(k)); o.economy = tlClone(ecoSerial()); o.climate = tlClone(clSerial()); return o; }
+const tlYears = () => Object.keys(TL.keys).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+function tlApply(s, p) { const o = { ...s }; for (const k in p) if (SYNCF) o[k] = SYNCF.patch(k, s[k], p[k]); return o; }
+function tlDiff(a, b) { const p = {}; for (const k of TLDOCS()) { if (tlJ(a[k]) === tlJ(b[k])) continue; const d = SYNCF.diff(k, a[k], b[k]); if (!SYNCF.empty(d)) p[k] = d; } return p; }
+function tlFold(y, before) {                       // the map as it stood in year y (before: without that year's own edits)
+  if (!TL.base) return null;
+  const key = y + (before ? 'b' : '');
+  if (tlFoldC && tlFoldC.key === key) return tlFoldC.s;
+  let s = TL.base; for (const yy of tlYears()) { if (yy > y || (before && yy === y)) break; s = tlApply(s, TL.keys[yy]); }
+  tlFoldC = { key, s }; return s;
+}
+// ---- keeping the record ----
+// keys travel as ks, one entry per year and document ('1010|economy'), so a room sends again only the piece that changed
+const tlSerial = () => { const ks = {}; for (const [y, p] of Object.entries(TL.keys)) for (const [k, d] of Object.entries(p)) ks[y + '|' + k] = d; return { v: 2, on: TL.on, from: TL.from, to: TL.to, cur: TL.cur, base: TL.base, ks }; };
+function tlLoad(b) {
+  b = b && typeof b === 'object' ? b : {};
+  const yr = (v, d) => Number.isFinite(+v) ? Math.round(clamp(+v, -99999, 99999)) : d;
+  TL.on = !!b.on && !!b.base; TL.from = yr(b.from, 1000); TL.to = Math.max(TL.from + 1, yr(b.to, TL.from + 100)); TL.cur = clamp(yr(b.cur, TL.from), TL.from, TL.to);
+  const old = { from: TL.from, base: TL.base, keys: TL.keys };
+  TL.base = b.base && typeof b.base === 'object' ? b.base : null; TL.keys = {};
+  for (const [y, p] of Object.entries(b.keys || {})) if (Number.isFinite(+y) && p && typeof p === 'object') TL.keys[Math.round(+y)] = p;   // as v1 kept them
+  for (const [yk, d] of Object.entries(b.ks || {})) { const [y, k] = yk.split('|'); if (!Number.isFinite(+y) || !k || !d || typeof d !== 'object') continue; (TL.keys[Math.round(+y)] || (TL.keys[Math.round(+y)] = {}))[k] = d; }
+  tlFoldC = null;
+  // what was worked out stays good up to the first year whose record changed (a friend's page hears every record the owner writes)
+  if (old.from !== TL.from || tlJ(old.base) !== tlJ(TL.base)) SIMK.clear();
+  else { const ys = new Set([...Object.keys(old.keys), ...Object.keys(TL.keys)]); let first = Infinity; for (const y of ys) if (tlJ(old.keys[y]) !== tlJ(TL.keys[y])) first = Math.min(first, +y); if (first < Infinity) simForget(first); }
+}
+async function tlSaveNow() { if (!ENV.db || !tlLoaded || !tlDirty || tlSaving || tlGuest()) return; if (simBusy()) { clearTimeout(tlT); tlT = setTimeout(tlSaveNow, 400); return; } tlSaving = true; tlDirty = false; try { await ENV.db.doc('map/timeline').set(tlSerial()); } catch (err) { tlDirty = true; } tlSaving = false; if (tlDirty) tlSaveNow(); }
+function tlChanged() { tlDirty = true; clearTimeout(tlT); tlT = setTimeout(tlSaveNow, ENV.saveDelay || 500); tlRender(); }
+if (ENV.db) ENV.db.doc('map/timeline').onSnapshot(s => {
+  if (tlLoaded && (tlDirty || tlSaving)) return false;
+  if (simBusy()) return false;                       // taken once the years in between are done
+  const had = tlLoaded, was = TL.cur, on0 = TL.on; tlLoaded = true; tlLoad(s && s.exists ? s.data() : null);
+  if (had && tlGuest() && (TL.cur !== was || TL.on !== on0)) tlFollow();   // the owner moved the year: the map of it comes as the owner's edits do
+  tlRender(); return true;
+}); else tlLoaded = true;
+// every edit, of the ground or the economy or the climate, is the current year's: worked out a moment after it settles
+function tlTouch() { if (!TL.on || tlBusy || !TL.base || tlGuest()) return; clearTimeout(tlRecT); tlRecT = setTimeout(tlRecord, 600); }
+function tlRecord() {
+  clearTimeout(tlRecT); tlRecT = 0; if (!TL.on || tlBusy || !TL.base || !SYNCF || tlGuest() || simBusy()) return;
+  const now = tlNow(), prev = tlFold(TL.cur, true), d = tlDiff(prev, now);   // the first year too keeps its edits apart: the start is written once
+  if (Object.keys(d).length) TL.keys[TL.cur] = d; else delete TL.keys[TL.cur];
+  tlFoldC = null; simForget(TL.cur); tlChanged();
+}
+{ const st = settle; settle = function (fx) { st(fx); tlTouch(); }; }
+{ const ec = ecoChanged; ecoChanged = function (t) { ec(t); tlTouch(); }; }
+{ const cc = clChanged; clChanged = function () { cc(); tlTouch(); }; }
+for (const k of ['eco', 'clim']) { const S = SIDE[k], ld = S.load; S.load = b => { ld(b); tlTouch(); }; }
+// what the room brings in is filed too, on the owner's page: a friend's edits come as documents, not as strokes
+{ const al = afterLoad; afterLoad = function (k) { al(k); tlTouch(); }; }
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); tlTouch(); }; }
+{ const ld = clLoad; clLoad = function (b) { ld(b); tlTouch(); }; }
+// ---- showing a year ----
+let tlQuiet = false;                              // while the years in between are worked out: no drawing, no saving, no rebuild
+function tlLoadState(S, live) {
+  live = live || tlNow(); tlBusy++;
+  try {
+    for (const k of Object.keys(DOCS)) if (tlJ(S[k]) !== tlJ(live[k])) { loadDoc(k, tlClone(S[k])); afterLoad(k); if (!tlQuiet) scheduleSave(k); }
+    if (tlJ(S.economy) !== tlJ(live.economy)) { ecoLoad(tlClone(S.economy)); if (!tlQuiet) { ecoDirty = true; clearTimeout(ecoT); ecoT = setTimeout(ecoSaveNow, 300); } }
+    if (tlJ(S.climate) !== tlJ(live.climate)) { clLoad(tlClone(S.climate)); CL_DIRTY = true; CL_BK = null; if (!tlQuiet) { clDirty = true; clearTimeout(clT); clT = setTimeout(clSaveNow, 300); } }
+  } finally { tlBusy--; }
+}
+let tlMoving = false;
+async function tlShow(y) {                         // move to a year: its map at once, its economy as the years before it allow
+  if (!TL.on || !TL.base || tlGuest() || tlMoving) return;
+  y = clamp(Math.round(y), TL.from, TL.to);
+  if (simRun && simRun.y !== y) simStop(true);
+  if (ENV.room && ENV.room.hold) { tlMoving = true; tlRender(); try { await ENV.room.hold(6000); } catch (err) { /* the room answers or not: six seconds at most */ } tlMoving = false; }
+  if (tlRecT) tlRecord();
+  const S = tlFold(y); tlLoadState(S);
+  TL.cur = y; simSkip = null; tlClearSteps(); tlChanged();
+  // the year's map goes out at once, before any run through the years: a friend then edits the year shown, and the owner's later
+  // saves never carry an older year over a friend's edit
+  try { await tlFlush(); } catch (err) { console.error(err); }
+  scheduleEcon(60); ecoRender(); renderClimCard(); requestDraw();
+}
+async function tlFlush() {
+  for (const k of Object.keys(DOCS)) { clearTimeout(saveT[k]); if (dirty[k] && !saving[k]) await save(k); }
+  await ecoFlush(); clearTimeout(clT); await clSaveNow(); clearTimeout(tlT); await tlSaveNow();
+}
+function tlClearSteps() { undoS.length = 0; redoS.length = 0; updateHistory(); for (const k of ['eco', 'clim']) if (SIDE[k]) sideSeen(k); }
+// a friend's page: the owner moved the year (or turned the timeline on or off); the map arrives as the owner's edits
+function tlFollow() { if (simRun) simStop(true); simSkip = null; tlClearSteps(); tlHoldOff(); scheduleEcon(60); ecoRender(); requestDraw(); }
+// a friend's page, asked by the owner to send what it has: the map waits a moment, then the year moves
+let tlHoldT = 0;
+function tlHoldOn() { tlVeil.hidden = false; tlVeil.innerHTML = '<div class="tlvbox"><b>เจ้าของแผนที่กำลังเปลี่ยนปี</b><span>รอสักครู่ กำลังส่งงานที่แก้ไว้ให้เจ้าของ</span></div>'; clearTimeout(tlHoldT); tlHoldT = setTimeout(tlHoldOff, 15000); }   // until the owner's new year arrives (tlFollow), fifteen seconds at most
+function tlHoldOff() { clearTimeout(tlHoldT); tlHoldT = 0; if (!simRun || !simRun.load) tlVeil.hidden = true; }
+// ---- the economy carried from year to year ----
+// What a year hands the next (Claude's numbers, each in the numbers tab under หลายปี):
+//   works     a city's output of a class grows by a share of how far its price stood above the base (simGrow), and shrinks
+//             where it stood below, at most 8% a year up and 6% down; between half and twice what the ground gives, and no more
+//             than 1.35 times for what the fields and the herds give, since the land is what it is. Workshops the same way.
+//   stores    what a city could not sell goes into store, and spoils: food fast (a third of the meat and fish kept, four
+//             fifths of the grain), metal and cloth slowly. Each year a share of the store comes to market: half, less when
+//             the price has been rising (simHoard: a merchant holds back for a dearer year), more when it has been falling.
+//             A store holds no more than two years of the city's own need.
+//   money     each state starts with as much money as a year of its output. Half the worth of the precious metal it digs is
+//             coined (simMint), a share of its trade surplus comes in as coin and its deficit goes out (simSpecie), and a state
+//             that prints spends what its treasury lacks in new money (simPrint). Its price level follows money over output,
+//             halfway each year; inflation is the change. Inflation past 5% a year costs well-being (up to 8), deflation past
+//             5% costs less (up to 4).
+Object.assign(ETUNE, {
+  simGrow: [0.15, 0, 1, 0.01, 'การผลิตโตปีละเท่านี้ของส่วนที่ราคาเกินราคาฐาน (และหดเมื่อราคาต่ำ)', 'หลายปี'],
+  simHoard: [0.8, 0, 3, 0.05, 'พ่อค้ากักของเมื่อราคากำลังขึ้น: ยิ่งสูงยิ่งกักมาก', 'หลายปี'],
+  simMint: [0.5, 0, 1, 0.05, 'ส่วนของมูลค่าโลหะมีค่าที่ขุดได้ที่กลายเป็นเหรียญ', 'หลายปี'],
+  simSpecie: [0.3, 0, 1, 0.05, 'ส่วนของดุลการค้าที่ไหลเข้าออกเป็นเหรียญ', 'หลายปี'],
+  simPrint: [1, 0, 2, 0.05, 'รัฐที่พิมพ์เงินพิมพ์เท่านี้ของเงินที่คลังขาด', 'หลายปี'],
+});
+const SIMKEEP = { grain: 0.8, protein: 0.35, salt: 0.95, herbs: 0.7, livestock: 0.8, food: 0.75, drink: 0.85, feed: 0.7, fert: 0.9 };
+const SIMLAND = new Set(['grain', 'protein', 'livestock']);
+const EPRINT = { auto: ['ตามระบอบ', null], never: ['ไม่พิมพ์', 0], deficit: ['พิมพ์เมื่อขาดดุล', 1] };
+const PRINTGOV = new Set(['absmon', 'empire', 'junta', 'khanate', 'theocracy']);
+const simPrints = s => !s ? 0 : EPRINT[s.print] && s.print !== 'auto' ? EPRINT[s.print][1] : PRINTGOV.has(s.gov) ? 1 : 0;
+let SIMC = null, simLag = null;
+const simBusy = () => !!(simRun && simRun.load);      // loading the maps of other years: saving and taking the room's documents wait                    // simLag: last year's answers of the states, for a year on the way (29g)                                   // what the year being worked out was handed
+const SIMK = new Map();                            // year → what that year was handed: every tenth year, and the latest
+const simNeutral = y => ({ y, cap: {}, capM: {}, stock: {}, rf: {}, lp: {}, money: {} });
+function simForget(y) { for (const k of [...SIMK.keys()]) if (k > y) SIMK.delete(k); }
+const simRound = v => Math.round(v * 1000) / 1000;
+// the year's goods: the works as grown, and what the stores let go
+{ const sr = socRich; socRich = function (cities, prod) {
+  const C = TL.on ? SIMC : null;
+  if (C) cities.forEach((c, k) => {
+    const cap = C.cap[c.id], st = C.stock[c.id], rf = C.rf[c.id] || {};
+    if (cap) for (const [id, v] of [...prod[k]]) { const f = cap[catOf(id)]; if (f && ERAW.includes(catOf(id))) prod[k].set(id, v * f); }
+    if (st) for (const [cat, q] of Object.entries(st)) { const r = q * (rf[cat] != null ? rf[cat] : 0.5); if (r > 0.01 && ECAT[cat]) prod[k].set(cat + ':stock', r); }
+  });
+  return sr(cities, prod);
+}; }
+{ const sm = socMake; socMake = function (c, m) { const v = sm(c, m), C = TL.on ? SIMC : null, f = C && C.capM[c.id] && C.capM[c.id][m]; return f ? v * f : v; }; }
+function simAdvance(C, E) {
+  const N = simNeutral(C.y + 1), rows = ecoIncome(ecoGdp()), per = ECO.central.per;
+  E.cities.forEach((c, k) => {
+    const id = c.id, cap0 = C.cap[id] || {}, capM0 = C.capM[id] || {}, st0 = C.stock[id] || {}, rf0 = C.rf[id] || {}, lp0 = C.lp[id] || {};
+    const cap = {}, capM = {}, stock = {}, rf = {}, lp = {};
+    const grow = (f0, p, lim) => clamp((f0 || 1) * (1 + clamp(TU('simGrow') * (p - 1), -0.06, 0.08)), 0.5, lim);
+    for (const cat of ECATS) {
+      const mk = E.MK[k][cat]; if (!mk || ECAT[cat].people) continue; const p = E.P1[k][cat] || 1; lp[cat] = simRound(p);
+      if (ECAT[cat].made) { if (E.plan[k][cat] > 0) { const f = grow(capM0[cat], p, 2); if (Math.abs(f - 1) > 0.004) capM[cat] = simRound(f); } }
+      else if (mk[0] - (st0[cat] || 0) > 0.01) { const f = grow(cap0[cat], p, SIMLAND.has(cat) ? 1.35 : 2); if (Math.abs(f - 1) > 0.004) cap[cat] = simRound(f); }
+      // the store: what was held back, and what did not sell, less what spoiled
+      const held = (st0[cat] || 0) * (1 - (rf0[cat] != null ? rf0[cat] : 0.5));
+      let unsold = 0; for (const [gid, x] of E.left[k]) if (x > 0 && catOf(gid) === cat) unsold += x;
+      const s = Math.min(2 * (mk[1] || 0) + 0.5, (held + unsold) * (SIMKEEP[cat] != null ? SIMKEEP[cat] : 0.9));
+      if (s > 0.02) { stock[cat] = simRound(s); const p0 = lp0[cat] || p; rf[cat] = simRound(clamp(0.5 - TU('simHoard') * (p - p0) / Math.max(0.5, p0), 0.1, 0.9)); }
+    }
+    if (Object.keys(cap).length) N.cap[id] = cap; if (Object.keys(capM).length) N.capM[id] = capM; if (Object.keys(stock).length) { N.stock[id] = stock; N.rf[id] = rf; } N.lp[id] = lp;
+  });
+  // money: each state's
+  const by = new Map(); rows.forEach((r, k) => { if (!r.s) return; const o = by.get(r.s.id) || { s: r.s, y: 0, metal: 0 }; o.y += r.gdp; const mk = E.MK[k].rare; if (mk) o.metal += mk[0] * (E.P1[k].rare || 1) * ECAT.rare.v * catPV(E, k, 'rare') * per; by.set(r.s.id, o); });
+  for (const [sid, o] of by) {
+    const m0 = C.money[sid], b = SOC && SOC.books ? SOC.books.get(sid) : null, F = typeof FISC !== 'undefined' && FISC.st ? FISC.st.get(sid) : null;
+    const M = m0 ? m0.M : o.y, M0 = m0 ? m0.M0 : o.y, Y0 = m0 ? m0.Y0 : o.y, L = m0 ? m0.L : 1;
+    const mint = TU('simMint') * o.metal, specie = TU('simSpecie') * (b ? b.net || 0 : 0), print = simPrints(o.s) * TU('simPrint') * Math.max(0, -(F ? F.treasury || 0 : 0));
+    const M1 = Math.max(0.2 * M0, M + mint + specie + print), Lt = (M1 / Math.max(1e-9, M0)) / (Math.max(1e-9, o.y) / Math.max(1e-9, Y0)), L1 = clamp(L + 0.5 * (Lt - L), 0.05, 1e6);
+    N.money[sid] = { M: M1, M0, Y0, L: L1, infl: L1 / L - 1, mint, specie, print, y: o.y };
+  }
+  return N;
+}
+// inflation is felt
+{ const sa = socApply; socApply = function (rows) {
+  const out = sa(rows); const C = TL.on ? SIMC : null; if (!C) return out;
+  for (const r of rows) { const m = r.s && C.money[r.s.id]; if (!m || !m.infl) continue; const i = m.infl, w = i > 0.05 ? -Math.min(8, 40 * (i - 0.05)) : i < -0.05 ? -Math.min(4, 20 * (-i - 0.05)) : 0;
+    if (w) { r.well = clamp(r.well + w, 0, 100); if (r.wellWhy) r.wellWhy.push([i > 0 ? 'เงินเฟ้อ' : 'เงินฝืด', Math.round(w * 10) / 10]); } }
+  return out;
+}; }
+// the years in between, one at a time, the page answering between them; the map drawn and saved only at the end
+let simRun = null;
+{ const ec = econCompute; econCompute = function () {
+  if (!TL.on || !TL.base || tlQuiet) return ec();
+  const y = TL.cur, C = SIMK.get(y) || (y === TL.from ? simNeutral(y) : null);
+  if (C) { SIMC = C; const E = ec(); try { const nx = simAdvance(C, E); SIMK.set(y, C); if (!SIMK.has(y + 1)) SIMK.set(y + 1, nx); E.sim = { C, next: nx }; } catch (err) { console.error('years', err); } return E; }
+  if (simSkip === y) { let t0 = TL.from; for (const k of SIMK.keys()) if (k <= y && k > t0) t0 = k; SIMC = SIMK.get(t0) || simNeutral(TL.from); return ec(); }
+  simStart(y); return ECON || ec();
+}; }
+let simSkip = null;
+function simStart(y) {
+  if (simRun && simRun.y === y) return; if (simRun) simRun.stop = true;
+  let t0 = TL.from; for (const k of SIMK.keys()) if (k <= y && k > t0) t0 = k;
+  // the map differs on the way: the run loads it, so the page waits. A friend's page never does: it works the years in between on
+  // the map it holds, so it never stops to wait and never holds back a friend's edit; its carried numbers may differ a little
+  const load = !tlGuest() && tlYears().some(k => k > t0 && k <= y);
+  const R = simRun = { y, t: t0, C: SIMK.get(t0) || simNeutral(TL.from), stop: false, n: y - t0, kn: -1, load, live0: load ? tlNow() : null }; tlRender();
+  const step = () => {
+    if (R.stop || simRun !== R) return;
+    if (R.t >= y) { simEnd(R); return; }
+    tlQuiet = true; if (R.load) rebuildQ = rebuildQ || -1;
+    const t0 = performance.now();
+    try { const kn = tlYears().filter(yy => yy <= R.t).length; if (R.load && kn !== R.kn) { tlLoadState(tlFold(R.t)); R.kn = kn; }   // the map changes only in a year with edits
+      SIMC = R.C; simLag = { pol: R.lag && R.lag.pol, fx: R.lag && R.lag.fx, lab: R.lag && R.lag.lab }; const ta = performance.now(), E = econCompute(), tb = performance.now(); R.lag = simLag.next; simLag = null; R.C = simAdvance(R.C, E); (TL.ms2 || (TL.ms2 = [])).push([Math.round(tb - ta), Math.round(performance.now() - tb)]); R.t++; if ((R.t - TL.from) % 10 === 0) SIMK.set(R.t, R.C); }
+    catch (err) { console.error('years', err); R.stop = true; }
+    finally { tlQuiet = false; simLag = null; }
+    (TL.ms || (TL.ms = [])).push(Math.round(performance.now() - t0)); if (TL.ms.length > 50) TL.ms.shift();
+    tlRender(); setTimeout(step, 0);
+  };
+  setTimeout(step, 30);
+}
+const tlVeil = document.createElement('div'); tlVeil.className = 'tlveil'; tlVeil.hidden = true; document.body.appendChild(tlVeil);
+tlVeil.addEventListener('click', e => { if (!e.target.closest('[data-tl="stop"]') || !simRun) return; simStop(); });
+function simRestore(R) {                             // the page as it was before the run, to the letter: nothing to save, nothing sent
+  if (!R.load) return; tlQuiet = true; try { tlLoadState(R.live0); } finally { tlQuiet = false; }
+  if (rebuildQ === -1) rebuildQ = 0; rebuildAll();
+}
+function simStop(quiet) { const R = simRun; if (!R) return; R.stop = true; simRun = null; if (!quiet) simSkip = R.y; tlQuiet = false; simRestore(R); if (!quiet) scheduleEcon(20); requestDraw(); tlRender(); }
+{ const d = draw; draw = function () { if (simBusy()) return; return d.apply(this, arguments); }; }
+// saves wait while another year's map is loaded; so do the room's documents (the store hands them again until they are taken)
+{ const sv = save; save = function (k) { if (simBusy()) { clearTimeout(saveT[k]); saveT[k] = setTimeout(() => save(k), 400); return; } return sv(k); }; }
+{ const es = ecoSaveNow; ecoSaveNow = function () { if (simBusy()) { clearTimeout(ecoT); ecoT = setTimeout(ecoSaveNow, 400); return; } return es(); }; }
+{ const cs = clSaveNow; clSaveNow = function () { if (simBusy()) { clearTimeout(clT); clT = setTimeout(clSaveNow, 400); return; } return cs(); }; }
+{ const os = onSnap; onSnap = function (k, snap) { if (simBusy()) return false; return os(k, snap); }; }
+function simEnd(R) {
+  SIMK.set(R.y, R.C); simRun = null;
+  simRestore(R);                                     // the year asked for, as the page held it
+  clearTimeout(econTimer); econDirty = false;
+  try { econCompute(); } catch (err) { console.error(err); }
+  tprev = null; requestDraw(); renderTradeCard(); renderClimCard(); ecoRender(); tlRender();
+}
+// the roads and the lines between cities, again for every year the map does not change under them
+{ const en = eNetwork; let memo = null;
+  eNetwork = function (cities) {
+    if (!TL.on || !simRun) { memo = null; return en(cities); }
+    const key = tlJ([TLDOCS().filter(k => k !== 'economy' && k !== 'climate').map(k => tlJ(serial(k))), ECO.cells.join(''), ECO.states.map(s => [s.id, s.rel, s.sys]), cities.map(c => c.id + ':' + c.h)]);
+    let h = 2166136261; for (let i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619); }
+    if (memo && memo.h === h) return memo.links.map(L => ({ ...L }));
+    const links = en(cities); memo = { h, links: links.map(L => ({ ...L })) }; return links;
+  };
+}
+// ---- the bar: the year, the slider, the span ----
+const tlEl = document.createElement('div'); tlEl.className = 'tlbar'; tlEl.id = 'tlbar';
+$('mapbox').appendChild(tlEl);
+for (const ev of ['pointerdown', 'wheel', 'click', 'keydown']) tlEl.addEventListener(ev, e => e.stopPropagation());
+let tlOpen = false, tlMini = (() => { try { return localStorage.getItem('mme-tlmini') === '1'; } catch (err) { return false; } })();   // folded to the year alone (the owner: the bar must not hide the map)
+function tlRender() {
+  if (!tlEl) return; const ed = editable;
+  if (!TL.on) { tlEl.innerHTML = ed && !tlGuest() ? `<button type="button" class="tlon" data-tl="on" title="เปิดช่วงปี: แก้แผนที่เป็นรายปี และคิดเศรษฐกิจต่อเนื่องหลายปี">ไทม์ไลน์</button>` : ''; tlEl.classList.remove('open'); tlPlace(); return; }
+  if (tlGuest()) { tlEl.classList.remove('open'); tlEl.classList.add('mini'); tlEl.innerHTML = `<div class="tlrow" title="เจ้าของแผนที่เป็นคนเลื่อนปี"><b class="tlyear">ปี ${TL.cur}</b><small class="tlwho">เจ้าของแผนที่เลื่อนปี</small></div>${simRun && !simRun.load ? `<span class="tlbusy">กำลังคิดเศรษฐกิจปี ${simRun.t}</span>` : ''}`; tlPlace(); return; }
+  const ys = tlYears().filter(y => y >= TL.from && y <= TL.to), span = Math.max(1, TL.to - TL.from), pct = y => (100 * (y - TL.from) / span).toFixed(2);
+  if (!tlHoldT) tlVeil.hidden = !(simRun && simRun.load); if (simRun && simRun.load) { const n = Math.max(1, simRun.n), d = simRun.y - simRun.t; tlVeil.innerHTML = `<div class="tlvbox"><b>กำลังคิดเศรษฐกิจปี ${simRun.t}</b><span>อีก ${d} ปีจะถึงปี ${simRun.y}</span><i style="--p:${(100 * (n - d) / n).toFixed(0)}%"></i><button type="button" class="btn" data-tl="stop">หยุดไว้ที่ปีนี้</button><small>เศรษฐกิจของแต่ละปีต่อจากปีก่อนหน้า ระบบเก็บจุดพักทุก 10 ปี ครั้งหน้าที่ย้อนมาจะเร็วขึ้น</small></div>`; }
+  const busy = simRun && !simRun.load ? `<span class="tlbusy">กำลังคิดเศรษฐกิจปี ${simRun.t} (ถึงปี ${simRun.y}) <button type="button" data-tl="stop">หยุด</button></span>` : tlMoving ? '<span class="tlbusy">รอแขกในห้องส่งงานที่ค้าง</span>' : '';
+  const mini = tlMini || tlAuto; tlEl.classList.toggle('open', tlOpen); tlEl.classList.toggle('mini', mini);
+  if (mini) { tlEl.innerHTML = `<div class="tlrow"><button type="button" data-tl="prev" title="ปีก่อน"${TL.cur <= TL.from ? ' disabled' : ''}>◀</button><b class="tlyear" title="ปีที่แสดง">ปี ${TL.cur}</b><button type="button" data-tl="next" title="ปีถัดไป"${TL.cur >= TL.to ? ' disabled' : ''}>▶</button>${tlAuto ? '' : '<button type="button" data-tl="mini" title="กางแถบไทม์ไลน์">⇔</button>'}</div>`; tlPlace(); return; }
+  tlEl.innerHTML = `<div class="tlrow"><button type="button" data-tl="prev" title="ปีก่อน"${TL.cur <= TL.from ? ' disabled' : ''}>◀</button><b class="tlyear" title="ปีที่แสดง">ปี ${TL.cur}</b><button type="button" data-tl="next" title="ปีถัดไป"${TL.cur >= TL.to ? ' disabled' : ''}>▶</button>`
+    + `<div class="tltrack"><input type="range" data-tl="year" min="${TL.from}" max="${TL.to}" step="1" value="${TL.cur}" aria-label="ปี">${ys.map(y => `<i class="tlkey" style="left:${pct(y)}%" title="ปี ${y} มีการแก้"></i>`).join('')}</div>`
+    + `<button type="button" data-tl="set" title="ตั้งช่วงปี"${tlOpen ? ' aria-pressed="true"' : ''}>⚙</button><button type="button" data-tl="mini" title="พับแถบให้เหลือแค่ปี">–</button></div>${busy}`
+    + (tlOpen ? `<div class="tlset"><label>ปีแรก <input type="number" data-tl="from" value="${TL.from}" step="1"${ed ? '' : ' disabled'}></label><label>ปีสุดท้าย <input type="number" data-tl="to" value="${TL.to}" step="1"${ed ? '' : ' disabled'}></label>`
+      + `<span class="tlnote">ปีที่มีการแก้ ${ys.length} ปี · การแก้ในปีหนึ่งมีผลตั้งแต่ปีนั้นไปจนกว่าจะแก้อีก · เศรษฐกิจเก็บจุดพักทุก 10 ปี</span>`
+      + (ed ? `<button type="button" data-tl="off" class="warn">ปิดไทม์ไลน์</button>` : '') + `</div>` : '');
+  tlPlace();
+}
+// the bar keeps out of the way (the owner, 28 Nov 2026: it must not hide the map or any other control). It takes the widest free
+// stretch along the bottom of the map between whatever sits there (the scale bar, the world line, the game look's bar, the
+// minimap, a docked panel, the zoom buttons); in a narrow stretch it folds to the year alone; with no room at all it rises
+// above them.
+let tlAuto = false, tlPlaceT = 0;
+function tlPlace() {
+  const mb = $('mapbox').getBoundingClientRect(); if (!mb.width) return;
+  const vis = el => { if (!el || el === tlEl || tlEl.contains(el) || el.hidden) return false; const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0; };
+  const band = 40, all = [...document.querySelectorAll('#scalebar, .worldline, .hud, .minimap, .minitog, .hotbar, .keyhint, #mapbox .zoom, #mapbox .keyspanel, #mapscreen aside, #vtag, #tuChip')].filter(vis).map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  const low = all.filter(r => r.bottom > mb.bottom - band && r.top < mb.bottom && r.right > mb.left && r.left < mb.right);
+  const L = mb.left + 8, Rr = mb.right - 8, cuts = low.map(r => [Math.max(L, r.left - 6), Math.min(Rr, r.right + 6)]).sort((a, b) => a[0] - b[0]);
+  const free = []; let x = L; for (const [a, b] of cuts) { if (a > x) free.push([x, a]); x = Math.max(x, b); } if (Rr > x) free.push([x, Rr]);
+  const mid = (mb.left + mb.right) / 2, best = free.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]) || Math.abs((p[0] + p[1]) / 2 - mid) - Math.abs((q[0] + q[1]) / 2 - mid))[0];
+  const room = best ? best[1] - best[0] : 0, wantMini = room < 240, auto = wantMini && !tlMini && TL.on;
+  if (auto !== tlAuto) { tlAuto = auto; tlRender(); return; }
+  let bottom = 10, w = Math.min(400, room - 4), cx = best ? (best[0] + best[1]) / 2 : mid;
+  const need = tlMini || tlAuto || !TL.on ? 130 : 240;
+  if (room < need) { const top = Math.min(...low.map(r => r.top)); bottom = Math.max(10, mb.bottom - top + 6); w = 400; cx = mid; }
+  tlEl.style.width = (tlMini || tlAuto || !TL.on) ? 'auto' : Math.max(230, w) + 'px';
+  tlEl.style.bottom = bottom + 'px'; tlEl.style.left = (cx - mb.left) + 'px'; tlEl.style.transform = 'translateX(-50%)';
+}
+window.addEventListener('resize', () => { clearTimeout(tlPlaceT); tlPlaceT = setTimeout(tlPlace, 120); });
+setInterval(() => { if (document.visibilityState === 'visible' && tlEl.isConnected) tlPlace(); }, 1200);   // panels open and fold without telling: a light look now and then
+tlEl.addEventListener('input', e => { const el = e.target; if (el.dataset.tl === 'year') { const b = tlEl.querySelector('.tlyear'); if (b) b.textContent = 'ปี ' + el.value; } });
+tlEl.addEventListener('change', e => {
+  const el = e.target, k = el.dataset.tl; if (!k) return;
+  if (tlGuest()) return tlRender();
+  if (k === 'year') { tlShow(+el.value); return; }
+  if (!editable) return;
+  if (k === 'from' || k === 'to') { const v = Math.round(+el.value); if (!Number.isFinite(v)) return tlRender(); tlSpan(k === 'from' ? v : TL.from, k === 'to' ? v : TL.to); }
+});
+tlEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-tl]'); if (!b || b.tagName === 'INPUT' || tlGuest()) return; const k = b.dataset.tl;
+  if (k === 'on' && editable) { tlStart(); return; }
+  if (k === 'prev') tlShow(TL.cur - 1); else if (k === 'next') tlShow(TL.cur + 1);
+  else if (k === 'set') { tlOpen = !tlOpen; tlRender(); }
+  else if (k === 'stop' && simRun) simStop();
+  else if (k === 'mini') { tlMini = !tlMini; tlOpen = false; try { localStorage.setItem('mme-tlmini', tlMini ? '1' : '0'); } catch (err) { /* this view keeps nothing */ } tlRender(); }
+  else if (k === 'off' && editable) { if (b.dataset.arm) { TL.on = false; SIMK.clear(); SIMC = null; tlOpen = false; tlChanged(); scheduleEcon(60); } else { b.dataset.arm = '1'; b.textContent = 'กดอีกครั้งเพื่อปิด (แผนที่คงเป็นปี ' + TL.cur + ')'; } }
+});
+function tlStart() {                              // the span begins at the world's year when it names one; turned on again, the map as it is joins the year it shows
+  const wy = ECO.world && String(ECO.world.year || '').match(/-?\d+/), y0 = wy ? +wy[0] : 1000;
+  if (!TL.base) { TL.from = y0; TL.to = y0 + 100; TL.cur = y0; TL.keys = {}; }
+  TL.on = true; tlFoldC = null; SIMK.clear(); simSkip = null;
+  if (!TL.base) TL.base = tlNow(); else tlRecord();
+  tlChanged(); scheduleEcon(60);
+}
+function tlSpan(from, to) {                        // a new span: years before the first fold into it, years past the last are kept but unseen
+  if (tlRecT) tlRecord();
+  to = Math.max(from + 1, to);
+  if (from > TL.from) { let s = TL.base; for (const y of tlYears()) { if (y > from) break; s = tlApply(s, TL.keys[y]); delete TL.keys[y]; } TL.base = s; }
+  TL.from = from; TL.to = to; tlFoldC = null; SIMK.clear();
+  const c = clamp(TL.cur, from, to); if (c !== TL.cur) tlShow(c); else { tlChanged(); scheduleEcon(60); }
+}
+// ---- money in the books: a state's coin, price level and inflation, in the GDP tab and on the state's card ----
+{ const g = ecoGdpHTML; ecoGdpHTML = function () { return g() + simGdpHTML(); }; }
+function simGdpHTML() {
+  if (!TL.on || !ECON || !ECON.sim) return '';
+  const { C, next } = ECON.sim, rows = Object.entries(next.money).map(([id, m]) => ({ s: ECO.states.find(x => x.id === id), m, prev: C.money[id] })).filter(r => r.s);
+  if (!rows.length) return '';
+  const pc = x => (x >= 0 ? '+' : '') + (100 * x).toFixed(1) + '%';
+  return `<h4>เงินและราคาในปี ${TL.cur}</h4>` + rows.map(({ s, m, prev }) => { const L = prev ? prev.L : 1, inf = prev ? prev.infl || 0 : 0;
+    return `<div class="tr"><i class="sdot" style="background:${s.color}"></i><b>${esc(s.name)}</b> <small>ระดับราคา ×${L.toFixed(2)} · เงินเฟ้อ ${pc(inf)} ต่อปี · ${simPrints(s) ? 'พิมพ์เงินเมื่อขาดดุล' : 'ไม่พิมพ์เงิน'}</small></div>`
+      + `<div class="tr w">ปีนี้เหรียญเข้าจากการขุด ${socN(m.mint)} จากดุลการค้า ${socN(m.specie)} พิมพ์เพิ่ม ${socN(m.print)} ปริมาณเงินปีหน้า ${socN(m.M)}</div>`; }).join('')
+    + `<p class="note">ราคาในตลาดแสดงเป็นราคาจริงเทียบราคาฐาน ระดับราคาคือค่าเงินของรัฐ ราคาที่จ่ายเป็นเหรียญคือราคาจริงคูณระดับราคา เงินเฟ้อเกินปีละ 5% ทำให้ความเป็นอยู่แย่ลง</p>`;
+}
+{ const rs = raidStateHTML; raidStateHTML = function (s) { const dis = editable ? '' : ' disabled', cur = EPRINT[s.print] ? s.print : 'auto';
+  return rs(s) + `<label class="ef"><span>การพิมพ์เงิน</span><select data-f="sprint"${dis}>${Object.entries(EPRINT).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v[0]}${k === 'auto' ? ' (' + (PRINTGOV.has(s.gov) ? 'พิมพ์' : 'ไม่พิมพ์') + ')' : ''}</option>`).join('')}</select></label>`; }; }
+$('ecobody').addEventListener('change', e => { const el = e.target; if (!editable || el.dataset.f !== 'sprint') return; const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !EPRINT[el.value]) return; if (el.value === 'auto') delete s.print; else s.print = el.value; ecoChanged(false); ecoRender(); });
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && EPRINT[r.print] && r.print !== 'auto') s.print = r.print; } }; }
+tlRender();
 // ---------- what is being typed survives a redraw (v0.19.6) ----------
 // The owner and a friend working in one room found that text being typed sometimes vanished (26 Nov 2026). A change heard
 // from the room reloads a document and redraws the panels: the economy card is written afresh and the community's form is
@@ -11045,6 +12772,7 @@ function massifDraw(c, landShown) {
 }
 return {
   destroy() { __dead = true; for (const f of __offs) f(); cancelAnimationFrame(rq); cancelAnimationFrame(fxRaf); cancelAnimationFrame(panRaf); },
+  hold() { tlHoldOn(); return this.flush(); },   // v0.23.0: the owner is moving the timeline's year (a friend's page)
   async flush() { for (const k of Object.keys(DOCS)) { clearTimeout(saveT[k]); if (dirty[k] && !saving[k]) await save(k); } await ecoFlush(); },
   requestDraw,
   setPeers(list) { PEERS = list || []; requestDraw(); },
@@ -11069,7 +12797,7 @@ return {
     return false;
   },
   refit,
-  test: { massif: () => ({ a: msfAlpha(), step: msfStep(), mts: msfList().length, peaks: msfBand(msfStep()).length, rs: R * view.s, nl: MSF.nl, nb: MSF.nb }), msfTime: () => { const t0 = performance.now(); for (let k = 0; k < 5; k++) { ctx.save(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); massifDraw(ctx, false); ctx.restore(); } return +((performance.now() - t0) / 5).toFixed(2); }, detail: () => ({ on: !!DTL.cv, s: DTL.s, ms: DTL.ms, n: DTL.n || 0, w: DTL.cv ? DTL.cv.width : 0, h: DTL.cv ? DTL.cv.height : 0, shk: SHK, ls: LS }), setView: s => { view.s = s; clampView(); requestDraw(); }, trv: () => trvTest(), rail: () => railTest(), seas: () => ({ any: seasAny, on: clSeas, lines: seasLines().length, R: (() => { const R = seasRatio(); if (!R) return null; let lo = 9, hi = 0; for (let i = 0; i < N; i++) if (!isW(eff(i))) { lo = Math.min(lo, R.r[i]); hi = Math.max(hi, R.r[i]); } return [lo, hi]; })() }), nav: () => { let a = 0, b = 0; for (let i = 0; i < N; i++) { if (NAVR[i] === 1) a++; else if (NAVR[i] === 2) b++; } return { small: a, big: b }; }, comFx: id => { const c = visibleCities().find(v => v.id === id); return c ? comFx(id, c.kind) : null; }, routes: () => { ensureRoutes(); return visibleRoutes().map(r => { const g = geoOf(r); return { id: r.id, cls: r.cls, a: r.a, b: r.b, via: (r.via || []).map(p => [p[0], p[1]]), ok: !!(g && !g.fail), mid: g && !g.fail ? g.q[g.q.length >> 1] : null, len: g && !g.fail ? g.len : 0 }; }); }, rsel: () => rsel, tlsel: () => tlsel, mapXY: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + x * view.s, r.top + view.y + y * view.s]; }, linkVia: id => { const L = ECON && ECON.links.find(x => x.id === id); return L ? (L.via || []).map(p => [p[0], p[1]]) : null; }, linkMidMap: id => { const L = ECON && ECON.links.find(x => x.id === id); if (!L || !L.geo) return null; const q = L.geo.runs[0].q; return q[q.length >> 1]; }, reach: () => REACH ? { n: REACH.n, cells: REACH.cells.length, all: REACH.all, tint: REACH.tint } : null, tip: () => ({ shown: tip.shown, fold: TIP.fold, x: TIP.x, y: TIP.y, text: tipBody.textContent }), avoid: v => { AVOID_ON = !!v; scheduleEcon(50); }, cities: () => ECON ? ECON.cities.map((c, k) => ({ id: c.id, name: c.name, kind: c.kind, h: c.h, st: c.st, rank: c.rank, pop: c.pop, through: c.through, seat: ECOX.seat[k], short: c.short ? Object.keys(c.short).length : 0 })) : [], econ: () => ECON ? { ms: Math.round(ECON.ms), ver: ECON.ver, rounds: ECON.rounds, flows: ECON.flows.length, vol: ECON.flows.reduce((x, f) => x + f.amt, 0), goods: ECON.flows.reduce((x, f) => x + (f.cat === 'labor' ? 0 : f.amt), 0), gflows: ECON.flows.filter(f => f.cat !== 'labor').length, val: ECON.flows.reduce((x, f) => x + f.amt * ECAT[f.cat].v, 0), via: ECON.flows.filter(f => f.via).length, broker: ECON.flows.filter(f => f.broker >= 0).length, hub: ECON.flows.filter(f => f.hub).length, links: ECON.links.length, hostile: ECON.links.filter(L => L.hostile > 0).length, bad: ECON.flows.filter(f => !isFinite(f.amt) || !isFinite(f.cost)).length, cross: ECON.flows.filter(f => ECON.cities[f.from].st !== ECON.cities[f.to].st).length, rivals: ECON.flows.filter(f => { const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; return a && b && a !== b && (a.rel[b.id] === 'rival' || b.rel[a.id] === 'rival'); }).length } : null, gdp: () => ecoIncome(ecoGdp()).map(r => ({ id: r.c.id, name: r.c.name, st: r.s ? r.s.id : '.', gdp: r.gdp, inc: r.inc, people: r.people, well: r.well, well0: r.well0, trvWell: r.trvWell || 0, met: r.met, rich: r.rich, reg: r.c.reg, lab: r.c.lab, reach: r.c.reach, lack: r.c.land ? r.c.land.lack : 0, att: r.c.att, work: r.c.work, cls: r.cls, clsW: r.clsW, metB: r.metB, metO: r.metO, rich0: r.c.rich0, stable: r.stable, sur: r.sur, why: r.wellWhy, made: r.made, tw: (() => { const A = climEnsure(); return A && A.tw ? A.tw[r.c.h] : null; })(), demo: r.demo, tourWhy: r.tourWhy, pol: r.c.pol ? { k: r.c.pol.k, tools: [...r.c.pol.tools], top: [...r.c.pol.top], def1: r.c.pol.def1 } : null })), soc: () => { ecoIncome(ecoGdp()); return SOC ? { mean: SOC.mean, tot: SOC.tot, cs: SOC.cls ? clsSum(SOC.cls) : null, fx: ECON && ECON.fx ? [...ECON.fx] : [], books: [...SOC.books.values()].map(b => ({ id: b.s.id, out: b.out, inn: b.inn, gdp: b.gdp, def: b.def, pen: b.pen, net: b.net, lost: b.lost, won: b.won, tourIn: b.tourIn, tourOut: b.tourOut, stable: b.stable, fx: b.fx, cs: b.cls ? clsSum(b.cls) : null, plan: b.plan ? { k: b.plan.k, tools: [...b.plan.tools], top: [...b.plan.top], def1: b.plan.def1 } : null })) } : null; }, grid: () => ({ N, COLS, ROWS }), labor: () => { const rows = ecoIncome(ecoGdp()); return SLAVE ? { tot: SLAVE.tot, price: SLAVE.price, mean: SLAVE.mean, flows: SLAVE.flows.map(f => ({ a: ECON.cities[f.a].id, b: ECON.cities[f.b].id, n: f.n, t: f.t, h: f.h, by: f.by, legs: f.way.length, mids: f.mids.map(k => ECON.cities[k].id) })), rows: rows.map(r => ({ id: r.c.id, st: r.c.st, people: r.people, inc: r.inc, held: r.slave ? r.slave.held : 0, out: r.slave ? r.slave.out : 0, bought: r.slave ? r.slave.bought : 0 })) } : null; }, fieldsOf: id => { if (!ECON || !ECON.land) return null; const k = ECON.cities.findIndex(c => c.id === id), L = ECON.land; let a = 0, b = 0; for (let i = 0; i < N; i++) if (L.own[i] === k && L.use[i] >= 1 && L.use[i] !== 5) { b++; if (ECON.hin[i] === k) a++; } return [a, b]; }, crossBasic: () => { if (!ECON) return null; let x = 0, all = 0; for (const f of ECON.flows) { if (!SOC_BASIC.has(f.cat)) continue; all += f.amt; const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; if (a !== b) x += f.amt; } return { cross: x, all }; }, reachOf: id => { if (!ECON || !ECON.hin) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const P = reachOf(k); return { ni: P.ni, no: P.no, nw: P.nw, reach: ECON.cities[k].reach, sel: reachSel() }; }, cityBook: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b && (b[0] || b[1])) o[cat] = Array.from(b, v => +v.toFixed(2)); } const c = ECON.cities[k]; return { o, foodCut: c.foodCut, land: c.land, pop: c.pop, unit: ECO.unit, cm: c.cm, ki: c.ki, kind: c.kind, goods: Object.fromEntries([...ECON.prod[k]].map(([g, v]) => [g, +v.toFixed(3)])), need: Object.fromEntries(Object.entries(ECON.need[k]).map(([g, v]) => [g, +v.toFixed(2)])) }; }, ptOwners: () => visiblePoints().map(p => { const h = p.h != null ? p.h : hexAt(p.x, p.y), k = ECON && ECON.hin && h >= 0 ? ECON.hin[h] : -1; return [p.k, p.name || '', h, h >= 0 ? eff(h) : '', k >= 0 ? ECON.cities[k].name : null]; }), climTw: () => { const A = climEnsure(); return Array.from(A.tw, v => Math.round(v)); }, ground: () => groundNow().join(''), harv: id => { if (!ECON) return null; const c = ECON.cities.find(c => c.id === id); return c && c.harv ? JSON.parse(JSON.stringify(c.harv)) : null; }, harvAll: () => ECON ? ECON.cities.map(c => c.harv ? [c.id, c.harv.L, c.harv.hexes, c.harv.d, c.harv.eff.grain, c.harv.est, c.pop] : null).filter(Boolean) : [], harvPasses: () => ECON ? !!ECON.harvL : null, worldBook: () => { if (!ECON) return null; const o = {}; for (const cat of ECATS) { const t = [0, 0, 0, 0]; for (let k = 0; k < ECON.cities.length; k++) { const b = ECON.MK[k][cat]; if (b) for (let q = 0; q < 4; q++) t[q] += b[q]; } if (t[0] || t[1]) o[cat] = t.map(v => +v.toFixed(1)); } return o; }, needOf: (id, cat) => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : ECON.need[k][cat]; }, market: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b) o[cat] = Array.from(b); } return { book: o, prod: ECON.prod[k].size, price: Object.assign({}, ECON.P1[k]) }; }, nt: (a, b) => { if (!ECON) return null; const i = ECON.cities.findIndex(c => c.id === a), j = ECON.cities.findIndex(c => c.id === b); return i < 0 || j < 0 ? null : ECON.NT[i][j]; }, lines: () => ECON ? ECON.links.filter(L => !L.fail).map(L => ({ a: ECON.cities[L.ia].id, b: ECON.cities[L.ib].id, wet: L.wet, dry: L.dry })) : [], bridges: () => { const r = cv.getBoundingClientRect(), out = []; for (const rt of visibleRoutes()) { if (rt.t !== 'road') continue; const g = geoOf(rt); if (!g || g.fail) continue; for (const b of g.bridges) { let d = Infinity; for (let i = 0; i + 1 < g.q.length; i++) { const px = g.q[i][0], py = g.q[i][1], dx = g.q[i + 1][0] - px, dy = g.q[i + 1][1] - py, l2 = dx * dx + dy * dy, w = l2 > 0 ? Math.max(0, Math.min(1, ((b.x - px) * dx + (b.y - py) * dy) / l2)) : 0; d = Math.min(d, Math.hypot(px + dx * w - b.x, py + dy * w - b.y)); } out.push({ x: r.left + view.x + b.x * view.s, y: r.top + view.y + b.y * view.s, off: d, a: b.a }); } } return out; }, linkCard: li => { const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(ECON.links[li]); return d.textContent; }, cityCard: k => { const d = document.createElement('div'); d.innerHTML = tradeCityHTML(k); return d.textContent; }, drawOrder: () => { const seq = {}; let n = 0; const g = drawOverGround, r = drawRoutes, t = drawTrade, m = drawNames; drawOverGround = function () { seq.ground = ++n; return g.apply(this, arguments); }; drawRoutes = function () { seq.routes = ++n; return r.apply(this, arguments); }; drawTrade = function () { seq.trade = ++n; return t.apply(this, arguments); }; drawNames = function () { seq.names = ++n; return m.apply(this, arguments); }; try { draw(); } finally { drawOverGround = g; drawRoutes = r; drawTrade = t; drawNames = m; } return seq; }, landSheet: () => { const cvs = landSheet(); return { on: !!cvs, any: landAny, key: landKey, w: cvs ? cvs.width : 0, ms: Math.round(landMs) }; }, landPx: i => { if (!landSheet()) return null; return Array.from(LLC.getImageData(Math.round(CX[i] * LS), Math.round(CY[i] * LS), 1, 1).data); }, landUse: () => { landCompute(); return LAND ? { use: Array.from(LAND.use), own: Array.from(LAND.own) } : null; }, slaveLoad: () => { if (!ECON) return null; const S = slaveNow().S; return S ? { links: [...S.load].map(([li, x]) => ({ li, fwd: x[0], back: x[1], a: ECON.links[li].ia, b: ECON.links[li].ib })), tRef: S.tRef, haul: S.tot.haul } : null; }, land: () => { landCompute(); return LAND ? { tot: LAND.tot, total: LAND.total, crop: LAND.crop, haHex: LAND.haHex, short: LAND.short, rows: LAND.rows.map((r, k) => ({ id: ECON.cities[k].id, people: Math.round(ECON.cities[k].pop * ECO.unit), ...r })) } : null; }, eco: () => JSON.parse(JSON.stringify(ecoSerial())), army: () => [...ARMY.st.values()].map(R => ({ id: R.s.id, men: R.men, want: R.want, can: R.can, pow: R.pow, ready: { ...R.ready }, units: Object.fromEntries(Object.entries(R.units).map(([k, u]) => [k, { men: u.men, regs: u.regs }])), seats: R.seats.slice() })), armyNeedOf: id => ({ ...(ARMY.need.get(id) || {}) }), mk: () => { const M = mkBuild(); return M ? { n: M.regions.length, seas: M.seas.length, regions: M.regions.map(R => ({ name: R.name, cities: R.cities.length, cats: Object.keys(R.cat).length, grain: R.cat.grain ? { P: R.cat.grain.P, rows: R.cat.grain.rows.map(r => ({ sup: r.sup, dem: r.dem, stock0: r.stock0, price: r.price })) } : null })) } : null; }, fisc: () => { const rows = ecoIncome(ecoGdp()); return { st: [...FISC.st.values()].map(S => ({ id: S.s.id, rev: { ...S.rev }, total: S.total, leak: S.leak, kept: S.kept, reach: S.reach, bud: { ...S.bud }, treasury: S.treasury, gdp: S.gdp, build: S.build, local: S.local })), units: [...FISC.unit].map(([id, U]) => ({ id, ...U })), rows: rows.map(r => ({ id: r.c.id, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, stab: r.stab, well: r.well, parts: { ...(r.taxParts || {}) } })), flows: ECON.flows.filter(f => f.cat !== 'labor' && rows[f.from].s && rows[f.to].s && rows[f.from].s !== rows[f.to].s).map(f => ({ a: rows[f.from].s.id, b: rows[f.to].s.id, cat: f.cat, amt: f.amt })) }; }, screenToMap: (x, y) => toMap(x, y), adm: () => { const X = admIndex(); return { units: ECO.adm.map(u => ({ ...u, st: X.st.get(u.id), hexes: X.hexes.get(u.id).length, cities: X.cities.get(u.id).length })), sel: ADM.sel, lv: ADM.lv, names: { ...ECO.admn }, states: ECO.states.map(s => s.id), cells: ECO.cells.filter(z => z !== '.').length }; }, admAt: (x, y) => { const h = hexAt(x, y); return h >= 0 ? admChain(h) : null; }, bel: () => ({ cul: JSON.parse(JSON.stringify(ECO.cul)), rel: JSON.parse(JSON.stringify(ECO.rel)), culn: ECO.culc.filter(Boolean).length, reln: ECO.relc.filter(Boolean).length, tithe: JSON.parse(JSON.stringify(BEL.tithe || {})), city: ECON ? ECON.cities.map(c => { const b = belCity(c.id); return { id: c.id, cul: b.cul && b.cul.id, rel: b.rel && b.rel.id }; }) : [], far: ECON ? ECON.links.filter(L => L.belFar > 0).length : 0 }), belSpread: (k, n) => belSpread(k, n), belStates: k => belFromStates(k), musicSeek: left => { if (SND.song) SND.song.currentTime = Math.max(0, SND.song.duration - left); }, music: () => ({ on: !!SND.music, paused: SND.song ? SND.song.paused : null, t: SND.song ? SND.song.currentTime : 0, loop: !!(SND.song && SND.song.loop), dur: SND.song ? SND.song.duration : 0, vol: SND.song ? SND.song.volume : 0, src: SND.song ? SND.song.src.slice(0, 40) : '' }), tripT: (veh, a, b) => { const old = MS.trip.veh; MS.trip.veh = veh; MS.cache = null; const r = tripReach(a, b), d = r.T[b]; let n = 0; for (let v = b; v >= 0 && n < 99999; v = r.prev[v]) n++; MS.trip.veh = old; MS.cache = null; return { d: isFinite(d) ? d : -1, hexes: n }; }, cityHexes: () => visibleCities().map(c => ({ h: hexAt(c.x, c.y), name: c.name, wet: (() => { const h = hexAt(c.x, c.y); for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && isW(eff(v))) return true; } return false; })(), river: (() => { const h = hexAt(c.x, c.y); return (typeof NAVR !== 'undefined' && NAVR[h] > 0) || RV[h] === '1'; })() })), b19: () => ({ sz: ECO.sz.map(z => ({ ...z })), szn: ECO.szc.filter(Boolean).length, notes: { ...ECO.notes }, world: { ...ECO.world }, ruler: MS.ruler.length, trip: JSON.parse(JSON.stringify(MS.trip)), legs: tripLegs().map(L => L.days), tool: MS.tool, crop: CROP.on, rect: cropRect(), fk: Object.fromEntries(Object.entries(FK).map(([c, k]) => [c, { name: k.name, look: k.look || 'mark', pk: k.pk || '' }])), feat: ECO.feat.filter(c => c !== '.').length, pts: visiblePoints().length, ptl: ptLike().length }), prodOf: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : { prod: Object.fromEntries(ECON.prod[k]), mine: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].mine : 0, spec: ECON.cities[k].spec || '', intens: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].intens || 1 : 1 }; }, specFitList: id => { const v = visibleCities().find(c => c.id === id); if (!v) return []; const c = { id, x: v.x, y: v.y, h: hexAt(v.x, v.y) }; return Object.keys(SPEC).filter(k => specFits(c, k)); }, ecoPaintNow: () => [ecoPaint, ecoTab, mode], pickCity: id => { setMode('city'); selectCity(id); }, admBoss: id => { const r = admUpCity(id), b = r.u && r.u.seat && r.u.seat !== id ? r.u : r.p; return b ? b.seat || 'u:' + b.id : ''; }, roadCount: () => visibleRoutes().filter(r => r.t === 'road').length, cityXY: id => { const v = visibleCities().find(c => c.id === id); if (!v) return null; const r = cv.getBoundingClientRect(); return [r.left + v.x * view.s + view.x, r.top + v.y * view.s + view.y]; }, vcount: () => visibleCities().length, stCount: () => ECO.states.length, admCount: () => ECO.adm.length, landOfStates: () => ECO.cells.filter(x => x !== '.').length, layerHoles: () => { let n = 0, px = 0; for (const i of painted) { if (isW(eff(i))) continue; let inner = true; for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v < 0 || !painted.has(v) || isW(eff(v))) { inner = false; break; } } if (!inner) continue; n++; const d = LC.getImageData(Math.round((CX[i] - R) * LS), Math.round((CY[i] - R) * LS), Math.round(2 * R * LS), Math.round(2 * R * LS)).data; for (let q = 3; q < d.length; q += 4) if (d[q] < 250) px++; } return { hexes: n, px }; }, featPaint: (list, code) => { for (const i of list) ECO.feat[i] = code; featStamp++; FEATW.key = -1; requestDraw(); return list.filter(i => ECO.feat[i] === code && !!featAt(i)).length; }, riverHexes: () => { const out = []; for (let i = 0; i < N; i++) if (RV[i] === '1' || (typeof NAVR !== 'undefined' && NAVR[i] > 0)) out.push(i); return out; }, cropTest: (a, b) => { CROP.a = a; CROP.b = b; const rc = cropRect(); return rc ? cropBuild(rc, 'ทดสอบ') : null; }, szWell: () => { const rows = ecoIncome(ecoGdp()); return rows.filter(r => r.zone).map(r => ({ id: r.c.id, well: r.well })); }, linkZones: () => ECON ? ECON.links.filter(L => L.zone).map(L => ({ id: L.id, lv: L.zone.lv, share: L.zone.share, danger: L.danger })) : [], rivers: () => ED.rivers.map(U => ({ id: U.id, kind: U.kind, n: U.pts.length, pts: U.pts.map(q => [q[0], q[1]]) })), riverDraw: (pts, kind) => { const ops = riverJoin(pts, kind); doOp(ops.length > 1 ? { k: 'm', ops } : ops[0]); return ops.length; }, endAt: (x, y, ex) => endAt(x, y, ex), pts: () => ED.points.size, iptool: () => iptool, cityAt: id => { const c = visibleCities().find(x => x.id === id); return c ? [c.x, c.y] : null; }, R: () => R, vs: () => view.s, tax: () => { const rows = ecoIncome(ecoGdp()); return { rows: rows.map(r => ({ id: r.c.id, kind: r.c.kind, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, rate: r.taxRate || 0, well: r.well, inc: r.inc, gdp: r.gdp, people: r.people, tw: r.taxWell || 0 })), books: SOC ? [...SOC.books.values()].map(b => ({ id: b.s.id, sys: b.s.sys, tax: b.tax || 0, use: b.taxUse || '', tr: b.treasury || 0, gdp: b.gdp })) : [] }; }, ecoSet: b => { ecoLoad(b); ecoChanged(true); ecoRender(); }, orgs: () => [...orgValues(ecoIncome(ecoGdp()))].map(([id, v]) => ({ id, ...v })), cityXY: id => { const c = visibleCities().find(x => x.id === id), r = cv.getBoundingClientRect(); return c ? [r.left + view.x + c.x * view.s, r.top + view.y + c.y * view.s] : null; }, hexXY: i => { const r = cv.getBoundingClientRect(); return [r.left + view.x + CX[i] * view.s, r.top + view.y + CY[i] * view.s]; }, flowsOf: () => ECON ? ECON.flows.map(f => ({ a: ECON.cities[f.from].id, b: ECON.cities[f.to].id, cat: f.cat, amt: f.amt, org: f.org || null, broker: f.broker })) : [], tune: () => ({ ...ECO.tune }), pt: (fx, fy) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + fx * G.w * view.s, r.top + view.y + fy * G.h * view.s]; }, way: (a, b) => { const C = ECON.cities, i = C.findIndex(c => c.name === a), j = C.findIndex(c => c.name === b); if (i < 0 || j < 0 || !ECOX.on) return null; const w = ecoWay(i, j); return [a, ...(w.mids || []).map(k => C[k].name), b].join('>') + ' t=' + w.t.toFixed(1) + ' direct=' + ECOX.NT[i][j].toFixed(1); }, linkAt: k => { const L = ECON && ECON.links[k]; if (!L || !L.states) return null; const t = L.states[L.states.length >> 1], h = t >> 1, r = cv.getBoundingClientRect(); return [r.left + view.x + (t & 1 && NAVR[h] ? NPX[h] : CX[h]) * view.s, r.top + view.y + (t & 1 && NAVR[h] ? NPY[h] : CY[h]) * view.s, L.id, L.danger, L.dauto ? L.dauto.lv : -1]; } },
+  test: { tl: () => ({ on: TL.on, from: TL.from, to: TL.to, cur: TL.cur, keys: tlYears(), ck: [...SIMK.keys()].sort((a, b) => a - b), run: simRun ? { y: simRun.y, t: simRun.t } : null, ms: (TL.ms || []).slice(), ms2: (TL.ms2 || []).slice(), sim: ECON && ECON.sim ? { money: ECON.sim.next.money, cap: Object.keys(ECON.sim.next.cap).length, stock: Object.values(ECON.sim.next.stock).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0) } : null }), tlGo: y => tlShow(y), tlForget: () => { SIMK.clear(); }, tlFold: y => { const s = tlFold(y); return s ? s.economy : null; }, econProf: () => ECON ? { ms: Math.round(ECON.ms), prof: ECON.prof } : null, massif: () => ({ a: msfAlpha(), step: msfStep(), mts: msfList().length, peaks: msfBand(msfStep()).length, rs: R * view.s, nl: MSF.nl, nb: MSF.nb }), msfTime: () => { const t0 = performance.now(); for (let k = 0; k < 5; k++) { ctx.save(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); massifDraw(ctx, false); ctx.restore(); } return +((performance.now() - t0) / 5).toFixed(2); }, detail: () => ({ on: !!DTL.cv, s: DTL.s, ms: DTL.ms, n: DTL.n || 0, w: DTL.cv ? DTL.cv.width : 0, h: DTL.cv ? DTL.cv.height : 0, shk: SHK, ls: LS }), setView: s => { view.s = s; clampView(); requestDraw(); }, trv: () => trvTest(), rail: () => railTest(), seas: () => ({ any: seasAny, on: clSeas, lines: seasLines().length, R: (() => { const R = seasRatio(); if (!R) return null; let lo = 9, hi = 0; for (let i = 0; i < N; i++) if (!isW(eff(i))) { lo = Math.min(lo, R.r[i]); hi = Math.max(hi, R.r[i]); } return [lo, hi]; })() }), nav: () => { let a = 0, b = 0; for (let i = 0; i < N; i++) { if (NAVR[i] === 1) a++; else if (NAVR[i] === 2) b++; } return { small: a, big: b }; }, comFx: id => { const c = visibleCities().find(v => v.id === id); return c ? comFx(id, c.kind) : null; }, routes: () => { ensureRoutes(); return visibleRoutes().map(r => { const g = geoOf(r); return { id: r.id, cls: r.cls, a: r.a, b: r.b, via: (r.via || []).map(p => [p[0], p[1]]), ok: !!(g && !g.fail), mid: g && !g.fail ? g.q[g.q.length >> 1] : null, len: g && !g.fail ? g.len : 0 }; }); }, rsel: () => rsel, tlsel: () => tlsel, mapXY: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + x * view.s, r.top + view.y + y * view.s]; }, linkVia: id => { const L = ECON && ECON.links.find(x => x.id === id); return L ? (L.via || []).map(p => [p[0], p[1]]) : null; }, linkMidMap: id => { const L = ECON && ECON.links.find(x => x.id === id); if (!L || !L.geo) return null; const q = L.geo.runs[0].q; return q[q.length >> 1]; }, reach: () => REACH ? { n: REACH.n, cells: REACH.cells.length, all: REACH.all, tint: REACH.tint } : null, tip: () => ({ shown: tip.shown, fold: TIP.fold, x: TIP.x, y: TIP.y, text: tipBody.textContent }), avoid: v => { AVOID_ON = !!v; scheduleEcon(50); }, cities: () => ECON ? ECON.cities.map((c, k) => ({ id: c.id, name: c.name, kind: c.kind, h: c.h, st: c.st, rank: c.rank, pop: c.pop, through: c.through, seat: ECOX.seat[k], short: c.short ? Object.keys(c.short).length : 0 })) : [], econ: () => ECON ? { ms: Math.round(ECON.ms), ver: ECON.ver, rounds: ECON.rounds, flows: ECON.flows.length, vol: ECON.flows.reduce((x, f) => x + f.amt, 0), goods: ECON.flows.reduce((x, f) => x + (f.cat === 'labor' ? 0 : f.amt), 0), gflows: ECON.flows.filter(f => f.cat !== 'labor').length, val: ECON.flows.reduce((x, f) => x + f.amt * ECAT[f.cat].v, 0), via: ECON.flows.filter(f => f.via).length, broker: ECON.flows.filter(f => f.broker >= 0).length, hub: ECON.flows.filter(f => f.hub).length, links: ECON.links.length, hostile: ECON.links.filter(L => L.hostile > 0).length, bad: ECON.flows.filter(f => !isFinite(f.amt) || !isFinite(f.cost)).length, cross: ECON.flows.filter(f => ECON.cities[f.from].st !== ECON.cities[f.to].st).length, rivals: ECON.flows.filter(f => { const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; return a && b && a !== b && (a.rel[b.id] === 'rival' || b.rel[a.id] === 'rival'); }).length } : null, gdp: () => ecoIncome(ecoGdp()).map(r => ({ id: r.c.id, name: r.c.name, st: r.s ? r.s.id : '.', gdp: r.gdp, inc: r.inc, people: r.people, well: r.well, well0: r.well0, trvWell: r.trvWell || 0, met: r.met, rich: r.rich, reg: r.c.reg, lab: r.c.lab, reach: r.c.reach, lack: r.c.land ? r.c.land.lack : 0, att: r.c.att, work: r.c.work, cls: r.cls, clsW: r.clsW, metB: r.metB, metO: r.metO, rich0: r.c.rich0, stable: r.stable, sur: r.sur, why: r.wellWhy, made: r.made, tw: (() => { const A = climEnsure(); return A && A.tw ? A.tw[r.c.h] : null; })(), demo: r.demo, tourWhy: r.tourWhy, pol: r.c.pol ? { k: r.c.pol.k, tools: [...r.c.pol.tools], top: [...r.c.pol.top], def1: r.c.pol.def1 } : null })), soc: () => { ecoIncome(ecoGdp()); return SOC ? { mean: SOC.mean, tot: SOC.tot, cs: SOC.cls ? clsSum(SOC.cls) : null, fx: ECON && ECON.fx ? [...ECON.fx] : [], books: [...SOC.books.values()].map(b => ({ id: b.s.id, out: b.out, inn: b.inn, gdp: b.gdp, def: b.def, pen: b.pen, net: b.net, lost: b.lost, won: b.won, tourIn: b.tourIn, tourOut: b.tourOut, stable: b.stable, fx: b.fx, cs: b.cls ? clsSum(b.cls) : null, plan: b.plan ? { k: b.plan.k, tools: [...b.plan.tools], top: [...b.plan.top], def1: b.plan.def1 } : null })) } : null; }, grid: () => ({ N, COLS, ROWS }), labor: () => { const rows = ecoIncome(ecoGdp()); return SLAVE ? { tot: SLAVE.tot, price: SLAVE.price, mean: SLAVE.mean, flows: SLAVE.flows.map(f => ({ a: ECON.cities[f.a].id, b: ECON.cities[f.b].id, n: f.n, t: f.t, h: f.h, by: f.by, legs: f.way.length, mids: f.mids.map(k => ECON.cities[k].id) })), rows: rows.map(r => ({ id: r.c.id, st: r.c.st, people: r.people, inc: r.inc, held: r.slave ? r.slave.held : 0, out: r.slave ? r.slave.out : 0, bought: r.slave ? r.slave.bought : 0 })) } : null; }, fieldsOf: id => { if (!ECON || !ECON.land) return null; const k = ECON.cities.findIndex(c => c.id === id), L = ECON.land; let a = 0, b = 0; for (let i = 0; i < N; i++) if (L.own[i] === k && L.use[i] >= 1 && L.use[i] !== 5) { b++; if (ECON.hin[i] === k) a++; } return [a, b]; }, crossBasic: () => { if (!ECON) return null; let x = 0, all = 0; for (const f of ECON.flows) { if (!SOC_BASIC.has(f.cat)) continue; all += f.amt; const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; if (a !== b) x += f.amt; } return { cross: x, all }; }, reachOf: id => { if (!ECON || !ECON.hin) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const P = reachOf(k); return { ni: P.ni, no: P.no, nw: P.nw, reach: ECON.cities[k].reach, sel: reachSel() }; }, cityBook: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b && (b[0] || b[1])) o[cat] = Array.from(b, v => +v.toFixed(2)); } const c = ECON.cities[k]; return { o, foodCut: c.foodCut, land: c.land, pop: c.pop, unit: ECO.unit, cm: c.cm, ki: c.ki, kind: c.kind, goods: Object.fromEntries([...ECON.prod[k]].map(([g, v]) => [g, +v.toFixed(3)])), need: Object.fromEntries(Object.entries(ECON.need[k]).map(([g, v]) => [g, +v.toFixed(2)])) }; }, ptOwners: () => visiblePoints().map(p => { const h = p.h != null ? p.h : hexAt(p.x, p.y), k = ECON && ECON.hin && h >= 0 ? ECON.hin[h] : -1; return [p.k, p.name || '', h, h >= 0 ? eff(h) : '', k >= 0 ? ECON.cities[k].name : null]; }), climTw: () => { const A = climEnsure(); return Array.from(A.tw, v => Math.round(v)); }, ground: () => groundNow().join(''), harv: id => { if (!ECON) return null; const c = ECON.cities.find(c => c.id === id); return c && c.harv ? JSON.parse(JSON.stringify(c.harv)) : null; }, harvAll: () => ECON ? ECON.cities.map(c => c.harv ? [c.id, c.harv.L, c.harv.hexes, c.harv.d, c.harv.eff.grain, c.harv.est, c.pop] : null).filter(Boolean) : [], harvPasses: () => ECON ? !!ECON.harvL : null, worldBook: () => { if (!ECON) return null; const o = {}; for (const cat of ECATS) { const t = [0, 0, 0, 0]; for (let k = 0; k < ECON.cities.length; k++) { const b = ECON.MK[k][cat]; if (b) for (let q = 0; q < 4; q++) t[q] += b[q]; } if (t[0] || t[1]) o[cat] = t.map(v => +v.toFixed(1)); } return o; }, needOf: (id, cat) => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : ECON.need[k][cat]; }, market: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b) o[cat] = Array.from(b); } return { book: o, prod: ECON.prod[k].size, price: Object.assign({}, ECON.P1[k]) }; }, nt: (a, b) => { if (!ECON) return null; const i = ECON.cities.findIndex(c => c.id === a), j = ECON.cities.findIndex(c => c.id === b); return i < 0 || j < 0 ? null : ECON.NT[i][j]; }, lines: () => ECON ? ECON.links.filter(L => !L.fail).map(L => ({ a: ECON.cities[L.ia].id, b: ECON.cities[L.ib].id, wet: L.wet, dry: L.dry })) : [], bridges: () => { const r = cv.getBoundingClientRect(), out = []; for (const rt of visibleRoutes()) { if (rt.t !== 'road') continue; const g = geoOf(rt); if (!g || g.fail) continue; for (const b of g.bridges) { let d = Infinity; for (let i = 0; i + 1 < g.q.length; i++) { const px = g.q[i][0], py = g.q[i][1], dx = g.q[i + 1][0] - px, dy = g.q[i + 1][1] - py, l2 = dx * dx + dy * dy, w = l2 > 0 ? Math.max(0, Math.min(1, ((b.x - px) * dx + (b.y - py) * dy) / l2)) : 0; d = Math.min(d, Math.hypot(px + dx * w - b.x, py + dy * w - b.y)); } out.push({ x: r.left + view.x + b.x * view.s, y: r.top + view.y + b.y * view.s, off: d, a: b.a }); } } return out; }, linkCard: li => { const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(ECON.links[li]); return d.textContent; }, cityCard: k => { const d = document.createElement('div'); d.innerHTML = tradeCityHTML(k); return d.textContent; }, drawOrder: () => { const seq = {}; let n = 0; const g = drawOverGround, r = drawRoutes, t = drawTrade, m = drawNames; drawOverGround = function () { seq.ground = ++n; return g.apply(this, arguments); }; drawRoutes = function () { seq.routes = ++n; return r.apply(this, arguments); }; drawTrade = function () { seq.trade = ++n; return t.apply(this, arguments); }; drawNames = function () { seq.names = ++n; return m.apply(this, arguments); }; try { draw(); } finally { drawOverGround = g; drawRoutes = r; drawTrade = t; drawNames = m; } return seq; }, landSheet: () => { const cvs = landSheet(); return { on: !!cvs, any: landAny, key: landKey, w: cvs ? cvs.width : 0, ms: Math.round(landMs) }; }, landPx: i => { if (!landSheet()) return null; return Array.from(LLC.getImageData(Math.round(CX[i] * LS), Math.round(CY[i] * LS), 1, 1).data); }, landUse: () => { landCompute(); return LAND ? { use: Array.from(LAND.use), own: Array.from(LAND.own) } : null; }, raid: () => { if (!ECON) return null; raidCompute(); let n = 0, cx = 0, cy = 0; for (let i = 0; i < N; i++) if (RAID.zone[i] >= 0) { n++; cx += CX[i]; cy += CY[i]; } return { st: [...RAID.st.values()].map(o => ({ id: o.s.id, reach: +o.reach.toFixed(2), hexes: o.hexes, cities: o.cities })), n, mid: n ? [cx / n / G.w, cy / n / G.h] : null, show: raidShow }; }, foodAll: () => { if (!ECON) return null; return ECON.cities.map(c => { const f = foodOf(c.id); return f ? [...new Set([...f.low, ...f.mid, ...f.hi].map(d => d.id))] : []; }); }, health: () => { if (!ECON) return null; ecoIncome(ecoGdp()); return { c: [...HEALTH].map(([id, H]) => ({ id, s: Math.round(H.score), lv: H.lv, life: H.life, parts: H.parts })), st: [...HSTATE.values()].map(o => ({ id: o.s.id, s: Math.round(o.score), lv: o.lv })) }; }, slaves: () => { if (!ECON) return null; const S = slaveNow().S; return S ? { ...S.tot } : { held: 0 }; }, slaveLoad: () => { if (!ECON) return null; const S = slaveNow().S; return S ? { links: [...S.load].map(([li, x]) => ({ li, fwd: x[0], back: x[1], a: ECON.links[li].ia, b: ECON.links[li].ib })), tRef: S.tRef, haul: S.tot.haul } : null; }, land: () => { landCompute(); return LAND ? { tot: LAND.tot, total: LAND.total, crop: LAND.crop, haHex: LAND.haHex, short: LAND.short, rows: LAND.rows.map((r, k) => ({ id: ECON.cities[k].id, people: Math.round(ECON.cities[k].pop * ECO.unit), ...r })) } : null; }, eco: () => JSON.parse(JSON.stringify(ecoSerial())), army: () => [...ARMY.st.values()].map(R => ({ id: R.s.id, men: R.men, want: R.want, can: R.can, pow: R.pow, ready: { ...R.ready }, units: Object.fromEntries(Object.entries(R.units).map(([k, u]) => [k, { men: u.men, regs: u.regs }])), seats: R.seats.slice() })), armyNeedOf: id => ({ ...(ARMY.need.get(id) || {}) }), mk: () => { const M = mkBuild(); return M ? { n: M.regions.length, seas: M.seas.length, regions: M.regions.map(R => ({ name: R.name, cities: R.cities.length, cats: Object.keys(R.cat).length, grain: R.cat.grain ? { P: R.cat.grain.P, rows: R.cat.grain.rows.map(r => ({ sup: r.sup, dem: r.dem, stock0: r.stock0, price: r.price })) } : null })) } : null; }, fisc: () => { const rows = ecoIncome(ecoGdp()); return { st: [...FISC.st.values()].map(S => ({ id: S.s.id, rev: { ...S.rev }, total: S.total, leak: S.leak, kept: S.kept, reach: S.reach, bud: { ...S.bud }, treasury: S.treasury, gdp: S.gdp, build: S.build, local: S.local })), units: [...FISC.unit].map(([id, U]) => ({ id, ...U })), rows: rows.map(r => ({ id: r.c.id, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, stab: r.stab, well: r.well, parts: { ...(r.taxParts || {}) } })), flows: ECON.flows.filter(f => f.cat !== 'labor' && rows[f.from].s && rows[f.to].s && rows[f.from].s !== rows[f.to].s).map(f => ({ a: rows[f.from].s.id, b: rows[f.to].s.id, cat: f.cat, amt: f.amt })) }; }, screenToMap: (x, y) => toMap(x, y), adm: () => { const X = admIndex(); return { units: ECO.adm.map(u => ({ ...u, st: X.st.get(u.id), hexes: X.hexes.get(u.id).length, cities: X.cities.get(u.id).length })), sel: ADM.sel, lv: ADM.lv, names: { ...ECO.admn }, states: ECO.states.map(s => s.id), cells: ECO.cells.filter(z => z !== '.').length }; }, admAt: (x, y) => { const h = hexAt(x, y); return h >= 0 ? admChain(h) : null; }, bel: () => ({ cul: JSON.parse(JSON.stringify(ECO.cul)), rel: JSON.parse(JSON.stringify(ECO.rel)), culn: ECO.culc.filter(Boolean).length, reln: ECO.relc.filter(Boolean).length, tithe: JSON.parse(JSON.stringify(BEL.tithe || {})), city: ECON ? ECON.cities.map(c => { const b = belCity(c.id); return { id: c.id, cul: b.cul && b.cul.id, rel: b.rel && b.rel.id }; }) : [], far: ECON ? ECON.links.filter(L => L.belFar > 0).length : 0 }), belSpread: (k, n) => belSpread(k, n), belStates: k => belFromStates(k), musicSeek: left => { if (SND.song) SND.song.currentTime = Math.max(0, SND.song.duration - left); }, music: () => ({ on: !!SND.music, paused: SND.song ? SND.song.paused : null, t: SND.song ? SND.song.currentTime : 0, loop: !!(SND.song && SND.song.loop), dur: SND.song ? SND.song.duration : 0, vol: SND.song ? SND.song.volume : 0, src: SND.song ? SND.song.src.slice(0, 40) : '' }), tripT: (veh, a, b) => { const old = MS.trip.veh; MS.trip.veh = veh; MS.cache = null; const r = tripReach(a, b), d = r.T[b]; let n = 0; for (let v = b; v >= 0 && n < 99999; v = r.prev[v]) n++; MS.trip.veh = old; MS.cache = null; return { d: isFinite(d) ? d : -1, hexes: n }; }, cityHexes: () => visibleCities().map(c => ({ h: hexAt(c.x, c.y), name: c.name, wet: (() => { const h = hexAt(c.x, c.y); for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && isW(eff(v))) return true; } return false; })(), river: (() => { const h = hexAt(c.x, c.y); return (typeof NAVR !== 'undefined' && NAVR[h] > 0) || RV[h] === '1'; })() })), b19: () => ({ sz: ECO.sz.map(z => ({ ...z })), szn: ECO.szc.filter(Boolean).length, notes: { ...ECO.notes }, world: { ...ECO.world }, ruler: MS.ruler.length, trip: JSON.parse(JSON.stringify(MS.trip)), legs: tripLegs().map(L => L.days), tool: MS.tool, crop: CROP.on, rect: cropRect(), fk: Object.fromEntries(Object.entries(FK).map(([c, k]) => [c, { name: k.name, look: k.look || 'mark', pk: k.pk || '' }])), feat: ECO.feat.filter(c => c !== '.').length, pts: visiblePoints().length, ptl: ptLike().length }), prodOf: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : { prod: Object.fromEntries(ECON.prod[k]), mine: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].mine : 0, spec: ECON.cities[k].spec || '', intens: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].intens || 1 : 1 }; }, specFitList: id => { const v = visibleCities().find(c => c.id === id); if (!v) return []; const c = { id, x: v.x, y: v.y, h: hexAt(v.x, v.y) }; return Object.keys(SPEC).filter(k => specFits(c, k)); }, ecoPaintNow: () => [ecoPaint, ecoTab, mode], pickCity: id => { setMode('city'); selectCity(id); }, admBoss: id => { const r = admUpCity(id), b = r.u && r.u.seat && r.u.seat !== id ? r.u : r.p; return b ? b.seat || 'u:' + b.id : ''; }, roadCount: () => visibleRoutes().filter(r => r.t === 'road').length, cityXY: id => { const v = visibleCities().find(c => c.id === id); if (!v) return null; const r = cv.getBoundingClientRect(); return [r.left + v.x * view.s + view.x, r.top + v.y * view.s + view.y]; }, vcount: () => visibleCities().length, stCount: () => ECO.states.length, admCount: () => ECO.adm.length, landOfStates: () => ECO.cells.filter(x => x !== '.').length, layerHoles: () => { let n = 0, px = 0; for (const i of painted) { if (isW(eff(i))) continue; let inner = true; for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v < 0 || !painted.has(v) || isW(eff(v))) { inner = false; break; } } if (!inner) continue; n++; const d = LC.getImageData(Math.round((CX[i] - R) * LS), Math.round((CY[i] - R) * LS), Math.round(2 * R * LS), Math.round(2 * R * LS)).data; for (let q = 3; q < d.length; q += 4) if (d[q] < 250) px++; } return { hexes: n, px }; }, featPaint: (list, code) => { for (const i of list) ECO.feat[i] = code; featStamp++; FEATW.key = -1; requestDraw(); return list.filter(i => ECO.feat[i] === code && !!featAt(i)).length; }, riverHexes: () => { const out = []; for (let i = 0; i < N; i++) if (RV[i] === '1' || (typeof NAVR !== 'undefined' && NAVR[i] > 0)) out.push(i); return out; }, cropTest: (a, b) => { CROP.a = a; CROP.b = b; const rc = cropRect(); return rc ? cropBuild(rc, 'ทดสอบ') : null; }, szWell: () => { const rows = ecoIncome(ecoGdp()); return rows.filter(r => r.zone).map(r => ({ id: r.c.id, well: r.well })); }, linkZones: () => ECON ? ECON.links.filter(L => L.zone).map(L => ({ id: L.id, lv: L.zone.lv, share: L.zone.share, danger: L.danger })) : [], rivers: () => ED.rivers.map(U => ({ id: U.id, kind: U.kind, n: U.pts.length, pts: U.pts.map(q => [q[0], q[1]]) })), riverDraw: (pts, kind) => { const ops = riverJoin(pts, kind); doOp(ops.length > 1 ? { k: 'm', ops } : ops[0]); return ops.length; }, endAt: (x, y, ex) => endAt(x, y, ex), pts: () => ED.points.size, iptool: () => iptool, cityAt: id => { const c = visibleCities().find(x => x.id === id); return c ? [c.x, c.y] : null; }, R: () => R, vs: () => view.s, tax: () => { const rows = ecoIncome(ecoGdp()); return { rows: rows.map(r => ({ id: r.c.id, kind: r.c.kind, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, rate: r.taxRate || 0, well: r.well, inc: r.inc, gdp: r.gdp, people: r.people, tw: r.taxWell || 0 })), books: SOC ? [...SOC.books.values()].map(b => ({ id: b.s.id, sys: b.s.sys, tax: b.tax || 0, use: b.taxUse || '', tr: b.treasury || 0, gdp: b.gdp })) : [] }; }, ecoSet: b => { ecoLoad(b); ecoChanged(true); ecoRender(); }, orgs: () => [...orgValues(ecoIncome(ecoGdp()))].map(([id, v]) => ({ id, ...v })), cityXY: id => { const c = visibleCities().find(x => x.id === id), r = cv.getBoundingClientRect(); return c ? [r.left + view.x + c.x * view.s, r.top + view.y + c.y * view.s] : null; }, hexXY: i => { const r = cv.getBoundingClientRect(); return [r.left + view.x + CX[i] * view.s, r.top + view.y + CY[i] * view.s]; }, flowsOf: () => ECON ? ECON.flows.map(f => ({ a: ECON.cities[f.from].id, b: ECON.cities[f.to].id, cat: f.cat, amt: f.amt, org: f.org || null, broker: f.broker })) : [], tune: () => ({ ...ECO.tune }), pt: (fx, fy) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + fx * G.w * view.s, r.top + view.y + fy * G.h * view.s]; }, way: (a, b) => { const C = ECON.cities, i = C.findIndex(c => c.name === a), j = C.findIndex(c => c.name === b); if (i < 0 || j < 0 || !ECOX.on) return null; const w = ecoWay(i, j); return [a, ...(w.mids || []).map(k => C[k].name), b].join('>') + ' t=' + w.t.toFixed(1) + ' direct=' + ECOX.NT[i][j].toFixed(1); }, linkAt: k => { const L = ECON && ECON.links[k]; if (!L || !L.states) return null; const t = L.states[L.states.length >> 1], h = t >> 1, r = cv.getBoundingClientRect(); return [r.left + view.x + (t & 1 && NAVR[h] ? NPX[h] : CX[h]) * view.s, r.top + view.y + (t & 1 && NAVR[h] ? NPY[h] : CY[h]) * view.s, L.id, L.danger, L.dauto ? L.dauto.lv : -1]; } },
   clim: () => { const A = climEnsure(), land = []; for (let i = 0; i < N; i++) if (!isNaN(A.h[i])) land.push(i); const mean = f => land.reduce((a, i) => a + f(i), 0) / (land.length || 1), band = (f, lo, hi) => { const q = land.filter(i => CY[i] / G.h >= lo && CY[i] / G.h < hi); return q.length ? q.reduce((a, i) => a + f(i), 0) / q.length : null; };
     return { seasons: A.seas ? A.seas.map((s, k) => ({ id: s.id, name: s.name, t: mean(i => A.S[k].t[i]), p: mean(i => A.S[k].p[i]), north: band(i => A.S[k].t[i], 0, 0.33), south: band(i => A.S[k].t[i], 0.67, 1.01), wind: clWindOf(s) })) : null, p: mean(i => A.p[i]), ai: mean(i => Math.min(5, A.ai[i])), f: mean(i => A.f[i]), grow: A.grow ? mean(i => A.grow[i]) : null, lat: [clLat0(), clLat1()], land: land.length, bad: land.filter(i => !isFinite(A.ts[i]) || !isFinite(A.tw[i]) || !isFinite(A.p[i]) || !isFinite(A.f[i])).length, sum: A.S ? mean(i => Math.abs(A.S.reduce((a, S) => a + S.p[i], 0) - A.p[i])) : 0 }; },
   climHex: i => { const A = climEnsure(); return isNaN(A.h[i]) ? null : { h: A.h[i], ts: A.ts[i], tw: A.tw[i], p: A.p[i], ai: A.ai[i], f: A.f[i], grow: A.grow ? A.grow[i] : null, s: A.S ? A.S.map(S => [Math.round(S.t[i] * 10) / 10, Math.round(S.p[i])]) : null }; },

@@ -117,18 +117,38 @@ function eLanes(cities) {
   }
 }
 let RAIL_STEP = 0.3;                                  // one hex by rail, against 0.6 on a royal road and about 2.4 over open grass (mine)
-const CAR = { g: 2.4, s: 2.4, v: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
+const CAR = { g: 2.4, s: 2.4, v: 2.4, x: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
 function caravanStep(u, k, v) {
   const x = EX[u * 6 + k];
   if (RAILE.has(u * 6 + k)) return RAIL_STEP;     // a train: cheaper than the best road (v0.17.0)
   if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95; }
   const b = eff(v); let c = (b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3;
-  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0);
+  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) + EDGEC[u * 6 + k];   // v0.23.0: a wall in the way
 }
 const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
 // Victoria 3's price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
 const eShare = (buy, sell) => { const m = Math.min(buy, sell); if (m <= 1e-6) return buy > sell + 1e-6 ? 1.75 : sell > buy + 1e-6 ? 0.25 : 1; return 1 + 0.75 * Math.max(-1, Math.min(1, (buy - sell) / m)); };
+// v0.23.0: prices by class (the owner, 28 Nov 2026: a famine should cost more than three quarters again, and what nobody must
+// have should sell less when it is dear). A class has a steepness e (how hard the price answers a shortage) and a demand
+// response eta (how far buying falls as the price rises: hardly for bread, much for perfume). With demand N, supply S and the
+// demand at a price p being N p^-eta (luxuries swing hard on rarity, yet buyers drop away fastest), the market clears where p = (N p^-eta / S)^e, that is p = (N / S)^(e / (1 + e eta)),
+// held between a floor and a ceiling. Old markets show it: food doubled in a season in England in 1315, and rice went from under
+// six rupees a maund to over a hundred in parts of Bengal in 1943. Claude's numbers, each open in the table of classes.
+const ECLASS = {
+  need: { name: 'ของจำเป็น', e: 1.5, eta: 0.1, lo: 0.3, hi: 6, why: 'ขาดแล้วราคาพุ่งได้ถึง 6 เท่า คนยังต้องซื้อแม้แพง' },
+  norm: { name: 'ของทั่วไป', e: 1, eta: 0.5, lo: 0.3, hi: 3, why: 'ราคาขึ้นได้ถึง 3 เท่า แพงแล้วคนซื้อน้อยลง' },
+  lux: { name: 'ของฟุ่มเฟือย', e: 1.5, eta: 0.6, lo: 0.25, hi: 3, why: 'ของหายากราคาแกว่งแรง ขึ้นได้ถึง 3 เท่า แต่แพงแล้วคนซื้อน้อยลงมากที่สุด' },
+};
+const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
+const eCls = cat => ECLASS[ECAT[cat] && ECAT[cat].el] || ECLASS.norm;
+const eX = C => C.e / (1 + C.e * C.eta) * TU('priceSteep');
+function ePrice(cat, buy, sell) {               // the price of a class in a market, as a share of its base value
+  const C = eCls(cat), hi = C.hi * TU('priceHi');
+  if (sell <= 1e-6) return buy > 1e-6 ? hi : 1; if (buy <= 1e-6) return C.lo;
+  return clamp(Math.pow(buy / sell, eX(C)), C.lo, hi);
+}
+const eWant = (cat, need, p) => need * Math.pow(p, -eCls(cat).eta);   // what a market still buys at that price
 const EKAPPA = 0.078;   // a unit of travel cost, in base value per load of bulk 1: the continent trades as much as under the old range rule,
                         // and the price gaps now decide who trades with whom
 const G2 = new Float32Array(N * 2), D2 = new Uint32Array(N * 2), S2 = new Uint32Array(N * 2);

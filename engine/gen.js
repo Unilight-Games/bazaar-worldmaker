@@ -147,7 +147,7 @@
 
   const WATER = b => b === 'S' || b === 'i' || b === 'L' || b === '.';
   // how much of a cycle's rain each kind of ground stands for: what the user painted tells the weather
-  const RAINW = { g: 1, h: 1.2, s: 0.5, v: 0.75, c: 0.28, d: 0.06, t: 0.4, n: 0.35, f: 0.9, o: 1.2, k: 1.1, j: 1.7, a: 1.3, e: 1.05, w: 1.5, m: 1.3, p: 1.2, r: 1.3, y: 0.2, u: 0.15, M: 1.4, L: 1 };
+  const RAINW = { g: 1, h: 1.2, s: 0.5, v: 0.75, x: 0.38, c: 0.28, d: 0.06, t: 0.4, n: 0.35, f: 0.9, o: 1.2, k: 1.1, j: 1.7, a: 1.3, e: 1.05, w: 1.5, m: 1.3, p: 1.2, r: 1.3, y: 0.2, u: 0.15, M: 1.4, L: 1 };
   const ARIDB = new Set(['d', 'c', 'y', 'u']);
   MME.RAINW = RAINW;
 
@@ -311,6 +311,10 @@
       else if (T < 8) b = m > 0.34 ? 'f' : m > 0.18 ? 's' : 'c';
       else if (T < 17) b = m > 0.62 ? 'o' : m > 0.47 ? (hash2(i, 5, seed) < 0.5 + (m - 0.47) * 2 ? 'o' : 'g') : m > 0.32 ? 'g' : m > 0.2 ? 's' : m > 0.11 ? 'c' : 'd';
       else b = m > 0.66 ? 'j' : m > 0.4 ? 'v' : m > 0.25 ? 's' : m > 0.13 ? 'c' : 'd';
+      // v0.23.0: the steppe, short grass of the dry interior far from the sea, where winters are hard (the Pontic and Kazakh
+      // steppes, the Mongolian plateau, the High Plains): grassland too dry for the plough, scrub not yet desert. 450 km from the
+      // sea and the moisture band of dry grass and scrub are Claude's numbers.
+      if ((b === 's' || b === 'c' || (b === 'g' && m < 0.3)) && T >= 1 && T < 17 && dSea[i] * kr * 30 > 450 && m > 0.12) b = 'x';
       cells[i] = b;
     }
     // windward shores under a steady sea wind: heath; cool wet lowlands by the water: marsh

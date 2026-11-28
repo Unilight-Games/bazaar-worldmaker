@@ -18,6 +18,19 @@
 // built on them (Roman Italy, the American South) a fifth to a third. These numbers give the first kind.
 let SLAVE = null, slaveShow = false, slaveSeen = null;
 const SLAVE_BY = { water: 'ทางเรือ', caravan: 'คาราวาน', mixed: 'เรือต่อคาราวาน', none: 'ไม่มีเส้นทาง' };
+// v0.23.0: who in a state may buy a slave (the owner, 28 Nov 2026: too few slaves, perhaps because only the rich could buy; let the
+// middle class buy in some states, perhaps by the form of government). The rich buy everywhere slaves may be held; where the
+// middle class may buy, merchants, craftsmen, officials and farmers with land keep one or two each, as in Athens and Rome; where
+// every household that can may, slaves are kept as captives and household hands, as in many herding and tribal peoples and in old
+// Siam's debt bondage. 'auto' takes it from the state's form of government.
+const ESBUY = {
+  auto: ['ตามระบอบการปกครอง', 'ใช้ค่าที่เข้ากับระบอบของรัฐ เช่น สาธารณรัฐและจักรวรรดิให้ชนชั้นกลางซื้อได้ สภาชนเผ่าและข่านาเตให้ทุกครัวเรือนที่มีกำลัง ราชาธิปไตยส่วนใหญ่ให้เฉพาะชนชั้นสูง'],
+  elite: ['ชนชั้นสูงเท่านั้น', 'ขุนนาง ราชวงศ์ และเศรษฐีถือทาส คนทั่วไปไม่มีกำลังซื้อหรือกฎหมายไม่ให้ถือ'],
+  mid: ['ชนชั้นกลางซื้อได้', 'พ่อค้า ช่าง ข้าราชการ และชาวนาที่มีที่ดินซื้อทาสมาใช้ในบ้านและในงาน แบบกรีกและโรมัน ทาสมากขึ้นราวเท่าตัว'],
+  wide: ['ทุกครัวเรือนที่มีกำลัง', 'ครัวเรือนทั่วไปถือทาส เชลย หรือข้าทาสจากหนี้ไว้ใช้งาน แบบสังคมชนเผ่า ทุ่งหญ้า และสยามโบราณ ทาสมากที่สุด'],
+};
+const GOV_SBUY = { republic: 'mid', merchrep: 'mid', citystate: 'mid', oligarchy: 'mid', empire: 'mid', company: 'mid', federation: 'mid', confed: 'mid', tribal: 'wide', khanate: 'wide', mandala: 'wide' };
+function slaveBuyers(s) { if (!s) return 'mid'; const v = ESBUY[s.sbuy] && s.sbuy !== 'auto' ? s.sbuy : ''; return v || GOV_SBUY[s.gov] || 'elite'; }
 function slaveLaw(c) { const s = c.sto; return !s ? 'free' : s.sys === 'anar' ? 'free' : ESLAVE[s.slave] ? s.slave : 'abol'; }
 function slaveApply(rows) {
   const E = ECON; SLAVE = null;
@@ -27,7 +40,14 @@ function slaveApply(rows) {
   const n = rows.length, law = rows.map(r => slaveLaw(r.c)), sup = new Float64Array(n), dem = new Float64Array(n), held = new Float64Array(n), out = new Float64Array(n), got = new Float64Array(n), flows = [];
   rows.forEach((r, k) => {
     const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.reg === 'sweat' ? 0.04 : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
-    if (law[k] !== 'abol') { sup[k] = r.people * TU('slaveOut') * poor * (law[k] === 'pat' ? 0.5 : 1); dem[k] = r.people * TU('slaveIn') * (1 / 3 + rich) * (law[k] === 'pat' ? 0.4 : 1) / (1 + r.people / TU('slaveCheap')); }   // a crowded city has cheap free hands, and wants few slaves
+    // v0.23.0: the crowding that makes free hands cheap is counted against the map's own scale of people: a map of billions has
+    // cities of millions, and they are not all crowded for it (at the starting scale of 1,000 people a head nothing changes)
+    const cheap = TU('slaveCheap') * Math.max(1, ECO.unit / 1000), lawF = law[k] === 'pat' ? 0.4 : 1, by = slaveBuyers(r.c.sto), rel = clamp(y / mean, 0.2, 1.6);
+    if (law[k] !== 'abol') {
+      sup[k] = r.people * TU('slaveOut') * poor * (law[k] === 'pat' ? 0.5 : 1) + (typeof RAID !== 'undefined' && RAID.cap && RAID.cap[k] ? RAID.cap[k] : 0);   // v0.23.0: and the captives of its raids (29zi)
+      dem[k] = r.people * TU('slaveIn') * (1 / 3 + rich) * lawF / (1 + r.people / cheap);   // a crowded city has cheap free hands, and wants few slaves
+      if (by !== 'elite') dem[k] += r.people * TU('slaveMid') * (by === 'wide' ? 1.6 : 1) * rel * lawF / (1 + r.people / (cheap * (by === 'wide' ? 3 : 2)));   // the middle class buys too
+    }
   });
   for (let k = 0; k < n; k++) { const own = Math.min(sup[k], dem[k]); held[k] += own; sup[k] -= own; dem[k] -= own; }   // a city's own poor first
   const may = (a, b) => { const sa = rows[a].c.sto, sb = rows[b].c.sto, same = !!sa && sa === sb; if (law[a] === 'pat') return same; return same || !ecoRival(sa, sb); };   // a is the seller: under patronage people are not sold out of the state, but a city of such a state may buy from abroad (v0.13.0, the owner's)
@@ -81,12 +101,14 @@ function slaveHTML() {
   }
   return `<details class="efold" data-fold="gsl"${GDPV.gsl === 1 ? ' open' : ''}><summary>แรงงานทาส <small>${S ? ecoNumF(S.tot.held) + ' คน' : 'ไม่มี'}</small></summary>${h}</details>`;
 }
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && ESBUY[r.sbuy] && r.sbuy !== 'auto') s.sbuy = r.sbuy; } }; }
 const __gdpLabor = ecoGdpHTML;
 ecoGdpHTML = function () { return __gdpLabor() + slaveHTML(); };
 $('ecobody').addEventListener('change', e => {
   const el = e.target, f = el.dataset.f; if (!editable || !f) return;
   if (f === 'noslave') ECO.noSlave = el.value === '1' ? 1 : 0;
   else if (f === 'sslave') { const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ESLAVE[el.value]) return; s.slave = el.value; }
+  else if (f === 'ssbuy') { const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ESBUY[el.value]) return; if (el.value === 'auto') delete s.sbuy; else s.sbuy = el.value; }
   else return;
   ecoChanged(false); ecoRender();
 });
@@ -102,7 +124,7 @@ tradeStateHTML = function (s) {
 // the journeys on the map, in the trade view, when asked for: along the lines the people are carried on, as wide as the
 // number that pass, with a mark for the way they go; a ring on a city that sells its people, a dot on one that buys
 function slaveNow() {
-  const key = [ECON.ver, ECO.unit, ECO.noSlave, ECO.states.map(z => z.sys + (z.slave || '') + JSON.stringify(z.rel)).join(), ECO.orgs.length, TU('slaveOut'), TU('slaveIn'), TU('slaveCheap'), TU('slaveHaul')].join('|');
+  const key = [ECON.ver, ECO.unit, ECO.noSlave, ECO.states.map(z => z.sys + (z.slave || '') + JSON.stringify(z.rel)).join(), ECO.orgs.length, TU('slaveOut'), TU('slaveIn'), TU('slaveCheap'), TU('slaveHaul'), TU('slaveMid'), ECO.states.map(z => (z.sbuy || '') + (z.gov || '')).join()].join('|');
   if (!slaveSeen || slaveSeen.key !== key) { const rows = ecoIncome(ecoGdp()); slaveSeen = { key, S: SLAVE, rows: rows.map(r => r.slave) }; }   // worked out once for a year, not on every frame
   return slaveSeen;
 }

@@ -16,7 +16,8 @@
     info: { map: ['zones', 'biomes', 'kinds'], byId: ['points'], set: ['phidden'], whole: ['v'] },
     trade: { byId: ['links'], set: ['hidden'], map: ['hubs', 'parent'], whole: ['v'] },
     economy: { map: ['goods', 'cats', 'pop', 'danger', 'tune', 'work'], byId: ['custom', 'states', 'ucats'], str: ['cells'], whole: ['v', 'unit', 'central', 'auto'] },
-    climate: { map: ['e', 'p', 't', 'st', 'sp'], byId: ['seasons'], whole: ['v', 'set'] }
+    climate: { map: ['e', 'p', 't', 'st', 'sp'], byId: ['seasons'], whole: ['v', 'set'] },
+    timeline: { map: ['ks', 'base'], whole: ['v', 'on', 'from', 'to', 'cur'] }   // v0.23.0: a year's edits travel year by year
   };
   const J = v => JSON.stringify(v === undefined ? null : v);
   // v0.19.6: the fields the schema above does not name. The economy grew many after the schema was written (the units of
@@ -301,6 +302,7 @@
         P.send({ t: 'welcome', to: from, meta: h.meta(), n: DOCKEYS.length, m: [...members].slice(-80) });
         for (const k of DOCKEYS) give(from, k);
       } else if (!members.has(from)) return;              // not let in yet: nothing else is heard
+      else if (m.t === 'held' && typeof m.id === 'string') { const H = holds.get(m.id); if (H) { H.want.delete(from); if (!H.want.size) { holds.delete(m.id); H.res(); } } }
       else if (m.t === 'need' && DOCKEYS.includes(m.k)) give(from, m.k);
       else if (m.t === 'need' && m.k === '@base') giveBase(from);
       else if (m.t === 'd' && DOCKEYS.includes(m.k) && m.d && typeof m.d === 'object') {
@@ -314,8 +316,11 @@
         if (!q.ack) q.ack = setTimeout(() => { q.ack = 0; if (!dead) P.send({ t: 'ok', to: from, n: q.next - 1 }); }, 200);
       }
     });
-    const seqs = new Map(), take = m => { try { db.remoteDelta(m.k, m.d); delete hashes[m.k]; revs[m.k]++; } catch (err) { console.error(err); } };
+    const seqs = new Map(), take = m => { if (m.k === 'timeline') return; /* v0.23.0: the owner alone writes the timeline */ try { db.remoteDelta(m.k, m.d); delete hashes[m.k]; revs[m.k]++; } catch (err) { console.error(err); } };
     const session = { sendDelta(k, d) { delete hashes[k]; revs[k]++; P.send({ t: 'd', k, d }); } };
+    // v0.23.0: before the timeline's year moves, every friend in the room sends what it has not yet sent and says so; the owner
+    // waits for all of them, or for ms at most. An edit made in one year then lands in that year.
+    const holds = new Map(); let holdN = 0;
     db.attach(session);
     tr.presence({ role: 'host', n: cleanName(h.name), c: COLORS[0], title: String(h.meta().title || '').slice(0, 60) });
     const goneT = new Map();
@@ -354,6 +359,15 @@
         return key ? { k: key, name, at: Date.now() } : null;
       },
       unban(key) { shut.delete(String(key)); },
+      hold(ms) {
+        return new Promise(res => {
+          const here = new Set(peersNow.map(p => p.peer)), want = new Set([...members].filter(p => here.has(p))); if (!want.size) return res();
+          const id = (++holdN).toString(36) + Math.random().toString(36).slice(2, 5); holds.set(id, { want, res }); P.send({ t: 'hold', id });
+          // a line may lose the ask or the answer: asked again each second of those who have not answered, the same ask
+          const again = setInterval(() => { const H = holds.get(id); if (!H) return clearInterval(again); for (const p of H.want) P.send({ t: 'hold', id, to: p }); }, 1000);
+          setTimeout(() => { clearInterval(again); if (holds.has(id)) { holds.delete(id); res(); } }, ms || 6000);
+        });
+      },
       get banned() { return banned.size; },
       touch() { for (const k of DOCKEYS) delete hashes[k]; },
       close() { if (dead) return; dead = true; clearInterval(hb); for (const t of goneT.values()) clearTimeout(t); window.removeEventListener('pagehide', bye); bye(); db.detach(); P.close(); setTimeout(() => tr.leave(), 150); }
@@ -382,6 +396,15 @@
         }
         if (from !== host) return;                        // the rest only the owner may say
         if (m.t === 'ok') { if (m.to === tr.id && Number.isInteger(m.n)) while (mine.length && mine[0].n <= m.n) mine.shift(); return; }
+        if (m.t === 'hold' && typeof m.id === 'string') {   // v0.23.0: the owner is about to move the timeline's year
+          if (!started) { P.send({ t: 'held', id: m.id }); return; }
+          if (holding.has(m.id)) return; holding.add(m.id);   // asked again while still sending: the answer comes when it is done
+          const t0 = Date.now(); Promise.resolve().then(() => (g.onHold ? g.onHold() : null)).catch(() => null).then(() => {
+            // what the owner has not answered for goes again at once, not after the usual three seconds: the owner is waiting
+            const now = Date.now(); for (const o of mine) { o.t = now; P.send({ t: 'd', k: o.k, d: o.d, n: o.n }); }
+            const chk = () => { if (dead) return; if (!mine.length || Date.now() - t0 > 5500) { holding.delete(m.id); P.send({ t: 'held', id: m.id }); } else setTimeout(chk, 60); }; chk(); });
+          return;
+        }
         if (m.t === 'doc' && m.k === '@base') {            // the ground this page lacks, from the owner
           if (!wantBase || base || started || from !== host) return;
           if (!m.body || typeof m.body !== 'object') return end('เจ้าของห้องส่งพื้นแผนที่ให้ไม่ได้ ให้เจ้าของเปิดหน้าเวอร์ชันล่าสุดแล้วเปิดห้องใหม่');
@@ -420,7 +443,7 @@
         db.attach({ sendDelta(k, d) { const now = Date.now(), n = ++seq; mine.push({ k, d, n, t: now }); P.send({ t: 'd', k, d, n }); } });
         resolve({ meta, db, base, room: { code: cleanCode(g.code).slice(0, 10), role: 'guest', transport: tr, cursor(x, y) { tr.presence({ x: Math.round(x), y: Math.round(y) }); }, status(md) { tr.presence({ md: String(md || '').slice(0, 12) }); }, close() { end('ออกจากห้องแล้ว'); } } });
       }
-      let sawPeers = false, gone = 0, reKnock = 0;
+      let sawPeers = false, gone = 0, reKnock = 0; const holding = new Set();
       tr.onPeers(list => {
         if (dead) return; sawPeers = true;
         if (host && started) {                         // the owner gone from the room: a short grace for a reconnect, then the room is over

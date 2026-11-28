@@ -136,6 +136,7 @@ const featFarmAt = u => { const k = featAt(u); return !!(k && k.farm); };
       if (!okCode(c) || !o || typeof o !== 'object') continue; const z = {};
       if (o.del) z.del = 1;
       if (typeof o.name === 'string') z.name = o.name.slice(0, 40);
+      if (typeof o.desc === 'string' && o.desc.trim()) z.desc = o.desc.slice(0, 600);   // v0.23.0: a few words of the owner's own on the kind
       if (/^#[0-9a-f]{6}$/i.test(o.col || '')) z.col = o.col;
       if (FEAT_ON[o.on]) z.on = o.on;
       if (FEAT_LOOK[o.look]) z.look = o.look;
@@ -168,13 +169,13 @@ FK = featKinds(); featRegister();
 { const ap = applyOp; applyOp = function (op, dir, fx) { if (op.k !== 'ft') return ap(op, dir, fx); for (const [i, a, b] of op.ch) ECO.feat[i] = dir > 0 ? b : a; featChanged(false); }; }
 let featAct = null;
 function featPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(featAct, mx, my, bsize); if (!ids.length) return;
   const want = featPick === 'x' ? '.' : featPick, k = want === '.' ? null : FK[want];
-  for (const i of brush(h, bsize)) {
+  for (const i of ids) {
     if (want !== '.' && !featOk(k, i)) continue; const was = featAct.ch.has(i) ? featAct.ch.get(i)[0] : ECO.feat[i];
     if (ECO.feat[i] === want) continue; featAct.ch.set(i, [was, want]); ECO.feat[i] = want;
   }
-  requestDraw();
+  requestDrawHexes(ids, mx, my, bsize);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'terrain' || featPick == null || !editable || e.button !== 0 || spaceDown || e.target !== cv) return;
@@ -182,7 +183,7 @@ box.addEventListener('pointerdown', e => {
 }, true);
 __on(window, 'pointermove', e => { if (featAct) featPaintAt(e); });
 __on(window, 'pointerup', () => {
-  if (!featAct) return; const ch = [...featAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); featAct = null;
+  if (!featAct) return; requestDraw(); const ch = [...featAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); featAct = null;
   if (ch.length) { pushOp({ k: 'ft', ch }); featChanged(false); }
 });
 { const sb = setBrush; setBrush = function (b) { featPick = null; featPalSync(); return sb(b); }; }
@@ -277,7 +278,7 @@ function featRivers(c) {
   c.restore();
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); featDraw(c); featRivers(c); }; }
-{ const lt = landTipHTML; landTipHTML = function (id) { const k = featAt(id); return lt(id) + (k ? `<div class="s">ลักษณะพิเศษ: ${esc(k.name)} <span class="w">${esc(featSum(k))}</span></div>` : ''); }; }
+{ const lt = landTipHTML; landTipHTML = function (id) { const k = featAt(id); return lt(id) + (k ? `<div class="s">ลักษณะพิเศษ: ${esc(k.name)} <span class="w">${esc(featSum(k))}</span></div>` + (k.desc ? `<div class="s w">${esc(k.desc.slice(0, 200))}</div>` : '') : ''); }; }
 
 // ---- the card: the kinds, what each does, and kinds of one's own ----
 function featCount() { const n = {}; for (let i = 0; i < N; i++) { const c = ECO.feat[i]; if (c !== '.' && featAt(i)) n[c] = (n[c] || 0) + 1; } return n; }
@@ -291,6 +292,9 @@ function featCard() {
     h += `<details class="tfold fk" data-fk="${c}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${n[c] || 0} ช่อง</small></summary>`
       + `<div class="tr w">${esc(featSum(k))}</div>`
       + `<div class="erow"><label>ชื่อ <input type="text" data-ff="name" maxlength="40" value="${esc(k.name)}"${dis}></label><label>สี <input type="color" data-ff="col" value="${k.col}"${dis}></label></div>`
+      // v0.23.0: what the owner writes about the kind (the owner, 28 Nov 2026): a line for the cards, and a full note beside it
+      + `<div class="erow"><label style="flex:1">คำอธิบาย <textarea data-ff="desc" maxlength="600" rows="2" style="width:100%" placeholder="เช่น ที่มา ตำนาน หรือสิ่งที่คนในโลกรู้เกี่ยวกับมัน"${dis}>${esc(k.desc || '')}</textarea></label></div>`
+      + `<div class="btns"><button type="button" class="btn" data-note="f:${c}" data-nt="${esc(k.name)}">${noteOf('f:' + c) ? 'อ่านและแก้ข้อมูลเพิ่มเติม' : 'เขียนข้อมูลเพิ่มเติม'}</button></div>`
       + `<div class="erow"><label>วางได้ <select data-ff="on"${dis}>${Object.entries(FEAT_ON).map(([v, t]) => `<option value="${v}"${v === k.on ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>หน้าตา <select data-ff="look"${dis}>${Object.entries(FEAT_LOOK).map(([v, t]) => `<option value="${v}"${v === (k.look || 'mark') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label><input type="checkbox" data-ff="farm"${k.farm ? ' checked' : ''}${dis}> ตั้งไร่ได้</label><label><input type="checkbox" data-ff="water"${k.water ? ' checked' : ''}${dis}> จุดพักน้ำของคาราวาน</label></div>`
       + `<div class="erow"><label>ความเป็นอยู่ <input type="number" data-ff="well" min="-20" max="20" step="1" value="${k.well || 0}"${dis}> แต้ม</label><label>ดึงนักท่องเที่ยว <input type="number" data-ff="tour" min="0" max="3" step="0.1" value="${k.tour || 0}"${dis}></label></div>`
@@ -308,7 +312,7 @@ function featCard() {
 const featEdit = (c, f) => { const o = ECO.fkinds[c] || (ECO.fkinds[c] = {}); f(o, FK[c]); featChanged(true); };
 $('featbody') && $('featbody').addEventListener('change', e => {
   if (!editable) return; const el = e.target, d = el.closest('[data-fk]'); if (!d) return; const c = d.dataset.fk; featSel = c;
-  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
+  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'desc' ? el.value.slice(0, 600) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
   else if (el.dataset.fy) featEdit(c, (o, k) => { o.y = { ...k.y, [el.dataset.fy]: ecoNum(el.value, 0, 20, 0) }; if (!(o.y[el.dataset.fy] > 0)) delete o.y[el.dataset.fy]; });
   else if (el.dataset.fa === 'yadd' && el.value) featEdit(c, (o, k) => { o.y = { ...k.y, [el.value]: 0.3 }; });
 });
@@ -356,7 +360,7 @@ function featAuto(amt, seed) {
     d: [i => land(i) && g(i) !== 'M' && dM[i] === 1, 0.012, 8],
     e: [i => DRY.includes(g(i)) && (near(i, v => g(v) === 'L') || count(i, v => DRY.includes(g(v))) === 6), 0.04, 7],
     f: [i => 'mwt'.includes(g(i)) && tw[i] <= 0.45 && near(i, v => 'ftnkL'.includes(g(v))), 0.08, 4],
-    g: [i => 'ghes'.includes(g(i)) && (river(i) || near(i, v => g(v) === 'L')), 0.05, 4],
+    g: [i => 'ghesx'.includes(g(i)) && (river(i) || near(i, v => g(v) === 'L')), 0.05, 4],
     h: [i => g(i) === 'S' && near(i, land) && tw[i] >= 0.65 && near(i, v => WARM.includes(g(v)) || 'dsv'.includes(g(v))), 0.12, 3],
     i: [i => land(i) && g(i) !== 'M' && dM[i] === 1, 0.01, 8],
     j: [i => 'dcys'.includes(g(i)) && dM[i] <= 2 && g(i) !== 'M' && (river(i) ? true : hash(i, 61) < 0.15), 0.15, 4],

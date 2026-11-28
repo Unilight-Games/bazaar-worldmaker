@@ -22,7 +22,7 @@ function peekHTML(t) {
     return `<b>${esc(c.name || 'ชุมชนไม่มีชื่อ')}</b><div class="m">${esc(k)}${st ? ' · ' + esc(st.name) : ''}${E ? ' · ' + socN(E.pop * ECO.unit) + ' คน' : ''}</div>`
       + (tr.length ? `<div class="s">${tr.map(esc).join(' · ')}</div>` : '') + (() => { const h = hexAt(c.x, c.y), z = h >= 0 && typeof szAt === 'function' ? szAt(h) : null; return z ? `<div class="s">อยู่ใน${esc(z.name)} · ${DANGER[z.danger]}</div>` : ''; })() + peekCityExtra(c, E) + (hist ? `<div class="lore">${esc(peekCut(hist, 160))}</div>` : '');
   }
-  if (t.f) { const n = noteText(noteOf('h:' + t.h)); return `<b>${esc(t.f.name)}</b><div class="m">ลักษณะพิเศษของพื้นที่</div><div class="s">${esc(featSum(t.f))}</div>` + (t.f.tour ? `<div class="m">ดึงนักท่องเที่ยว ${t.f.tour}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
+  if (t.f) { const fc = Object.keys(FK).find(c => FK[c] === t.f), n = noteText(noteOf('h:' + t.h)) || (t.f.desc || '') || noteText(noteOf('f:' + fc)); return `<b>${esc(t.f.name)}</b><div class="m">ลักษณะพิเศษของพื้นที่</div><div class="s">${esc(featSum(t.f))}</div>` + (t.f.tour ? `<div class="m">ดึงนักท่องเที่ยว ${t.f.tour}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
   if (t.z) { const n = noteText(noteOf('x:' + t.z.id)); return `<b>${esc(t.z.name)}</b><div class="m">${esc(SZK[t.z.kind].name)} · ${DANGER[t.z.danger]}</div>` + (t.z.well ? `<div class="s">ความเป็นอยู่ของชุมชนในเขต ${t.z.well > 0 ? '+' : ''}${t.z.well}</div>` : '') + (n ? `<div class="lore">${esc(peekCut(n, 160))}</div>` : ''); }
   return '';
 }

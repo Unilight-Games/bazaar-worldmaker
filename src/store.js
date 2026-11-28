@@ -3,7 +3,7 @@
 // A map is a small record (meta) and seven documents, the same seven the map runtime reads and writes.
 (function () {
   const MME = window.MME = window.MME || {};
-  const DOCKEYS = ['terrain', 'rivers', 'cities', 'marks', 'routes', 'info', 'trade', 'economy', 'climate'];
+  const DOCKEYS = ['terrain', 'rivers', 'cities', 'marks', 'routes', 'info', 'trade', 'economy', 'climate', 'timeline'];   // v0.23.0: the timeline
   MME.DOCKEYS = DOCKEYS;
   let idb = null, mem = null;                       // mem: the fallback when the browser gives the page no storage
   const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });

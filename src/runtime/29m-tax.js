@@ -95,7 +95,7 @@ function taxApply(rows, book) {
   // imports at the border: each load into a state pays that state's duty; and each load into a unit with a toll pays the toll
   const imp = new Float64Array(rows.length), toll = new Map();
   for (const f of E.flows) {
-    if (f.cat === 'labor') continue; const A = rows[f.from].s, B = rows[f.to].s; if (!B || B.sys === 'anar') continue; const val = f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+    if (f.cat === 'labor') continue; const A = rows[f.from].s, B = rows[f.to].s; if (!B || B.sys === 'anar') continue; const val = f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
     if (A !== B) { const r = tradeRule(B, A, f.cat), duty = r ? r.t : fiscOf(B).imp * (typeof govFx === 'function' ? govFx(B).imp : 1); if (duty > 0) imp[f.to] += duty * val; }
     if (hasAdm && !f.org) { const ca = E.cities[f.from], cb = E.cities[f.to], Bc = admCity(cb.id), Ac = admCity(ca.id); for (const k of [0, 1, 2]) { const u = Bc[k]; if (u && u.toll > 0 && Ac[0] !== u && Ac[1] !== u && Ac[2] !== u) { const m = toll.get(f.to) || new Map(); m.set(u, (m.get(u) || 0) + u.toll * val); toll.set(f.to, m); } } }
   }

@@ -24,7 +24,7 @@ const VEH = {
 // or a station): the mixed way walks at its own speed and rides the river boats, the sea ships and the trains at their speeds,
 // with a wait at each change. Boats, ships and trains on their own now start and stop at a community too, not only on the water.
 const TRIP_WAIT = 0.25;                                // days lost at each change of conveyance (Claude's number)
-const TERR = { g: 1, s: 1, v: 1, c: 0.9, h: 1, d: 0.65, t: 0.75, n: 0.4, f: 0.75, o: 0.8, k: 0.6, j: 0.5, a: 0.5, e: 0.9, w: 0.45, m: 0.55, p: 0.85, r: 1, y: 0.9, u: 0.65, M: 0.3 };
+const TERR = { g: 1, s: 1, v: 1, x: 1.05, c: 0.9, h: 1, d: 0.65, t: 0.75, n: 0.4, f: 0.75, o: 0.8, k: 0.6, j: 0.5, a: 0.5, e: 0.9, w: 0.45, m: 0.55, p: 0.85, r: 1, y: 0.9, u: 0.65, M: 0.3 };
 const MS = { tool: null, ruler: [], trip: null, act: null, cache: null };
 const tripKey = () => 'mme-trip-' + ((ENV.meta && (ENV.meta.id || ENV.meta.title)) || 'map');
 function tripLoad() {

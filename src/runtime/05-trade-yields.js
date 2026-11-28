@@ -29,11 +29,20 @@ const ECAT = {   // name, colour, value of a load, bulk (what a load pays per un
   build: { name: 'วัสดุก่อสร้าง อิฐ ปูน และกระเบื้อง', col: '#c2703d', v: 1.2, bulk: 1.5, made: true },
   fert: { name: 'ปุ๋ย', col: '#7a8a3a', v: 0.8, bulk: 1.2, made: true },
   feed: { name: 'อาหารสัตว์', col: '#c9b25a', v: 0.6, bulk: 1.1, made: true },
-  textile: { name: 'ผ้าและเสื้อผ้า', col: '#b07ac9', v: 4, bulk: 0.4, made: true },
+  textile: { name: 'ผ้าทอ', col: '#b07ac9', v: 4, bulk: 0.4, made: true },
   pottery: { name: 'เครื่องปั้นและเครื่องแก้ว', col: '#d9b38c', v: 2, bulk: 0.8, made: true },
   food: { name: 'อาหารแปรรูปและของหมักดอง', col: '#d98f4a', v: 2.2, bulk: 0.6, made: true },
-  medicine: { name: 'ยาและเครื่องสำอาง', col: '#6fc9a0', v: 7, bulk: 0.1, made: true },
+  medicine: { name: 'ยาและตำรับยา', col: '#6fc9a0', v: 7, bulk: 0.1, made: true },
   jewelry: { name: 'เครื่องประดับ', col: '#f0c860', v: 12, bulk: 0.05, made: true },
+  // v0.23.0: eight more workshops (the owner, 28 Nov 2026: goods that must be worked first, medicine, clothes, perfume, jewellery)
+  perfume: { name: 'น้ำหอมและเครื่องหอม', col: '#e7a6d8', v: 9, bulk: 0.05, made: true },
+  clothing: { name: 'เสื้อผ้าสำเร็จรูป', col: '#9a6ac0', v: 5, bulk: 0.35, made: true },
+  leather: { name: 'เครื่องหนัง รองเท้า และอานม้า', col: '#9c6a3c', v: 4, bulk: 0.4, made: true },
+  paper: { name: 'กระดาษและหมึก', col: '#efe6cf', v: 3, bulk: 0.5, made: true },
+  soap: { name: 'สบู่และเทียนไข', col: '#e9e1b0', v: 2, bulk: 0.6, made: true },
+  oil: { name: 'น้ำมันพืชและน้ำมันมะกอก', col: '#c8b84a', v: 2.4, bulk: 0.7, made: true },
+  sugar: { name: 'น้ำตาลและขนมหวาน', col: '#f3d9e0', v: 3, bulk: 0.5, made: true },
+  carpet: { name: 'พรมและผ้าทอชั้นดี', col: '#a8443c', v: 7, bulk: 0.3, made: true },
   labor: { name: 'แรงงาน (ทาส)', col: '#d0343c', v: 1, bulk: 0.5, people: true },   // people bought and sold (v0.13.0): no ground yields it and no workshop makes it; the year's slave trade fills its books
 };
 // on a map of our own world the class that is mana in Gresland is crude oil, priced with gems and gold as the owner ruled; coal burns with the other fuels
@@ -57,7 +66,9 @@ const ENEED = {                                    // loads a head needs a year,
   books: [0.03, 0.02, 0.005, 0.004, 0], labor: [0, 0, 0, 0, 0],
   livestock: [0.02, 0.02, 0.02, 0.06, 0.03],
   drink: [0.04, 0.03, 0.025, 0.04, 0.02], furniture: [0.03, 0.025, 0.02, 0.012, 0.008], build: [0.07, 0.06, 0.035, 0.09, 0.012], fert: [0.003, 0.003, 0.01, 0.006, 0.02], feed: [0.006, 0.006, 0.012, 0.025, 0.02],
-  textile: [0.05, 0.04, 0.03, 0.03, 0.02], pottery: [0.03, 0.025, 0.02, 0.012, 0.012], food: [0.05, 0.04, 0.025, 0.06, 0.012], medicine: [0.02, 0.012, 0.006, 0.012, 0.003], jewelry: [0.012, 0.006, 0.0025, 0.001, 0],
+  textile: [0.03, 0.025, 0.02, 0.02, 0.015], pottery: [0.03, 0.025, 0.02, 0.012, 0.012], food: [0.05, 0.04, 0.025, 0.06, 0.012], medicine: [0.02, 0.012, 0.006, 0.012, 0.003], jewelry: [0.012, 0.006, 0.0025, 0.001, 0],
+  perfume: [0.008, 0.004, 0.0015, 0.001, 0], clothing: [0.04, 0.03, 0.02, 0.025, 0.012], leather: [0.02, 0.018, 0.015, 0.03, 0.01], paper: [0.015, 0.01, 0.004, 0.004, 0.001],
+  soap: [0.02, 0.016, 0.012, 0.01, 0.006], oil: [0.03, 0.025, 0.02, 0.02, 0.015], sugar: [0.025, 0.015, 0.008, 0.006, 0.003], carpet: [0.008, 0.004, 0.0015, 0.001, 0],
 };
 // the workshops: loads a head turns out at full supply, and what one load takes
 const EWORK = {
@@ -77,6 +88,16 @@ const EWORK = {
   food: { base: 0.045, in: { grain: 0.4, protein: 0.4, salt: 0.15 } },
   medicine: { base: 0.013, in: { herbs: 1, luxury: 0.05 } },
   jewelry: { base: 0.007, in: { rare: 0.5, luxury: 0.2 } },
+  // v0.23.0 (Claude's numbers): clothes are cut from woven cloth, perfume distilled from herbs and resins, oil pressed from olives
+  // and seeds, sugar boiled from the cane
+  perfume: { base: 0.006, in: { herbs: 0.5, luxury: 0.3, fuel: 0.1 } },
+  clothing: { base: 0.04, in: { textile: 0.7, cloth: 0.1 } },
+  leather: { base: 0.03, in: { cloth: 0.8, fuel: 0.1, salt: 0.05 } },
+  paper: { base: 0.02, in: { timber: 0.5, cloth: 0.1 } },
+  soap: { base: 0.025, in: { protein: 0.25, fuel: 0.25, salt: 0.05 } },
+  oil: { base: 0.03, in: { grain: 0.6 } },
+  sugar: { base: 0.025, in: { luxury: 0.5, fuel: 0.2 } },
+  carpet: { base: 0.008, in: { cloth: 0.8, luxury: 0.1 } },
 };
 if (BLANK) { ENEED.mana = ENEED.mana.map(x => x * 0.4); EWORK.tech.in = { mana: 0.3, fuel: 0.5, ore: 0.3, rare: 0.2 }; }   // oil is dear and scarce: a head burns less of it, and machines run on coal too (my numbers)
 const SB = (H, s) => { let t = 0; for (const ch of s) t += H.b[ch] || 0; return t; };                   // land of these kinds

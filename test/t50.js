@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   // points become features
   await p.click('#modes button[data-mode="info"]'); await p.waitForTimeout(400);
   ok(!(await p.$('[data-ptk]')), 'no row to place a new point of interest');
-  ok((await p.$$eval('#ifTool button', bs => bs.map(x => x.dataset.t))).join() === 'pick,zone', 'the information tools are pick and special zones');
+  ok((await p.$$eval('#ifTool button', bs => bs.map(x => x.dataset.t))).join() === 'pick,zone,animal', 'the information tools are pick, special zones and wild animals (v0.23.0)');
   const p0 = b.pts, pl0 = b.ptl, eco0 = await T(() => MME.shell.cur.rt.test.eco());
   if (p0 > 0) {
     await p.click('#ptMove'); await p.waitForTimeout(500); b = await B();

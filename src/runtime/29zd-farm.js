@@ -19,9 +19,9 @@ const FARMH = {
   nomad: ['เลี้ยงเร่ร่อน', 'ฝูงสัตว์ ×1.15 ธัญพืช ×0.9'],
 };
 // what a herd gives (beyond the beasts themselves) and what is grown for sale, by good
-const HERDG = new Set(['cattle', 'sheep', 'poultry', 'camel', 'reindeer', 'amberdairy', 'dodod', 'bison', 'cavehog', 'drake', 'wool', 'hides', 'bisonhide', 'drakehide', 'stonewool', 'dung']);
-const CASHG = new Set(['tea', 'spice', 'sugar', 'cocoa', 'wine', 'incense', 'cotton', 'flax', 'silk', 'dyes', 'manasilk', 'ironvine', 'honey', 'dates', 'oasisfruit']);
-const FISHG = new Set(['lakefish', 'seafish', 'dragonalgae', 'game', 'phantomgame', 'pearl', 'whaleoil']);
+const HERDG = new Set(['cattle', 'sheep', 'goats', 'pigs', 'yak', 'cashmere', 'poultry', 'camel', 'reindeer', 'amberdairy', 'dodod', 'bison', 'cavehog', 'drake', 'wool', 'hides', 'bisonhide', 'drakehide', 'stonewool', 'dung']);
+const CASHG = new Set(['tea', 'spice', 'cinnamon', 'cloves', 'ginger', 'chili', 'saffron', 'coffee', 'tobacco', 'olives', 'citrus', 'fruit', 'nuts', 'hemp', 'jute', 'sugar', 'cocoa', 'wine', 'incense', 'cotton', 'flax', 'silk', 'dyes', 'manasilk', 'ironvine', 'honey', 'dates', 'oasisfruit']);
+const FISHG = new Set(['lakefish', 'seafish', 'shellfish', 'coral', 'dragonalgae', 'game', 'phantomgame', 'pearl', 'whaleoil']);
 ECO.farm = {};
 const farmOf = id => ({ ...FARM0, ...(ECO.farm[id] || {}) });
 let FARMR = null;                                    // in the second working: the share of its fertiliser, feed and beasts each town got
@@ -98,7 +98,7 @@ const PBUF = {
   cloth: [0.5, 0, 0, 'เครื่องนุ่งห่มพอ'], livestock: [0.5, 0.5, 0, 'สัตว์ใช้งานพอ'], mana: [0.5, 0, 0.01, 'พลังมานาใช้ทั่วเมือง'], rare: [0, 0, 0.02, 'เมืองมั่งคั่ง'], luxury: [0.5, 0, 0.01, 'ของหายากดึงพ่อค้า'],
   tools: [0, 0, 0.015, 'เครื่องมือดีทำงานไว'], arms: [0, 2, 0, 'ป้องกันตัวได้'], tech: [0, 0, 0.02, 'เครื่องกลช่วยงาน'], ships: [0, 0, 0.015, 'อู่เรือคึกคัก'], books: [0.5, 1, 0, 'คนมีความรู้'],
   drink: [1, -0.5, 0, 'โรงสุราคึกคัก'], furniture: [1, 0, 0, 'บ้านเรือนน่าอยู่'], build: [0.5, 1.5, 0, 'สร้างบ้านเมืองได้มาก'], fert: [0.5, 0, 0.005, 'ดินดี'], feed: [0.5, 0, 0.005, 'สัตว์อ้วนท้วน'],
-  textile: [1, 0, 0, 'แต่งกายดี'], pottery: [0.5, 0, 0, 'ภาชนะพอใช้'], food: [0.5, 1, 0, 'มีเสบียงสำรอง'], medicine: [1.5, 0, 0, 'คนป่วยน้อย'], jewelry: [0, 0, 0.02, 'ช่างทองดึงคนมีเงิน'],
+  textile: [0.5, 0, 0, 'ผ้าทอพอใช้'], clothing: [1, 0, 0, 'แต่งกายดี'], perfume: [0, 0, 0.015, 'ร้านเครื่องหอมดึงคนมีเงิน'], leather: [0.5, 0.5, 0, 'รองเท้าและอานพอใช้'], paper: [0.5, 0.5, 0, 'มีกระดาษจดบันทึก'], soap: [1, 0, 0, 'คนสะอาด โรคน้อย'], oil: [0.5, 0, 0, 'มีน้ำมันปรุงอาหาร'], sugar: [0.5, 0, 0.005, 'ขนมหวานในตลาด'], carpet: [0, 0, 0.015, 'ช่างทอพรมดึงพ่อค้า'], pottery: [0.5, 0, 0, 'ภาชนะพอใช้'], food: [0.5, 1, 0, 'มีเสบียงสำรอง'], medicine: [1.5, 0, 0, 'คนป่วยน้อย'], jewelry: [0, 0, 0.02, 'ช่างทองดึงคนมีเงิน'],
 };
 Object.assign(ETUNE, { pbufAt: [1.5, 1, 5, 0.1, 'เมืองที่ผลิตสินค้าหมวดหนึ่งได้เกินความต้องการของคนในเมืองเท่านี้ เริ่มได้ผลดีจากหมวดนั้น ได้เต็มที่เมื่อถึงสองเท่าของตัวเลขนี้', 'ประชากรและแรงงาน'] });
 let PBK = -1, PBI = new Map();

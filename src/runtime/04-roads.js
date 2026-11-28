@@ -18,6 +18,7 @@ const shown = r => !!showR[r.cls];
 // rivers crossed on the way from a hex to a neighbour: 1 any river, 2 a big one (a bridge, or a long way round)
 const REVK = [1, 0, 5, 4, 3, 2], BIGW = 3.2;
 const EX = new Uint8Array(N * 6);
+const EDGEC = new Float32Array(N * 6);              // v0.23.0: what a wall, a fence or a moat on the edge adds to crossing it (29zh)
 const nbIndex = (u, v) => { for (let k = 0; k < 6; k++) if (NB[u * 6 + k] === v) return k; return -1; };
 function segCross(ax, ay, bx, by, cx, cy, dx, dy) {
   const d1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), d2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
@@ -50,7 +51,7 @@ function buildCrossings() {
   for (const r of ED.rivers) { const d = RDER.get(r.id); if (d) markRun(d.q.map(p => p[0]), d.q.map(p => p[1]), !d.s && d.w >= BIGW); }
 }
 // the ground: what one hex of travel costs, against open grassland at 1
-const TC = { g: 1, s: 1, v: 1, h: 1.05, e: 1.1, p: 1.15, r: 1.1, y: 1.05, u: 1.6, c: 1.25, d: 1.8, t: 1.9, n: 2.6, f: 1.6, o: 1.5, k: 2.3, j: 2.7, w: 2.8, m: 2.6, a: 1.8, M: 1 };
+const TC = { g: 1, s: 1, v: 1, x: 1, h: 1.05, e: 1.1, p: 1.15, r: 1.1, y: 1.05, u: 1.6, c: 1.25, d: 1.8, t: 1.9, n: 2.6, f: 1.6, o: 1.5, k: 2.3, j: 2.7, w: 2.8, m: 2.6, a: 1.8, M: 1 };
 const NEARC = new Uint8Array(N);                    // within three hexes of a city: the ancient forest and the Florans' jungle are no barrier there
 function buildNearC() {
   NEARC.fill(0);
@@ -59,12 +60,13 @@ function buildNearC() {
 const RDH = new Uint8Array(N), RDE = new Set();     // the best road on each hex (4 railway, 3 royal, 2 laterite, 1 cart) and the edges roads cross
 const RAILE = new Set();                            // the edges a railway runs along
 // a railway's ground: flat land is cheap, every slope and soft ground is dear, a mountain is a tunnel and a big river a bridge
-const TCR = { g: 1, s: 1, v: 1, h: 1, e: 1.05, p: 1.1, r: 1.05, y: 1, u: 1.2, c: 1.1, d: 1.4, t: 1.7, n: 3.2, f: 1.6, o: 1.5, k: 2.2, j: 2.8, w: 3.6, m: 3.3, a: 2.4, M: 1 };
+const TCR = { g: 1, s: 1, v: 1, x: 1, h: 1, e: 1.05, p: 1.1, r: 1.05, y: 1, u: 1.2, c: 1.1, d: 1.4, t: 1.7, n: 3.2, f: 1.6, o: 1.5, k: 2.2, j: 2.8, w: 3.6, m: 3.3, a: 2.4, M: 1 };
 function stepCost(mode, u, k, v) {
   const b = eff(v); if (isW(b)) return Infinity;
   const x = EX[u * 6 + k], wild = (b === 'a' || ZO[v] === 'J') && !NEARC[v];   // the Florans guard their jungle (the user's ruling of 19 Nov 2026)
-  if (mode === 'rail') return (b === 'M' ? 30 : wild ? 14 : TCR[b] || 1.5) + (x & 2 ? 9 : x & 1 ? 0.6 : 0);
-  return (b === 'M' ? 22 : wild ? 14 : TC[b]) + (x & 2 ? 16 : x & 1 ? 0.8 : 0);
+  const w = EDGEC[u * 6 + k];
+  if (mode === 'rail') return (b === 'M' ? 30 : wild ? 14 : TCR[b] || 1.5) + (x & 2 ? 9 : x & 1 ? 0.6 : 0) + 2 * w;
+  return (b === 'M' ? 22 : wild ? 14 : TC[b]) + (x & 2 ? 16 : x & 1 ? 0.8 : 0) + 2 * w;
 }
 const HMIN = { road: 1, rail: 1 };
 // A*, with a binary heap that may hold a hex more than once (the stale entries are skipped)

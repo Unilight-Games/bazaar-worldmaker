@@ -2,7 +2,7 @@
 // the sheet for a new map, and the room around an open map.
 (function () {
   const MME = window.MME;
-  MME.VERSION = '0.22.1';
+  MME.VERSION = '0.23.0';
   MME.LANG = window.MME_LANG || 'th';   // v0.22.0: which twin of the page this is (build.py)
   MME.NAME = 'Bazaar Worldmaker';
   MME.GRESLAND_KM = 34;   // canon: the continent is about 12 million square kilometres, and the map draws it on 12,208 hexes
@@ -684,7 +684,7 @@
     $('joinBtn').disabled = true; $('joinBtn').textContent = "Joining the room";
     try {
       const j = await joiner(); if (!j) throw new Error("This page can't reach rooms in this view");
-      const r = await MME.joinRoom({ join: j.join, code, name, device: myDevice(), onPeople, onEnd: why => closeMap(why), needBase: m => NOGRES && m.base === 'gresland' });
+      const r = await MME.joinRoom({ join: j.join, code, name, device: myDevice(), onPeople, onHold: () => (cur && cur.rt && cur.rt.hold ? cur.rt.hold() : null), onEnd: why => closeMap(why), needBase: m => NOGRES && m.base === 'gresland' });
       const meta = { id: 'room-' + code.slice(0, 6), title: String(r.meta.title || "A friend's map").slice(0, 80), base: r.meta.base === 'gresland' ? 'gresland' : 'blank', cols: r.meta.cols | 0, rows: r.meta.rows | 0, kmPerHex: +r.meta.kmPerHex || 10 };
       if (!(meta.cols >= 8 && meta.cols <= MME.MAXDIM && meta.rows >= 8 && meta.rows <= MME.MAXDIM)) { r.room.close(); throw new Error("This room's map can't be read"); }
       if (r.base) lent.set(meta.id, r.base);          // the ground the owner handed over, held only while this page is in the room

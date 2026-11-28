@@ -23,7 +23,7 @@ function setPair(key, on) {
   if (on) { HIDK.add(key); ED.hide[h]++; } else { HIDK.delete(key); ED.hide[h]--; }
   updPainted(h); return true;
 }
-const CODES = 'SLigsvchdtnfokjaewmpryuM';
+const CODES = 'SLigsvxchdtnfokjaewmpryuM';   // v0.23.0: x, the steppe
 const RK = {
   big: { name: 'แม่น้ำใหญ่', w: 4.0, s: 0 }, river: { name: 'แม่น้ำ', w: 2.5, s: 0 },
   stream: { name: 'ลำน้ำเล็ก', w: 1.5, s: 0 }, seasonal: { name: 'ลำน้ำตามฤดูกาล', w: 1.6, s: 1 },

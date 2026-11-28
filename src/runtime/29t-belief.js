@@ -82,7 +82,7 @@ const RELT = {
 function belStab(b) { const out = []; if (!b) return out; if (b.cul) for (const t of b.cul.tr) { const z = CULT[t]; if (z && z.fx && z.fx.stab) out.push([b.cul.name + ' (' + z.name + ')', z.fx.stab]); } if (b.rel) for (const t of b.rel.tr) { const z = RELT[t]; if (z && z.fx && z.fx.stab) out.push([b.rel.name + ' (' + z.name + ')', z.fx.stab]); } return out; }
 const BELCOLS = ['#c8553d', '#3d7ec8', '#5aa05a', '#c8a03d', '#8a5ac8', '#3db0a8', '#c85a96', '#7a8a3d', '#d07a2a', '#4a5ac0', '#a03d5a', '#5a8a7a'];
 ECO.cul = []; ECO.culc = new Array(N).fill(''); ECO.rel = []; ECO.relc = new Array(N).fill(''); ECO.ccul = {}; ECO.crel = {};
-let belCv = null, belSheetKey = '';
+let belCv = null, belSheetKey = '', belSheetBase = '';
 const BEL = { tab: null, pick: null, erase: false, n: 2, stamp: 0, city: new Map(), view: '' };
 const belList = k => k === 'cul' ? ECO.cul : ECO.rel, belCells = k => k === 'cul' ? ECO.culc : ECO.relc, belOver = k => k === 'cul' ? ECO.ccul : ECO.crel, belTraits = k => k === 'cul' ? CULT : RELT;
 const belById = (k, id) => id ? belList(k).find(x => x.id === id) || null : null;
@@ -97,7 +97,7 @@ function belCity(id) {                                // from the year's cache, 
   const c = BEL.city.get(id); if (c && c.stamp === BEL.stamp) return c.b;
   const v = visibleCities().find(x => x.id === id); const b = v ? belAt(id, v.x, v.y) : { cul: null, rel: null }; BEL.city.set(id, { stamp: BEL.stamp, b }); return b;
 }
-function belChanged(tables) { BEL.stamp++; BEL.city.clear(); belSheetKey = ''; ecoChanged(!!tables); requestDraw(); if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) ecoRender(); }
+function belChanged(tables) { BEL.stamp++; BEL.city.clear(); belSheetKey = ''; BEL.dirty = null; ecoChanged(!!tables); requestDraw(); if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) ecoRender(); }
 
 // ---- what they do ----
 {
@@ -172,7 +172,7 @@ const relPilgRate = r => { const R = belCity(r.c.id).rel; return R && R.tr.inclu
     ECO.cul = clean(b.cul, CULT); ECO.rel = clean(b.rel, RELT); for (const c of ECO.cul) { delete c.tithe; delete c.seat; delete c.orgs; }
     ECO.culc = cells(b.culc, ECO.cul); ECO.relc = cells(b.relc, ECO.rel);
     for (const k of ['ccul', 'crel']) { ECO[k] = {}; for (const [id, v] of Object.entries(b[k] || {}).slice(0, 4000)) if (typeof v === 'string' && (v === '-' || belById(k === 'ccul' ? 'cul' : 'rel', v))) ECO[k][ecoStr(id, 120)] = v; }
-    BEL.stamp++; BEL.city.clear(); belSheetKey = '';
+    BEL.stamp++; BEL.city.clear(); belSheetKey = ''; BEL.dirty = null;
   };
   const out = a => { const o = {}; a.forEach((id, i) => { if (id) (o[id] || (o[id] = [])).push(i); }); return o; };
   ecoSerial = function () {
@@ -187,21 +187,41 @@ const relPilgRate = r => { const R = belCity(r.c.id).rel; return R && R.tr.inclu
 
 // ---- on the map: the culture or the faith as a wash of colour, while its tab is open or its layer is on ----
 const belShown = () => mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel') ? ecoTab : mode === 'econ' && ecoTab === 'adm' ? '' : BEL.view === 'cul' || BEL.view === 'rel' ? BEL.view : '';
+let belMidKey = '';
+const belMid = new Map();
+// v0.23.0: while a brush is down only the hexes it changed are drawn again on the sheet (BEL.dirty), cleared with their
+// neighbours and redrawn inside that cleared shape, so the borders come out once and the cost stays with the brush
+function belSheetHex(c, k, list) {
+  const a = belCells(k), col = new Map(belList(k).map(o => [o.id, o.col]));
+  const by = new Map(); for (const i of list) { const id = a[i]; if (!id || !col.has(id)) continue; (by.get(id) || by.set(id, []).get(id)).push(i); }
+  for (const [id, hs] of by) { c.beginPath(); for (const i of hs) hexPath(c, i, 1.03); c.fillStyle = col.get(id); c.fill(); }
+  c.strokeStyle = 'rgba(20,20,24,.7)'; c.lineWidth = 1.2; c.beginPath();
+  for (const i of list) { if (!a[i]) continue; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0 || a[v] === a[i] || (!a[v] && isW(eff(v)))) continue; const e = EDGE[j], t0 = e * Math.PI / 3, t1 = (e + 1) * Math.PI / 3; c.moveTo(CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0)); c.lineTo(CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)); } }
+  c.stroke();
+}
 function belSheet(k) {
-  const key = k + '|' + BEL.stamp + '|' + belList(k).map(x => x.col).join(''); if (key === belSheetKey && belCv) return belCv; belSheetKey = key;
+  const key = k + '|' + BEL.stamp + '|' + belList(k).map(x => x.col).join('');
+  if (key === belSheetKey && belCv) return belCv;
+  const base = k + '|' + belList(k).map(x => x.col).join('');
+  if (belCv && BEL.dirty && BEL.dirty.size && belSheetBase === base) {
+    const c = belCv.getContext('2d'), ring = new Set(BEL.dirty); for (const i of BEL.dirty) for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v >= 0) ring.add(v); }
+    const far = new Set(ring); for (const i of ring) for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v >= 0) far.add(v); }
+    c.save(); c.setTransform(1 / (3 * SHK), 0, 0, 1 / (3 * SHK), 0, 0); c.beginPath(); for (const i of ring) hexPath(c, i, 1.06);
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(); c.globalCompositeOperation = 'source-over'; c.clip();
+    belSheetHex(c, k, [...far]); c.restore(); BEL.dirty.clear(); belSheetKey = key; return belCv;
+  }
+  belSheetKey = key; belSheetBase = base; if (BEL.dirty) BEL.dirty.clear();
   if (!belCv) { belCv = document.createElement('canvas'); belCv.width = Math.max(1, Math.ceil(G.w / (3 * SHK))); belCv.height = Math.max(1, Math.ceil(G.h / (3 * SHK))); }
   const c = belCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, belCv.width, belCv.height); c.setTransform(1 / (3 * SHK), 0, 0, 1 / (3 * SHK), 0, 0);
-  const a = belCells(k);
-  for (const o of belList(k)) { c.beginPath(); let any = false; for (let i = 0; i < N; i++) if (a[i] === o.id) { hexPath(c, i, 1.03); any = true; } if (any) { c.fillStyle = o.col; c.fill(); } }
-  c.strokeStyle = 'rgba(20,20,24,.7)'; c.lineWidth = 1.2; c.beginPath();
-  for (let i = 0; i < N; i++) { if (!a[i]) continue; for (let j = 0; j < 6; j++) { const v = NB[i * 6 + j]; if (v < 0 || a[v] === a[i] || (!a[v] && isW(eff(v)))) continue; const e = EDGE[j], t0 = e * Math.PI / 3, t1 = (e + 1) * Math.PI / 3; c.moveTo(CX[i] + R * Math.cos(t0), CY[i] + R * Math.sin(t0)); c.lineTo(CX[i] + R * Math.cos(t1), CY[i] + R * Math.sin(t1)); } }
-  c.stroke(); return belCv;
+  const all = []; for (let i = 0; i < N; i++) all.push(i); belSheetHex(c, k, all); return belCv;
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); const k = live ? belShown() : ''; if (!k || !belList(k).length) return; const s = belSheet(k); c.save(); c.globalAlpha = 0.42; c.drawImage(s, 0, 0, s.width * 3 * SHK, s.height * 3 * SHK); c.restore(); }; }
 {
   const top = drawOnTop; drawOnTop = function (c, px) {
     if (top) top(c, px); const k = belShown(); if (!k) return; const a = belCells(k);
-    for (const o of belList(k)) { let sx = 0, sy = 0, n = 0; for (let i = 0; i < N; i++) if (a[i] === o.id) { sx += CX[i]; sy += CY[i]; n++; } if (n < 3) continue; c.font = `italic 600 ${13 * px}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(o.name, sx / n, sy / n); c.fillStyle = '#fff2d4'; c.fillText(o.name, sx / n, sy / n); }
+    // v0.23.0: where each name stands is found once a change, not once a frame for every culture over the whole map
+    const key = k + '|' + BEL.stamp + '|' + belList(k).length; if (belMidKey !== key) { belMidKey = key; belMid.clear(); for (let i = 0; i < N; i++) { const id = a[i]; if (!id) continue; const m = belMid.get(id) || belMid.set(id, [0, 0, 0]).get(id); m[0] += CX[i]; m[1] += CY[i]; m[2]++; } }
+    for (const o of belList(k)) { const m = belMid.get(o.id); if (!m) continue; const sx = m[0], sy = m[1], n = m[2]; if (n < 3) continue; c.font = `italic 600 ${13 * px}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(o.name, sx / n, sy / n); c.fillStyle = '#fff2d4'; c.fillText(o.name, sx / n, sy / n); }
   };
 }
 // the layer switch on the map: off, culture, faith
@@ -215,9 +235,9 @@ function belSheet(k) {
 // ---- painting, from the culture and faith tabs ----
 let belAct = null;
 function belPaintAt(e) {
-  const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return; const a = belCells(belAct.t), want = belAct.erase ? '' : BEL.pick;
-  for (const i of brush(h, BEL.n)) { if (isW(eff(i)) && !belAct.erase) continue; if (a[i] === want) continue; const was = belAct.ch.has(i) ? belAct.ch.get(i)[0] : a[i]; belAct.ch.set(i, [was, want]); a[i] = want; }
-  BEL.stamp++; belSheetKey = ''; requestDraw();
+  const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(belAct, mx, my, BEL.n); if (!ids.length) return; const a = belCells(belAct.t), want = belAct.erase ? '' : BEL.pick;
+  for (const i of ids) { if (isW(eff(i)) && !belAct.erase) continue; if (a[i] === want) continue; const was = belAct.ch.has(i) ? belAct.ch.get(i)[0] : a[i]; belAct.ch.set(i, [was, want]); a[i] = want; }
+  BEL.stamp++; if (!BEL.dirty) BEL.dirty = new Set(); for (const i of ids) BEL.dirty.add(i); requestDrawHexes(ids, mx, my, BEL.n);
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || (ecoTab !== 'cul' && ecoTab !== 'rel') || !editable || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2) || (!BEL.pick && !BEL.erase && e.button !== 2)) return;
@@ -225,7 +245,7 @@ box.addEventListener('pointerdown', e => {
 }, true);
 box.addEventListener('contextmenu', e => { if (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel')) e.preventDefault(); });
 __on(window, 'pointermove', e => { if (belAct) belPaintAt(e); });
-__on(window, 'pointerup', () => { if (!belAct) return; const t = belAct.t, ch = [...belAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); belAct = null; if (ch.length) { pushOp({ k: 'bel', t, ch }); belChanged(false); } });
+__on(window, 'pointerup', () => { if (!belAct) return; requestDraw(); const t = belAct.t, ch = [...belAct.ch].map(([i, [a, b]]) => [i, a, b]).filter(x => x[1] !== x[2]); belAct = null; if (ch.length) { pushOp({ k: 'bel', t, ch }); belChanged(false); } });
 
 // ---- starting a map's belief: one culture per state, or spread from the great communities over the land ----
 function belFromStates(k) {

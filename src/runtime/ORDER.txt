@@ -55,6 +55,13 @@
 29x-game.js
 29z-spec.js
 29zd-farm.js
+29zf-food.js
+29zg-prosper.js
+29zh-edges.js
+29zi-raids.js
+29zj-wild.js
+29zk-health.js
+29zl-timeline.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js

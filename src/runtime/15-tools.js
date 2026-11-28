@@ -8,6 +8,13 @@ function brush(h, size) {
   for (let r = 1; r < size; r++) { const nxt = []; for (const u of ring) for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !seen.has(v)) { seen.add(v); nxt.push(v); } } ring = nxt; }
   return [...seen];
 }
+// v0.23.0: the hexes a brush passes over between two pointer events, so a quick stroke leaves no gaps (as the ground's own
+// brush always did). st keeps where the last event was; a fresh stroke starts with an empty st.
+function brushPath(st, mx, my, size) {
+  const a = st.last || [mx, my], dx = mx - a[0], dy = my - a[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (R * 0.5))), out = new Set();
+  for (let s = st.last ? 1 : 0; s <= n; s++) { const h = hexAt(a[0] + dx * s / n, a[1] + dy * s / n); if (h >= 0 && h !== st.lh) { st.lh = h; for (const i of brush(h, size)) out.add(i); } }
+  st.last = [mx, my]; return [...out];
+}
 const chipColor = b => b === 'S' ? '#2c4a64' : b === 'L' ? '#4a7692' : b === 'i' ? '#4e7688' : 'rgb(' + RCOL[b].join(',') + ')';
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const r1 = v => Math.round(v * 10) / 10;
@@ -203,8 +210,9 @@ function strokeTo(mx, my) {
     if (h >= 0 && h !== act.lastHex) { act.lastHex = h; for (const i of brush(h, bsize)) paintHex(i, changed); }
   }
   act.last = [mx, my];
+  const flip = act.flip;
   if (changed.length) { rebuildHexes(changed, act.flip); act.flip = false; layerUsed = painted.size > 0 || ED.rivers.length > 0; updateStats(); }
-  requestDraw();
+  if (erase) requestDraw(); else requestDrawHexes(changed, mx, my, bsize, flip ? 7.5 : 3);   // v0.23.0: only around the brush
 }
 function segDist(x, y, a, b) {
   const vx = b[0] - a[0], vy = b[1] - a[1], L2 = vx * vx + vy * vy, t = L2 ? Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / L2)) : 0;
@@ -218,13 +226,13 @@ function endStroke(cancel) {
   if (ch.length) ops.push({ k: 't', ch });
   if (on.length || off.length) ops.push({ k: 'rh', on, off });
   ops.push(...act.gone);
-  if (!ops.length) return;
+  if (!ops.length) { requestDraw(); return; }
   if (cancel) { const fx = newFx(); applyOp({ k: 'm', ops }, -1, fx); settle(fx); return; }
   pushOp(ops.length === 1 ? ops[0] : { k: 'm', ops });
   bumpRoutes();
   if (ch.length || on.length || off.length) scheduleSave('terrain');
   if (act.gone.length) scheduleSave('rivers');
-  updateStats();
+  updateStats(); requestDraw();   // the whole map once the stroke ends
 }
 
 // river pen

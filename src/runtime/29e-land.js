@@ -22,7 +22,7 @@
 //     such a city spreads over more hexes for the same people. The four numbers are mine.
 // None of this changes the year's trade: it is the picture of what the people need, and a count of where the land falls short.
 const LAND_GARDEN = 0.3, LAND_TERRACE = 0.25, LAND_WOODY = 0.5, LAND_HILLY = 0.3;
-const LAND_TILL = 0.45, LAND_REACH = 16, LAND_MINE = 1e5, LAND_OPEN = new Set(['g', 's', 'v', 'h', 'e', 'm', 'c', 'y']), LAND_FARM = new Set(['p', 'r']);
+const LAND_TILL = 0.45, LAND_REACH = 16, LAND_MINE = 1e5, LAND_OPEN = new Set(['g', 's', 'v', 'x', 'h', 'e', 'm', 'c', 'y']), LAND_FARM = new Set(['p', 'r']);
 // v0.19.7: how far fields may spread before the land is farmed harder (below). A cap in kilometres was tried and measured: the
 // fields also widen the ground a populous community harvests, so a crowded map of 5 km a hex lost half its GDP. It stays 16
 // hexes, and the numbers tab sets it.

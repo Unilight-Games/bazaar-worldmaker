@@ -15,7 +15,7 @@ function setMode(m) {
   renderInfoCard(); renderTradeCard(); renderClimCard(); renderFixes(); requestDraw();
 }
 for (const b of document.querySelectorAll('#modes button')) b.onclick = () => setMode(b.dataset.mode);
-const PAL = [['น้ำและภูเขา', ['S', 'i', 'L', 'M']], ['ทุ่ง', ['g', 'h', 's', 'v', 'c', 'y', 'u', 'd', 'e', 'm', 'p', 'r', 't', 'n']], ['ป่า', ['f', 'o', 'k', 'j', 'a', 'w']]];
+const PAL = [['น้ำและภูเขา', ['S', 'i', 'L', 'M']], ['ทุ่ง', ['g', 'h', 's', 'x', 'v', 'c', 'y', 'u', 'd', 'e', 'm', 'p', 'r', 't', 'n']], ['ป่า', ['f', 'o', 'k', 'j', 'a', 'w']]];
 const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 $('pal').innerHTML = PAL.map(([g, codes]) => `<div class="grp"><span>${esc(g)}</span>${codes.map(b => `<button type="button" class="sw" data-b="${b}" aria-pressed="false"><i style="background:${chipColor(b)}"></i>${esc(BIOME[b].name)}</button>`).join('')}</div>`).join('')
   + `<div class="grp"><button type="button" class="sw" data-b="restore" aria-pressed="false"><i class="rs"></i>คืนค่าเดิม</button></div>`;

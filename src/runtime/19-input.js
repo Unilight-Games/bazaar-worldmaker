@@ -7,8 +7,11 @@ function clampView() {
   view.x = mw <= w + 0.5 ? pl + (w - mw) / 2 : Math.min(pl, Math.max(pl + w - mw, view.x));
   view.y = mh <= h + 0.5 ? (h - mh) / 2 : Math.min(0, Math.max(h - mh, view.y));
 }
-function zoomAt(f, sx, sy) { const s0 = view.s; view.s *= f; clampView(); const k = view.s / s0; view.x = sx - (sx - view.x) * k; view.y = sy - (sy - view.y) * k; clampView(); requestDraw(); }
-cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+// v0.23.0: the point under the pointer stays put (the owner, 28 Nov 2026: zooming did not follow the mouse). The anchor is
+// taken from the view before the scale is clamped; clamping the scale first had already moved the map to keep its edge in
+// the room, so the first step in or out slid it by a hex or more.
+function zoomAt(f, sx, sy) { const s0 = view.s, x0 = view.x, y0 = view.y; view.s *= f; clampView(); const k = view.s / s0; view.x = sx - (sx - x0) * k; view.y = sy - (sy - y0) * k; clampView(); requestDraw(); }
+cv.addEventListener('wheel', e => { e.preventDefault(); wheelUntil = performance.now() + 160; setTimeout(requestDraw, 180); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 $('zin').onclick = () => zoomAt(1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zout').onclick = () => zoomAt(1 / 1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zfit').onclick = () => fit();
@@ -186,11 +189,12 @@ cv.addEventListener('pointermove', e => {
     const id = hexAt(mx, my);
     if (id !== hot) { hot = id; requestDraw(); }
     if (id >= 0) showTip(id, mx, my, e); else hideTip(true);
-  } else requestDraw();
+  } else if (mode === 'terrain') requestDrawHexes(null, mx, my, bsize);   // v0.23.0: the brush's ring moves, the rest stays
+  else if (!((mode === 'econ' || mode === 'info') && (e.buttons & 1))) requestDraw();   // a brush held down in these modes asks for its own box
 });
 function endPointer(e, cancel) {
   ptrs.delete(e.pointerId);
-  if (pinch) { if (ptrs.size < 2) pinch = null; return; }
+  if (pinch) { if (ptrs.size < 2) { pinch = null; requestDraw(); } return; }
   if (!act) return;
   const a = act; act = null; cv.classList.remove('pan'); cv.classList.remove('drag');
   if (a.k === 'paint' || a.k === 'erase') { act = a; endStroke(cancel); act = null; return; }

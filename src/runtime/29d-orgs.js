@@ -51,7 +51,7 @@ function orgValues(rows) {
     if (c.org.some(o => !out.has(o.id))) return;      // the year was worked out before the organisations changed
     for (const o of c.org) out.get(o.id).seats++;
     for (const cat of ECATS) {
-      const mk = E.MK[k][cat]; if (!mk || !(mk[0] > 0)) continue; const val = mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * per, f = orgProd(c, cat);
+      const mk = E.MK[k][cat]; if (!mk || !(mk[0] > 0)) continue; const val = mk[0] * (E.P1[k][cat] || 1) * ECAT[cat].v * catPV(E, k, cat) * per, f = orgProd(c, cat);
       for (const o of c.org) { if (!orgFor(o, cat)) continue; const v = out.get(o.id); if (o.prod > 0 && f > 1) v.made += val * o.prod / f; if (o.val > 0) v.worth += val * o.val; }
     }
     const r = rows && rows[k]; if (r) for (const o of c.org) if (o.well > 0 && out.has(o.id)) out.get(o.id).help += o.well * r.gdp;
@@ -168,7 +168,7 @@ let tstate = null;
 function selectState(id) { tstate = id || null; tsel = null; tlsel = null; renderTradeCard(); requestDraw(); }
 function tradeStateHTML(s) {
   const E = ECON, per = ECO.central.per, inS = E.cities.map(c => c.st === s.id), n = inS.filter(Boolean).length;
-  const val = f => f.amt * ECAT[f.cat].v * (E.P1[f.to][f.cat] || 1) * per;
+  const val = f => f.amt * ECAT[f.cat].v * catPV(E, f.from, f.cat) * (E.P1[f.to][f.cat] || 1) * per;
   let out = 0, inn = 0, home = 0, slvOut = 0, slvIn = 0; const byP = new Map(), byC = new Map();
   for (const f of E.flows) {
     if (tcat && f.cat !== tcat) continue; const a = inS[f.from], b = inS[f.to]; if (!a && !b) continue; const v = val(f);

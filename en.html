@@ -442,6 +442,8 @@ input[type=range] { accent-color: var(--brass); width: 100%; }
 #ecocard .echip.on { border-color: var(--brass); color: var(--text); background: #2a2618; }
 #ecocard .etable { display: grid; gap: 3px 8px; font-size: .8rem; font-variant-numeric: tabular-nums; }
 #ecocard .etable .eth, #ecocard .etable .etr { display: grid; grid-template-columns: minmax(0, 1fr) 5.4em 5.4em; gap: 6px; align-items: center; }
+#ecocard .etable.gcat .eth, #ecocard .etable.gcat .etr { grid-template-columns: minmax(0, 1fr) 3.4em 3.4em 6.2em; }
+#ecocard .etable.gcat select { min-width: 0; font-size: .74rem; }
 #ecocard .etable.g4 .eth, #ecocard .etable.g4 .etr { grid-template-columns: minmax(0, 1.5fr) 1fr 1fr .8fr; }
 #ecocard .etable .eth { color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
 #ecocard .etr > span:first-child { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
@@ -698,6 +700,9 @@ body:not(.tutoring) #mapscreen.fit:not(.dock) .opts:not(.moved):not(.folded):not
 .uisize .seg button[data-ui="s"] { font-size: .72rem; } .uisize .seg button[data-ui="l"] { font-size: 1rem; }
 #ecocard details.efold { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 6px; }
 #ecocard details.efold > summary { cursor: pointer; font-family: var(--display, inherit); font-weight: 700; font-size: .92rem; padding: 2px 0 6px; list-style-position: inside; }
+#ecocard details.efold.sm { margin-top: 2px; padding-top: 3px; }
+#ecocard details.efold.sm > summary { font-size: .84rem; padding: 2px 0 4px; }
+#ecocard details.efold > summary .sdot { margin-right: 4px; }
 #ecocard details.efold > summary small { font-weight: 400; color: var(--muted); font-size: .76rem; margin-left: 6px; }
 #ecocard .etable .eth.sortable span { cursor: pointer; user-select: none; }
 #ecocard .etable .eth.sortable span:hover { color: var(--text); }
@@ -887,6 +892,35 @@ b.warn { color: var(--warn); font-weight: 600; }
 .sizeopt .sizein { display: flex; align-items: center; gap: 4px; margin: 3px 0; color: var(--text); }
 .sizeopt .sizein input { position: static; opacity: 1; width: 4.6em; padding: 2px 4px; background: var(--paper, #1b1e25); color: var(--text); border: 1px solid var(--line); border-radius: 4px; font: inherit; }
 .sizeopt .heavy { color: #e8b26a; }
+
+/* v0.23.0: the timeline, bottom middle between the scale bar and the minimap */
+.tlbar { position: absolute; z-index: 4; bottom: 10px; left: 50%; transform: translateX(-50%); width: 400px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+.tlbar > * { pointer-events: auto; }
+.tlbar .tlon { align-self: center; background: rgba(15, 17, 20, .86); color: var(--brass, #cfa95e); border: 1px solid rgba(207, 169, 94, .55); border-radius: 999px; padding: 3px 12px; font-size: .78rem; cursor: pointer; }
+.tlbar .tlrow { display: flex; align-items: center; gap: 4px; background: rgba(15, 17, 20, .82); border: 1px solid rgba(207, 169, 94, .5); border-radius: 7px; padding: 2px 5px; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+.tlbar .tlrow button { background: none; border: 0; color: #f1ead6; border-radius: 4px; padding: 0 4px; cursor: pointer; font-size: .72rem; line-height: 1.5; }
+.tlbar .tlrow button:hover { background: rgba(207, 169, 94, .2); }
+.tlbar.mini { width: auto; min-width: 0; }
+.tlbar .tlwho { color: var(--muted, #a9a08c); font-size: .68rem; padding-right: 4px; }
+.tlbar .tlbusy button { background: none; border: 1px solid rgba(207, 169, 94, .5); color: #f1ead6; border-radius: 4px; font-size: .66rem; padding: 0 5px; margin-left: 4px; cursor: pointer; }
+.tlbar .tlbusy { align-self: center; font-size: .68rem; color: var(--brass, #cfa95e); background: rgba(15, 17, 20, .82); border-radius: 5px; padding: 1px 6px; }
+.tlbar .tlrow button:disabled { opacity: .35; cursor: default; }
+.tlbar .tlyear { color: var(--brass, #cfa95e); font-variant-numeric: tabular-nums; min-width: 4.4em; text-align: center; font-size: .78rem; }
+.tlbar .tltrack { position: relative; flex: 1; display: flex; align-items: center; }
+.tlbar .tltrack input { width: 100%; accent-color: #cfa95e; margin: 0; }
+.tlbar .tlkey { position: absolute; top: -3px; width: 2px; height: 6px; background: #e58f5a; transform: translateX(-1px); pointer-events: none; }
+.tlbar .tlset { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; background: rgba(15, 17, 20, .9); border: 1px solid rgba(207, 169, 94, .4); border-radius: 7px; padding: 4px 6px; font-size: .7rem; color: #f1ead6; order: -1; }
+.tlbar .tlset input { width: 5em; font-size: .7rem; padding: 1px 3px; }
+.tlbar .tlset .tlnote { color: var(--muted, #a9a08c); flex-basis: 100%; }
+.tlbar .tlset .warn { background: none; border: 1px solid #a8402e; color: #e58f5a; border-radius: 5px; padding: 1px 8px; cursor: pointer; }
+.tlveil { position: fixed; inset: 0; z-index: 9000; background: transparent; cursor: progress; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 52px; }
+.tlveil[hidden] { display: none; }
+.tlveil .tlvbox { cursor: default; display: flex; flex-direction: column; gap: 4px; align-items: center; background: rgba(15, 17, 20, .92); border: 1px solid rgba(207, 169, 94, .6); border-radius: 8px; padding: 6px 12px; color: #f1ead6; min-width: 240px; font-size: .76rem; box-shadow: 0 8px 30px rgba(0, 0, 0, .6); }
+.tlveil .tlvbox b { color: var(--brass, #cfa95e); }
+.tlveil .tlvbox i { display: block; width: 100%; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #cfa95e var(--p), rgba(255, 255, 255, .12) var(--p)); }
+.tlveil .tlvbox small { display: none; }
+.tlveil .tlvbox .btn { font-size: .72rem; padding: 1px 8px; }
+#mapbox.bare .tlbar { display: none !important; }
 </style>
 </head>
 <body>
@@ -1254,18 +1288,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.22.1"></script>
-<script src="engine-en/gen.js?v=0.22.1"></script>
-<script src="engine-en/store.js?v=0.22.1"></script>
-<script src="engine-en/backup.js?v=0.22.1"></script>
-<script src="engine-en/net.js?v=0.22.1"></script>
-<script src="engine-en/fire.js?v=0.22.1"></script>
-<script src="engine-en/defaults.js?v=0.22.1"></script>
-<script src="engine-en/runtime.js?v=0.22.1"></script>
-<script src="engine-en/shell.js?v=0.22.1"></script>
-<script src="engine-en/hub.js?v=0.22.1"></script>
-<script src="engine-en/policy.js?v=0.22.1"></script>
-<script src="engine-en/tutor-lines.js?v=0.22.1"></script>
-<script src="engine-en/tutor.js?v=0.22.1"></script>
+<script src="firebase-config.js?v=0.23.0"></script>
+<script src="engine-en/gen.js?v=0.23.0"></script>
+<script src="engine-en/store.js?v=0.23.0"></script>
+<script src="engine-en/backup.js?v=0.23.0"></script>
+<script src="engine-en/net.js?v=0.23.0"></script>
+<script src="engine-en/fire.js?v=0.23.0"></script>
+<script src="engine-en/defaults.js?v=0.23.0"></script>
+<script src="engine-en/runtime.js?v=0.23.0"></script>
+<script src="engine-en/shell.js?v=0.23.0"></script>
+<script src="engine-en/hub.js?v=0.23.0"></script>
+<script src="engine-en/policy.js?v=0.23.0"></script>
+<script src="engine-en/tutor-lines.js?v=0.23.0"></script>
+<script src="engine-en/tutor.js?v=0.23.0"></script>
 </body>
 </html>

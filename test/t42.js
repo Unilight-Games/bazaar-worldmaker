@@ -32,6 +32,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   ok(b1 < b0, `counted among the basics, its shortage weighs on the basics met (${b0.toFixed(3)} → ${b1.toFixed(3)})`);
   // the editing of the recipe in the card
   await p.evaluate(() => { const x = MME.shell.cur.rt.test; x.ecoSet(x.eco()); }); await p.click('.setpick [data-eco="cats"]'); await p.waitForTimeout(600);
+  await p.evaluate(() => document.querySelectorAll('#ecobody details').forEach(d => d.open = true));
   await p.selectOption(`#ecobody [data-w="${u.id}"] select[data-f="wadd"]`, 'ore'); await settle();
   ok(await p.evaluate(id => { const v = MME.shell.cur.rt.test.eco().ucats.find(z => z.id === id); return v.in && v.in.ore > 0; }, u.id), 'adding an input in the recipe card keeps it with the product');
   // kept, and deleted cleanly

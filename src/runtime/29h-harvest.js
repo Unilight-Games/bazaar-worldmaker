@@ -37,7 +37,7 @@ function harvApply(cities, prod, own, dist) {         // the hands spread over t
   for (let i = 0; i < N; i++) { const k = own[i]; if (k >= 0 && k < n && dist[i] <= EREACH[cities[k].ki]) cnt[k]++; }
   cities.forEach((c, k) => {
     const P = prod[k], hexes = Math.max(1, cnt[k]), made = c.pop * EIND[c.ki] * (c.fx ? c.fx.ind : 1) * 0.5 * (c.work || 1);
-    let rent0 = 0; for (const [id, v] of P) { const cat = catOf(id); if (ECAT[cat]) rent0 += v * ECAT[cat].v; }
+    let rent0 = 0; for (const [id, v] of P) { const cat = catOf(id); if (ECAT[cat]) rent0 += v * ECAT[cat].v * pvOf(id); }
     const got = HARVL ? HARVL.get(c.id) : null; let L = 0, parts = null;
     if (got) { L = got.units; parts = got.parts; }
     else { let e = 1; for (let it = 0; it < 3; it++) { const r = harvEst(c, rent0 * e, made); L = r.units; parts = r.parts; e = harvE(L / hexes / ref, 'grain'); } }   // the ground's money rises with the yield it counts: three rounds settle it

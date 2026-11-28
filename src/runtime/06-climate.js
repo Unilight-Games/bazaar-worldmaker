@@ -193,64 +193,101 @@ function climCity(h, zone) {
 // the goods of a new map: what the same kinds of ground yield on Earth, at the rates the Gresland table uses for its like.
 // Each is a list of terms the owner can edit: [ground codes or @point kind, loads a hex, conditions]. Conditions: f rain-fed,
 // r a river in the hex, mN within N hexes of a mountain, cN within N of the sea, l beside a lake, o a forest's open edge.
-const LANDNM = 'gsvchdtnfokjaewmpryu', LANDALL = LANDNM + 'M', WOODS = 'fokjaw';
+const LANDNM = 'gsvxchdtnfokjaewmpryu', LANDALL = LANDNM + 'M', WOODS = 'fokjaw';
+// v0.23.0: many more goods of our own world (the owner, 28 Nov 2026: gold, spices, sugar cane, grapes, olives, silk, cotton, linen,
+// sheep and their like, as many as our world has). Where an old good is split, its id and its ground stay and its name narrows
+// (spice is pepper now, copper copper alone, poultry the birds); the rates of the new ones are Claude's, set beside the old.
+// x is the steppe (v0.23.0): the herds' country.
 const EARTH_RULES = [
   ['wheat', 'ข้าวสาลี', 'grain', [['gh', 0.18, 'f'], ['e', 0.1, 'f']]],
-  ['barley', 'ข้าวบาร์เลย์และข้าวไรย์', 'grain', [['s', 0.07, 'f'], ['gh', 0.05, 'f'], ['t', 0.02]]],
+  ['barley', 'ข้าวบาร์เลย์และข้าวไรย์', 'grain', [['s', 0.07, 'f'], ['gh', 0.05, 'f'], ['t', 0.02], ['x', 0.035, 'f']]],
   ['rice', 'ข้าว', 'grain', [['p', 0.24], ['m', 0.04]]],
-  ['millet', 'ข้าวฟ่างและข้าวโพด', 'grain', [['v', 0.12, 'f'], ['c', 0.03]]],
+  ['millet', 'ข้าวฟ่างและข้าวโพด', 'grain', [['v', 0.12, 'f'], ['c', 0.03], ['x', 0.02, 'f']]],
   ['tubers', 'มันฝรั่งและพืชหัว', 'grain', [[LANDNM, 0.03, 'm1'], ['e', 0.03, 'f']]],
   ['dates', 'อินทผลัมและผลไม้โอเอซิส', 'grain', [['@oasis', 1]]],
   ['plantain', 'กล้วย เผือก และมันสำปะหลัง', 'grain', [['j', 0.04], ['r', 0.05]]],
-  ['cattle', 'เนื้อวัว นม และเนย', 'protein', [['ghev', 0.04]]],
-  ['sheep', 'เนื้อแกะและแพะ', 'protein', [['sc', 0.03], [LANDNM, 0.02, 'm1']]],
-  ['poultry', 'หมู ไก่ และไข่', 'protein', [['gepo', 0.02]]],
+  ['pulses', 'ถั่ว ถั่วเลนทิล และถั่วลูกไก่', 'grain', [['gsv', 0.02, 'f'], ['x', 0.006, 'f']]],
+  ['vegetables', 'ผักสวนครัว', 'grain', [[LANDNM, 0.01, 'r'], ['p', 0.012]]],
+  ['fruit', 'ผลไม้สวน (แอปเปิล ลูกแพร์ ท้อ)', 'grain', [['goe', 0.012, 'f']]],
+  ['citrus', 'ส้ม มะนาว และส้มโอ', 'grain', [['vh', 0.01, 'c4'], ['r', 0.008]]],
+  ['olives', 'มะกอกและน้ำมันมะกอกบีบเย็น', 'grain', [['h', 0.014, 'c3'], ['s', 0.01, 'c4'], ['c', 0.005, 'c3']]],
+  ['nuts', 'ถั่วเปลือกแข็ง (อัลมอนด์ วอลนัต เกาลัด)', 'grain', [['o', 0.006], ['s', 0.004, 'm2']]],
+  ['coconut', 'มะพร้าว', 'grain', [['jv', 0.02, 'c1'], ['i', 0.02]]],
+  ['cattle', 'เนื้อวัว นม และเนย', 'protein', [['ghev', 0.04], ['x', 0.05]]],
+  ['sheep', 'เนื้อแกะ', 'protein', [['sc', 0.03], ['x', 0.035], [LANDNM, 0.02, 'm1']]],
+  ['goats', 'แพะ นมแพะ และเนยแข็ง', 'protein', [['cy', 0.015], ['M', 0.006], [LANDNM, 0.008, 'm1']]],
+  ['pigs', 'หมู แฮม และไส้กรอก', 'protein', [['oe', 0.02], ['jg', 0.01]]],
+  ['poultry', 'ไก่ เป็ด และไข่', 'protein', [['gepo', 0.02], ['m', 0.01]]],
   ['lakefish', 'ปลาน้ำจืดและปลาเค็ม', 'protein', [['L', 0.1], [LANDALL, 0.025, 'r']]],
-  ['seafish', 'ปลาและหอยทะเล', 'protein', [['Si', 0.08]]],
+  ['seafish', 'ปลาทะเล', 'protein', [['Si', 0.08]]],
+  ['shellfish', 'กุ้ง หอย และปู', 'protein', [['i', 0.03], ['S', 0.01, 'c1']]],
   ['reindeer', 'เนื้อกวางเรนเดียร์', 'protein', [['t', 0.035], ['n', 0.015]]],
-  ['game', 'เนื้อกวางและสัตว์ป่า', 'protein', [[WOODS, 0.012]]],
-  ['camel', 'อูฐและนมอูฐ', 'protein', [['dy', 0.02]]],
-  ['horses', 'ม้า', 'livestock', [['gs', 0.006]]],             // v0.21.0: beasts to plough, carry and ride (Claude's rates)
+  ['game', 'เนื้อกวางและสัตว์ป่า', 'protein', [[WOODS, 0.012], ['x', 0.006]]],
+  ['camel', 'อูฐและนมอูฐ', 'protein', [['dy', 0.02], ['x', 0.008]]],
+  ['yak', 'จามรี นมจามรี และเนยจามรี', 'protein', [['x', 0.01, 'm2'], ['t', 0.01, 'm1'], ['M', 0.004]]],
+  ['insects', 'แมลงและแมงกินได้ (จิ้งหรีด ตั๊กแตน ดักแด้ ไข่มด แมงป่อง)', 'protein', [['p', 0.014], ['jv', 0.01], ['gm', 0.004], ['x', 0.003]]],   // v0.23.0: the owner, 28 Nov 2026 (fried bugs)
+  ['horses', 'ม้า', 'livestock', [['gs', 0.006], ['x', 0.014]]],             // v0.21.0: beasts to plough, carry and ride (Claude's rates)
   ['oxen', 'วัวควายใช้งาน', 'livestock', [['gvpr', 0.004]]],
   ['mules', 'ล่อและลา', 'livestock', [['ycM', 0.002]]],
+  ['elephants', 'ช้างใช้งาน', 'livestock', [['jv', 0.002]]],
   ['seasalt', 'เกลือทะเล', 'salt', [['Si', 0.035]]],
   ['rocksalt', 'เกลือสินเธาว์', 'salt', [['M', 0.004], ['d', 0.012], ['y', 0.008]], 1],
-  ['spice', 'พริกไทยและเครื่องเทศ', 'herbs', [['r', 0.02], ['j', 0.006]]],
+  ['spice', 'พริกไทย', 'herbs', [['r', 0.012], ['j', 0.004]]],
+  ['cinnamon', 'อบเชย', 'herbs', [['j', 0.004, 'c3'], ['r', 0.004]]],
+  ['cloves', 'กานพลูและจันทน์เทศ', 'herbs', [['i', 0.01], ['j', 0.002, 'c1']]],
+  ['ginger', 'ขิง ข่า และขมิ้น', 'herbs', [['jv', 0.004, 'r'], ['p', 0.004]]],
+  ['chili', 'พริก', 'herbs', [['vr', 0.006]]],
+  ['saffron', 'หญ้าฝรั่น', 'herbs', [['sc', 0.002, 'm2']]],
   ['herbs', 'สมุนไพรและเห็ด', 'herbs', [[WOODS, 0.012, 'o'], ['mw', 0.006]]],
-  ['honey', 'น้ำผึ้งและขี้ผึ้ง', 'herbs', [['goe', 0.008]]],
+  ['honey', 'น้ำผึ้งและขี้ผึ้ง', 'herbs', [['goe', 0.008], ['x', 0.003]]],
   ['tea', 'ชา', 'herbs', [[WOODS, 0.012, 'm1']]],
   ['sulfur', 'กำมะถัน', 'herbs', [['u', 0.02]], 1],
   ['softwood', 'ไม้สน', 'timber', [['f', 0.13]]],
   ['hardwood', 'ไม้เนื้อแข็ง (โอ๊ก บีช)', 'timber', [['ok', 0.1]]],
   ['tropicalwood', 'ไม้เขตร้อน (สัก มะฮอกกานี)', 'timber', [['j', 0.08]]],
   ['swampwood', 'ไม้ป่าบึงและป่าชายเลน', 'timber', [['w', 0.05]]],
+  ['bamboo', 'ไผ่และหวาย', 'timber', [['jp', 0.03], ['v', 0.01, 'r']]],
+  ['cork', 'ไม้ก๊อก', 'timber', [['h', 0.008, 'c3']]],
   ['charcoal', 'ถ่านไม้และฟืน', 'fuel', [[WOODS, 0.07]]],
   ['pitch', 'ยางสนและน้ำมันดิน', 'fuel', [['fk', 0.03]]],
   ['peat', 'พีต', 'fuel', [['mw', 0.05], ['t', 0.01]]],
-  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', [['gvhepsc', 0.012]]],
+  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', [['gvhepsc', 0.012], ['x', 0.02]]],
   ['stone', 'หินก่อสร้าง', 'stone', [['M', 0.06], [LANDNM, 0.02, 'm1']]],
+  ['marble', 'หินอ่อน', 'stone', [['M', 0.012], [LANDNM, 0.003, 'm1']], 1],
   ['clay', 'ดินเหนียวและเครื่องปั้นดินเผา', 'stone', [['mp', 0.025], [LANDALL, 0.01, 'r']]],
   ['iron', 'แร่เหล็ก', 'ore', [['M', 0.1], ['mw', 0.01]], 1],
-  ['copper', 'แร่ทองแดงและดีบุก', 'ore', [['M', 0.04], [LANDNM, 0.01, 'm1']], 1],
-  ['wool', 'ขนแกะ', 'cloth', [['sc', 0.03], [LANDNM, 0.04, 'm1'], ['gh', 0.012]]],
-  ['flax', 'ลินินและป่าน', 'cloth', [['ge', 0.02, 'f'], [LANDALL, 0.01, 'r']]],
+  ['copper', 'แร่ทองแดง', 'ore', [['M', 0.03], [LANDNM, 0.008, 'm1']], 1],
+  ['tin', 'แร่ดีบุก', 'ore', [['M', 0.012], [LANDNM, 0.004, 'm1']], 1],
+  ['lead', 'ตะกั่วและสังกะสี', 'ore', [['M', 0.015]], 1],
+  ['wool', 'ขนแกะ', 'cloth', [['sc', 0.03], ['x', 0.035], [LANDNM, 0.04, 'm1'], ['gh', 0.012]]],
+  ['flax', 'ลินิน', 'cloth', [['ge', 0.02, 'f'], [LANDALL, 0.01, 'r']]],
+  ['hemp', 'กัญชงและป่าน', 'cloth', [['gm', 0.012, 'f'], ['x', 0.004, 'f']]],
+  ['jute', 'ปอกระเจา', 'cloth', [['pm', 0.015], ['w', 0.01]]],
   ['cotton', 'ฝ้าย', 'cloth', [['r', 0.06], ['v', 0.012, 'f']]],
-  ['hides', 'หนังสัตว์', 'cloth', [['ghepvs', 0.012]]],
+  ['hides', 'หนังสัตว์', 'cloth', [['ghepvs', 0.012], ['x', 0.018]]],
+  ['cashmere', 'ขนแคชเมียร์', 'cloth', [['x', 0.006, 'm2'], ['M', 0.003]]],
   ['coal', 'ถ่านหิน', 'fuel', [[LANDNM, 0.03, 'm1'], ['M', 0.012], ['mw', 0.01]], 1],
   ['oil', 'น้ำมันดิบ', 'mana', [['dy', 0.012], ['c', 0.004]], 1],
   ['whaleoil', 'น้ำมันวาฬและไขสัตว์ทะเล', 'fuel', [['Si', 0.01]]],
   ['silver', 'แร่เงิน', 'rare', [['M', 0.012]], 1],
   ['gold', 'ทองคำ', 'rare', [['M', 0.006], [LANDALL, 0.004, 'r']], 1],
+  ['mercury', 'ปรอทและชาด', 'rare', [['M', 0.002]], 1],
   ['gems', 'เพชรและพลอย', 'rare', [['M', 0.004], ['j', 0.004], ['d', 0.002]], 1],
   ['furs', 'ขนสัตว์เมืองหนาว', 'luxury', [['fktn', 0.012]]],
-  ['sugar', 'อ้อยและน้ำตาล', 'luxury', [['r', 0.05]]],
-  ['cocoa', 'โกโก้และกาแฟ', 'luxury', [['r', 0.025], ['j', 0.004]]],
-  ['wine', 'ไวน์และน้ำมันมะกอก', 'luxury', [['h', 0.012], ['s', 0.008, 'f'], ['g', 0.004, 'f']]],
+  ['sugar', 'อ้อย', 'luxury', [['r', 0.05], ['v', 0.01, 'r']]],
+  ['cocoa', 'โกโก้', 'luxury', [['r', 0.02], ['j', 0.004]]],
+  ['coffee', 'กาแฟ', 'luxury', [['j', 0.006, 'm1'], ['r', 0.006]]],
+  ['tobacco', 'ยาสูบ', 'luxury', [['rv', 0.01, 'f'], ['g', 0.003, 'f']]],
+  ['wine', 'องุ่นและลูกเกด', 'luxury', [['h', 0.012], ['s', 0.008, 'f'], ['g', 0.004, 'f']]],
   ['pearl', 'ไข่มุก', 'luxury', [['i', 0.02], ['Si', 0.002]]],
+  ['coral', 'ปะการังแดง', 'luxury', [['i', 0.006]]],
+  ['amber', 'อำพัน', 'luxury', [['hfo', 0.004, 'c1']]],
+  ['jade', 'หยก', 'luxury', [['M', 0.002]], 1],
+  ['ivory', 'งาช้าง', 'luxury', [['vj', 0.003]]],
   ['silk', 'ไหม', 'luxury', [['o', 0.006], ['p', 0.008]]],
   ['incense', 'กำยานและยางหอม', 'luxury', [['c', 0.01], ['d', 0.006]]],
   ['dyes', 'สีย้อม (คราม ครั่ง)', 'luxury', [['v', 0.008], ['j', 0.006]]],
-  ['finewood', 'ไม้หอมและไม้เนื้อดี', 'luxury', [['a', 0.012]]],
+  ['finewood', 'ไม้หอมและไม้เนื้อดี (จันทน์ กฤษณา)', 'luxury', [['a', 0.012]]],
   ['relics', 'โบราณวัตถุจากซากเมืองเก่า', 'luxury', [['@ruin', 0.25], ['@harbour', 0.15]], 1],
 ];
 const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, name, cat, null, 'earth', far, terms]) : [
@@ -263,9 +300,9 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['oasisfruit', 'อินทผลัมและผลไม้โอเอซิส', 'grain', H => 1 * H.pt.oasis, 'cult'],
   ['windgoblet', 'จอกเกล็ดวายุ', 'grain', H => 0.06 * SZ(H, 'mw', 'L') + 0.03 * (H.rz.L || 0) + (H.zone === 'L' ? 0.04 * H.lake : 0), 'cult'],
   ['waterrope', 'เชือกธารา', 'grain', H => 0.05 * SZ(H, 'mw', 'Q') + 0.04 * (H.rz.Q || 0), 'cult'],
-  ['amberdairy', 'นม เนย และเนยแข็งโคอำพัน', 'protein', H => 0.045 * SZ(H, 'ghepv', 'X') + 0.015 * (SZ(H, 'ghepv', 'G') + SZ(H, 'ghepv', 'F')), 'flora'],
-  ['dodod', 'ไข่และเนื้อโดโด้ด', 'protein', H => 0.028 * SB(H, 'gvhepsc'), 'flora'],
-  ['bison', 'เนื้อไบซันยักษ์', 'protein', H => 0.07 * SZ(H, 'gscv', 'L'), 'flora'],
+  ['amberdairy', 'นม เนย และเนยแข็งโคอำพัน', 'protein', H => 0.045 * SZ(H, 'ghepvx', 'X') + 0.015 * (SZ(H, 'ghepvx', 'G') + SZ(H, 'ghepvx', 'F')), 'flora'],
+  ['dodod', 'ไข่และเนื้อโดโด้ด', 'protein', H => 0.028 * SB(H, 'gvhepscx'), 'flora'],
+  ['bison', 'เนื้อไบซันยักษ์', 'protein', H => 0.07 * SZ(H, 'gscvx', 'L'), 'flora'],
   ['cavehog', 'เนื้อหมูถ้ำจมูกผลึก', 'protein', H => 0.05 * SZ(H, 'M', 'H') + 0.015 * H.footH, 'flora'],
   ['drake', 'เนื้อและไข่กิ้งก่าศิลาทราย', 'protein', H => 0.03 * SZ(H, 'dc', 'S'), 'flora'],
   ['lakefish', 'ปลาน้ำจืดและปลาเค็ม', 'protein', H => 0.1 * H.lake + 0.025 * H.riv, 'cult'],
@@ -298,11 +335,11 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['charcoal', 'ถ่านไม้และฟืน', 'fuel', H => 0.07 * SB(H, 'fokwj'), 'me'],
   ['pitch', 'ยางสนและน้ำมันดิน', 'fuel', H => 0.03 * SB(H, 'fk'), 'me'],
   ['peat', 'พีต', 'fuel', H => 0.05 * SB(H, 'mw'), 'me'],
-  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', H => 0.012 * SB(H, 'gvhepsc'), 'me'],
+  ['dung', 'มูลสัตว์แห้งและฟาง', 'fuel', H => 0.012 * SB(H, 'gvhepscx'), 'me'],
   // v0.21.0: Claude's, not from the lore: beasts of work, and the goods the specialties named that this world's list lacked
   // (the owner found specialties that made nothing on this map, 26 Nov 2026). Each can be switched off in the goods tab. The
   // crops are kept thin, so that they come in where a community takes up their specialty and do not flood the market for fine goods.
-  ['horses', 'ม้าศึกและม้าต่าง', 'livestock', H => 0.006 * SB(H, 'gs'), 'claude'],
+  ['horses', 'ม้าศึกและม้าต่าง', 'livestock', H => 0.006 * SB(H, 'gs') + 0.014 * SB(H, 'x'), 'claude'],
   ['oxen', 'วัวควายใช้งาน', 'livestock', H => 0.004 * SB(H, 'gvpr'), 'claude'],
   ['mules', 'ล่อและลา', 'livestock', H => 0.002 * SB(H, 'ycM'), 'claude'],
   ['coal', 'ถ่านหิน', 'fuel', H => 0.012 * SB(H, 'M'), 'claude', 1],
@@ -317,8 +354,8 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['copper', 'แร่ทองแดงและดีบุก', 'ore', H => 0.05 * (SZ(H, 'M', 'L') + SZ(H, 'M', 'F') + SZ(H, 'M', 'G') + SZ(H, 'M', 'S') + SZ(H, 'M', 'I')), 'me', 1],
   ['stonewool', 'ขนแกะศิลา', 'cloth', H => 0.04 * H.foot, 'flora'],
   ['cotton', 'ฝ้าย', 'cloth', H => 0.06 * SB(H, 'r'), 'you'],
-  ['bisonhide', 'หนังไบซันยักษ์', 'cloth', H => 0.03 * SZ(H, 'gscv', 'L'), 'flora'],
-  ['hides', 'หนังและขนสัตว์เลี้ยง', 'cloth', H => 0.012 * SB(H, 'ghepvs'), 'me'],
+  ['bisonhide', 'หนังไบซันยักษ์', 'cloth', H => 0.03 * SZ(H, 'gscvx', 'L'), 'flora'],
+  ['hides', 'หนังและขนสัตว์เลี้ยง', 'cloth', H => 0.012 * SB(H, 'ghepvsx'), 'me'],
   ['ironvine', 'เชือกเถาวัลย์เหล็ก', 'cloth', H => 0.012 * H.forestM, 'flora'],
   ['drakehide', 'หนังกิ้งก่าศิลาทราย', 'cloth', H => 0.012 * SZ(H, 'dc', 'S'), 'flora'],
   ['sephine', 'มานาเซฟไฟน์', 'mana', H => 0.08 * SZ(H, 'M', 'S') + 0.004 * SB(H, 'd'), 'astral', 1],
@@ -361,6 +398,7 @@ const EMADE = {
   books: { def: 'หนังสือและตำรา', T: 'ตำราและม้วนคัมภีร์ของนครการศึกษา' },
 };
 Object.assign(EMADE, { drink: { def: 'สุรา เบียร์ และไวน์' }, furniture: { def: 'เฟอร์นิเจอร์และของใช้ในบ้าน' }, build: { def: 'อิฐ ปูน และกระเบื้อง' }, fert: { def: 'ปุ๋ยคอกและปุ๋ยหมัก' }, feed: { def: 'อาหารสัตว์และฟางอัด' }, textile: { def: 'ผ้าทอและเสื้อผ้า' }, pottery: { def: 'เครื่องปั้นดินเผาและแก้ว' }, food: { def: 'อาหารแห้ง ของดอง และเนื้อเค็ม' }, medicine: { def: 'ยาและเครื่องสำอาง' }, jewelry: { def: 'เครื่องประดับ' } });   // v0.21.0
+Object.assign(EMADE, { perfume: { def: 'น้ำหอมและเครื่องหอม' }, clothing: { def: 'เสื้อผ้าสำเร็จรูป' }, leather: { def: 'เครื่องหนัง รองเท้า และอานม้า' }, paper: { def: 'กระดาษและหมึก' }, soap: { def: 'สบู่และเทียนไข' }, oil: { def: 'น้ำมันพืชและน้ำมันมะกอก' }, sugar: { def: 'น้ำตาลและขนมหวาน' }, carpet: { def: 'พรมและผ้าทอชั้นดี' } });   // v0.23.0
 if (BLANK) { EMADE.tools = { def: 'เครื่องมือและเครื่องใช้เหล็ก' }; EMADE.arms = { def: 'อาวุธและชุดเกราะ' }; EMADE.tech = { def: 'เครื่องจักรและเครื่องกล' }; EMADE.books = { def: 'หนังสือและตำรา' }; }
 // what the lore says a city is known for: its output of a category times a factor
 const ECANON = {
@@ -422,7 +460,7 @@ function eStats(cities, own, wfn) {
     if (b === 'L') { H.lake += w; continue; }
     if (isSea(b)) { H.sea += w; if (b === 'i') H.arch += w; continue; }
     H.b[b] = (H.b[b] || 0) + w; H.bz[b + z] = (H.bz[b + z] || 0) + w; H.n += w; H.south += w * CY[i] / G.h;
-    if (b === 'g' || b === 'v' || b === 'h' || b === 'e' || b === 's') H.ba[b] = (H.ba[b] || 0) + w * CL_ARR.f[i];
+    if (b === 'g' || b === 'v' || b === 'h' || b === 'e' || b === 's' || b === 'x') H.ba[b] = (H.ba[b] || 0) + w * CL_ARR.f[i];
     if ((RV[i] === '1' && shownAt(i)) || URVH.has(i)) { H.riv += w; H.rz[z] = (H.rz[z] || 0) + w; }
     if (HZ[i] > 0.02) { H.hzAll += w * HZ[i]; H.hz[z] = (H.hz[z] || 0) + w * HZ[i]; }
     let nM = 0, nOpen = 0;

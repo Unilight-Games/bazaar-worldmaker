@@ -1,5 +1,5 @@
 // ---------- the renderer of repainted hexes: the same palette, noise and glyphs as the Python render of the map ----------
-const RCOL = { g: [167, 176, 110], s: [196, 184, 128], v: [187, 181, 108], c: [205, 185, 136], h: [146, 158, 108], d: [227, 199, 143], t: [183, 189, 172],
+const RCOL = { g: [167, 176, 110], s: [196, 184, 128], v: [187, 181, 108], x: [194, 174, 98], c: [205, 185, 136], h: [146, 158, 108], d: [227, 199, 143], t: [183, 189, 172],
   n: [235, 240, 243], f: [98, 126, 88], o: [118, 144, 90], k: [62, 76, 66], a: [78, 110, 74], e: [152, 170, 104], w: [106, 126, 92],
   m: [126, 144, 112], p: [172, 190, 114], M: [158, 144, 120], j: [60, 108, 64], i: [78, 118, 136], r: [164, 150, 82], y: [186, 158, 118], u: [206, 190, 86] };
 function vh(i, j, seed) {
@@ -64,6 +64,9 @@ function ground(c, i, b, trees) {
   } else if (b === 's' || b === 'g') {
     const col = b === 's' ? 'rgba(150,140,92,.55)' : 'rgba(122,136,80,.47)';
     for (const [x, y] of spots(i, b === 's' ? 3 : 2, 0.55, 5)) { seg(c, x - 1.7, y + 1.2, x - 0.4, y - 1.6, col, 2 / 3); seg(c, x + 0.4, y - 1.6, x + 1.7, y + 1.2, col, 2 / 3); }
+  } else if (b === 'x') {                          // v0.23.0: the steppe, short bunched grass in wide rows and a stone here and there
+    for (const [x, y] of spots(i, 4, 0.62, 23)) { seg(c, x - 1.2, y + 0.8, x - 0.2, y - 1.1, 'rgba(146,136,86,.6)', 2 / 3); seg(c, x + 0.2, y - 1.1, x + 1.2, y + 0.8, 'rgba(146,136,86,.6)', 2 / 3); seg(c, x, y + 0.9, x, y - 1.4, 'rgba(160,150,96,.55)', 0.5); }
+    if (vnoise(x0, y0, 7, 29) > 0.68) ell(c, x0 + R * 0.25, y0 + R * 0.2, 0.9, 0.6, 'rgba(130,120,100,.6)');
   } else if (b === 'c') { for (const [x, y] of spots(i, 3, 0.55, 7)) ell(c, x, y, 1.1, 1.1, 'rgba(150,132,92,.67)'); }
   else if (b === 'd') {
     const r = rng(i * 7 + 11);
