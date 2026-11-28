@@ -1,6 +1,6 @@
 
 // ---------- works on the edges of hexes: walls, palisades, moats (v0.23.0) ----------
-// The owner asked (28 Nov 2026) for lines laid on the edges of the hexes the way Catan lays its roads: choose a kind of line and
+// The owner asked (28 Nov 2026) for lines laid on the edges of the hexes, between them rather than on them: choose a kind of line and
 // drag it along the edges, for the walls of the settings his friends build, some cities with very great walls, more striking than
 // the fort mark a community can tick. And they do something:
 //   crossing  a caravan off the road, a traveller and a road being laid pay to cross the edge (a gate is where a road runs: a
@@ -150,7 +150,7 @@ function edgeCount() { const n = {}; for (const c of ECO.edges.values()) n[c] = 
 function edgeCard() {
   const body = $('featbody'); if (!body || mode !== 'terrain') return; let sec = $('edgesec'); if (!sec) { sec = document.createElement('div'); sec.id = 'edgesec'; body.appendChild(sec); }
   const n = edgeCount(), dis = editable ? '' : ' disabled';
-  let h = `<h4 style="margin:12px 0 4px">สิ่งปลูกสร้างบนขอบช่อง</h4><p class="hint" style="margin-top:0">เลือกชนิดในแถว "ขอบช่อง" แล้วลากไปตามขอบของช่องบนแผนที่ แบบวางถนนในเกม Catan คลิกขวาลากเพื่อลบ ถนนที่ผ่านคือประตู คาราวานบนถนนผ่านฟรี นอกถนนต้องอ้อมหรือเสียเวลาข้าม ชุมชนนับสิ่งปลูกสร้างในรัศมีสามช่องเป็นการป้องกันจากโจรและผู้ปล้น</p>`
+  let h = `<h4 style="margin:12px 0 4px">สิ่งปลูกสร้างบนขอบช่อง</h4><p class="hint" style="margin-top:0">เลือกชนิดในแถว "ขอบช่อง" แล้วลากไปตามขอบของช่องบนแผนที่ คลิกขวาลากเพื่อลบ ถนนที่ผ่านคือประตู คาราวานบนถนนผ่านฟรี นอกถนนต้องอ้อมหรือเสียเวลาข้าม ชุมชนนับสิ่งปลูกสร้างในรัศมีสามช่องเป็นการป้องกันจากโจรและผู้ปล้น</p>`
     + `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-ea="new"${dis}>เพิ่มชนิดใหม่</button></div>`;
   for (const [c, k] of Object.entries(EK)) {
     h += `<details class="tfold fk" data-ek="${c}"${edgeSel === c ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${n[c] || 0} ช่วง</small></summary><div class="tr w">${esc(edgeSum(k))}</div>`

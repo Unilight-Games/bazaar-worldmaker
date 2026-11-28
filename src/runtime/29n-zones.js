@@ -105,7 +105,7 @@ try { SZVIEW.on = localStorage.getItem('mme-sz-shown') !== '0'; } catch (err) { 
   const si = setIptool; setIptool = function (t) {
     if (t !== 'zone') { si(t); szCard(); return; }
     si('pick'); iptool = 'zone'; segPick('ifTool', 't', 'zone', setIptool); $('ifKind').hidden = true;
-    $('ifHint').textContent = editable ? 'เลือกเขตในแผงข้าง แล้วลากบนแผนที่เพื่อระบาย ขนาดแปรงใช้ตัวเดียวกับภูมิประเทศ กดค้างปุ่มขวาหรือเลือก "ลบออกจากเขต" เพื่อเอาช่องออก' : 'แผนที่นี้ให้ดูได้อย่างเดียว';
+    $('ifHint').textContent = editable ? 'เลือกเขตในแผงข้าง แล้วลากบนแผนที่เพื่อระบาย ขนาดแปรงเลือกได้ในแผงข้างหรือกด [ กับ ] กดค้างปุ่มขวาหรือเลือก "ลบออกจากเขต" เพื่อเอาช่องออก' : 'แผนที่นี้ให้ดูได้อย่างเดียว';
     szCard(); requestDraw();
   };
 }
@@ -136,7 +136,8 @@ function szCard() {
   const n = szCount(), dis = editable ? '' : ' disabled';
   let h = `<h3>เขตพิเศษ</h3><p class="hint" style="margin-top:0">เขตพิเศษทำให้เส้นการค้าที่ผ่านอันตรายเท่ากับเขตตามส่วนของทางที่อยู่ในเขต และชุมชนในเขตอยู่ดีน้อยลงตามที่ตั้ง</p>`
     + `<div class="erow"><select id="szNewKind"${dis}>${Object.entries(SZK).map(([k, z]) => `<option value="${k}">${esc(z.name)}</option>`).join('')}</select><button type="button" class="btn" data-sz="new"${dis}>เพิ่มเขต</button></div>`
-    + `<div class="erow"><label><input type="checkbox" id="szErase"${szErase ? ' checked' : ''}${dis}> ลบออกจากเขต</label></div>`;
+    + `<div class="erow"><label><input type="checkbox" id="szErase"${szErase ? ' checked' : ''}${dis}> ลบออกจากเขต</label></div>`
+    + (editable ? `<div class="erow"><span class="lbl">ขนาดแปรง</span>${brushSeg('szBn', bsize)}</div>` : '');   // v0.23.1: in sight, as for the wild animals
   for (const z of ECO.sz) {
     const on = szPick === z.id;
     h += `<details class="tfold" data-szid="${z.id}"${on ? ' open' : ''}><summary><i class="sdot" style="background:${z.col}"></i>${esc(z.name)} <small>${n[z.id] || 0} ช่อง · ${DANGER[z.danger]}</small></summary>`
@@ -149,6 +150,7 @@ function szCard() {
   body.innerHTML = h;
 }
 $('infobody').addEventListener('click', e => {
+  const bn = e.target.closest ? e.target.closest('#szBn [data-bn]') : null; if (bn && mode === 'info' && iptool === 'zone') { setBsize(+bn.dataset.bn); szCard(); requestDraw(); return; }
   const b = e.target.closest ? e.target.closest('[data-sz]') : null; if (!b || !editable) return; const a = b.dataset.sz, d = b.closest('[data-szid]'), z = d ? szById(d.dataset.szid) : null;
   if (a === 'new') { const k = $('szNewKind').value in SZK ? $('szNewKind').value : 'other', s = SZK[k]; let id; do { id = 'z' + Math.random().toString(36).slice(2, 8); } while (szById(id)); ECO.sz.push({ id, kind: k, name: s.name, col: s.col, danger: s.danger, well: s.well }); szPick = id; szErase = false; szChanged(true); }
   else if (a === 'pick' && z) { szPick = szPick === z.id ? null : z.id; szCard(); }

@@ -224,13 +224,7 @@ function belSheet(k) {
     for (const o of belList(k)) { const m = belMid.get(o.id); if (!m) continue; const sx = m[0], sy = m[1], n = m[2]; if (n < 3) continue; c.font = `italic 600 ${13 * px}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(o.name, sx / n, sy / n); c.fillStyle = '#fff2d4'; c.fillText(o.name, sx / n, sy / n); }
   };
 }
-// the layer switch on the map: off, culture, faith
-{
-  const ctl = document.querySelector('#mapbox .ctl'), b = document.createElement('button'); b.type = 'button'; b.id = 'belBtn'; b.setAttribute('aria-pressed', 'false');
-  const lbl = () => { b.textContent = BEL.view === 'cul' ? 'ชั้น: วัฒนธรรม' : BEL.view === 'rel' ? 'ชั้น: ศาสนา' : 'ชั้น: ปิด'; b.setAttribute('aria-pressed', String(!!BEL.view)); };
-  b.title = 'แสดงวัฒนธรรมหรือศาสนาบนแผนที่'; lbl(); if (ctl) ctl.insertBefore(b, $('seasonBtn'));
-  b.onclick = () => { BEL.view = BEL.view === '' ? 'cul' : BEL.view === 'cul' ? 'rel' : ''; lbl(); requestDraw(); };
-}
+// the layer switch on the map: off, culture, faith. v0.23.1: it is a row of map modes now (29zm)
 
 // ---- painting, from the culture and faith tabs ----
 let belAct = null;

@@ -100,7 +100,7 @@ function econCompute() {
     }
     NT.push(row); NWAY.push(ways);
   }
-  // Prices, after Victoria 3: a city's price for a category follows its buy and sell orders, from a quarter of the base value
+  // Prices: a city's price for a category follows its buy and sell orders, from a quarter of the base value
   // when nobody wants it to one and three quarters when nobody has it. Goods move only while the price gap between two cities
   // pays for carrying them along the network, a little at a time, so every load narrows the gap it crosses: a mild shortage is
   // filled from close by, a famine draws grain from far away.

@@ -44,7 +44,7 @@ function tradeExport() {
   if (!ECON) return null;
   const E = ECON, nm = k => E.cities[k].id, r2 = v => Math.round(v * 100) / 100, goods = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v >= 0.01).map(([g, v]) => [goodName(g), r2(v)]));
   return {
-    note: 'loads are relative to each other on this map; production comes from the ground around each city; prices are shares of each category\'s base value, after the Victoria 3 rule, before and after trade; hubRank is a city\'s rank as a centre of distribution (0 none, 1 market town, 2 regional, 3 great), sendsTo the centre it sends its goods to; line tiers are trunk (great centre to great centre), main (between centres of rank 2 and up), branch (a place to its centre) and user',
+    note: 'loads are relative to each other on this map; production comes from the ground around each city; prices are shares of each category\'s base value, by buy and sell orders, before and after trade; hubRank is a city\'s rank as a centre of distribution (0 none, 1 market town, 2 regional, 3 great), sendsTo the centre it sends its goods to; line tiers are trunk (great centre to great centre), main (between centres of rank 2 and up), branch (a place to its centre) and user',
     categories: Object.fromEntries(ECATS.map(c => [c, ECAT[c].name])),
     cities: E.cities.map((c, k) => ({ id: c.id, name: c.name, kind: c.kind, zone: c.zone, port: ['none', 'river or lake', 'sea'][c.port],
       production: goods(Object.fromEntries(E.prod[k])), short: Object.fromEntries(Object.entries(c.short || {}).map(([cat, v]) => [cat, r2(v)])), unsold: goods(Object.fromEntries(E.left[k])),

@@ -3,11 +3,24 @@
 // was a guess at how far it would go (the owner's note, 23 Nov 2026). Both show it now: the hexes a press here would change,
 // tinted by what it would do to them, and the card says the same in words.
 let REACH = null;
+// v0.23.1: one row of brush sizes for every card that paints (the wild animals, the special zones, the government)
+const BRN = ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง'];
+const brushSeg = (id, n) => `<div class="seg" id="${id}">${[1, 2, 3, 4].map(k => `<button type="button" data-bn="${k}" aria-pressed="${k === n}">${BRN[k]}</button>`).join('')}</div>`;
+// a colour as the reach wants it, "r,g,b", from any colour the page knows (#hex, hsl())
+const rgbOf = (() => { let c = null; return col => { if (!c) c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#ececec'; c.fillStyle = col || '#ececec'; const v = c.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map(k => parseInt(v.slice(k, k + 2), 16)).join(',') : '236,236,236'; }; })();
 function reachNow() {
   if (!cursor || pinch || !editable || spaceDown || (act && act.k === 'pan')) return null;
   let n = 0, tint = '', land = false;
   if (mode === 'climate' && clTool && CLSTEP[clLayer]) { n = clBrushN; land = true; tint = clTool === 'up' ? '255,138,76' : clTool === 'down' ? '96,176,255' : '236,236,236'; }
   else if (mode === 'econ' && ecoTab === 'states' && ecoPaint != null) { n = ecoBrushN; const s = ECOX.byKey && ECOX.byKey.get(ecoPaint), c = s && /^#[0-9a-f]{6}$/i.test(s.color || '') ? s.color : null; tint = c ? [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',') : '236,236,236'; }
+  else if (mode === 'info' && iptool === 'animal' && wPick && WK[wPick] && wTool !== 'pin') { n = bsize; tint = wTool === 'deny' ? '200,90,80' : rgbOf(WK[wPick].col); }
+  else if (mode === 'info' && iptool === 'zone' && szPick) { const z = szById(szPick); n = bsize; tint = szErase ? '236,236,236' : rgbOf(z && z.col); }
+  else if (admPainting()) {                          // the government brush shows where a press would start: over a community only
+    n = ADM.bn; land = true;
+    if (ADM.drag && ADM.drag.k === 'brush') tint = ADM.drag.erase ? '236,236,236' : admTint(ADM.drag.tgt);
+    else if (ADM.pm === 'erase') tint = '236,236,236';
+    else { const [mx, my] = cursor, c = admCityAt(mx, my); if (!c) return null; tint = admTint(admUnitFrom(c, ADM.pt, false)); }
+  }
   if (!n) return null;
   const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
   const cells = []; for (const i of brush(h, n)) if (!land || !isW(eff(i))) cells.push(i);

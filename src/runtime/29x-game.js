@@ -277,9 +277,10 @@ __on(window, 'keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   if (!noteBox.hidden || !mkEl.hidden) return; const code = e.code, d = /^Digit([0-9])$/.exec(code);
   if (d) { const h = HOTK.find(x => x[0] === d[1]); const b = h && document.querySelector(`#modes button[data-mode="${h[1]}"]`); if (b && !b.hidden && !b.disabled) { setMode(h[1]); e.preventDefault(); } return; }
-  if (code === 'BracketLeft' || code === 'BracketRight') { const n = clamp(bsize + (code === 'BracketRight' ? 1 : -1), 1, 4); setBsize(n); flash('แปรง ' + ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง'][n]); BEL.n = n; e.preventDefault(); return; }
+  if (code === 'BracketLeft' || code === 'BracketRight') { const n = clamp(bsize + (code === 'BracketRight' ? 1 : -1), 1, 4); setBsize(n); flash('แปรง ' + ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง'][n]); BEL.n = n; ecoBrushN = n; ADM.bn = n;   // v0.23.1: every brush takes the size, and the card that shows it follows
+    if (mode === 'econ' && ['states', 'adm', 'cul', 'rel'].includes(ecoTab)) ecoRender(); else if (mode === 'info') renderInfoCard(); requestDraw(); e.preventDefault(); return; }
   if (code === 'KeyQ') { if (e.shiftKey) $('seasonBtn').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); else $('seasonBtn').click(); }
-  else if (code === 'KeyM') mkOpen(); else if (code === 'KeyR') $('rulerBtn').click(); else if (code === 'KeyT') $('tripBtn').click(); else if (code === 'KeyL') $('belBtn').click(); else if (code === 'KeyN') $('names').click();
+  else if (code === 'KeyM') mkOpen(); else if (code === 'KeyR') $('rulerBtn').click(); else if (code === 'KeyT') $('tripBtn').click(); else if (code === 'KeyL') mapModeStep(e.shiftKey ? -1 : 1); else if (code === 'KeyN') $('names').click();
   else if (code === 'KeyU') bareToggle();
   else if (code === 'KeyH') { GAME.mini = !GAME.mini; gameSave(); hudRender(); miniDraw(); }
   else return; e.preventDefault();

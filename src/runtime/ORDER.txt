@@ -62,6 +62,7 @@
 29zj-wild.js
 29zk-health.js
 29zl-timeline.js
+29zm-mapmodes.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js

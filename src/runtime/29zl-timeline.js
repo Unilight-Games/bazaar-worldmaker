@@ -282,7 +282,7 @@ let tlAuto = false, tlPlaceT = 0;
 function tlPlace() {
   const mb = $('mapbox').getBoundingClientRect(); if (!mb.width) return;
   const vis = el => { if (!el || el === tlEl || tlEl.contains(el) || el.hidden) return false; const cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden' && +cs.opacity > 0; };
-  const band = 40, all = [...document.querySelectorAll('#scalebar, .worldline, .hud, .minimap, .minitog, .hotbar, .keyhint, #mapbox .zoom, #mapbox .keyspanel, #mapscreen aside, #vtag, #tuChip')].filter(vis).map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
+  const band = 40, all = [...document.querySelectorAll('#scalebar, .worldline, .hud, .minimap, .minitog, .mapmodes, .hotbar, .keyhint, #mapbox .zoom, #mapbox .keyspanel, #mapscreen aside, #vtag, #tuChip, #tutor:not([hidden]) .tu-box')].filter(vis).map(e => e.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
   const low = all.filter(r => r.bottom > mb.bottom - band && r.top < mb.bottom && r.right > mb.left && r.left < mb.right);
   const L = mb.left + 8, Rr = mb.right - 8, cuts = low.map(r => [Math.max(L, r.left - 6), Math.min(Rr, r.right + 6)]).sort((a, b) => a[0] - b[0]);
   const free = []; let x = L; for (const [a, b] of cuts) { if (a > x) free.push([x, a]); x = Math.max(x, b); } if (Rr > x) free.push([x, Rr]);
@@ -335,7 +335,7 @@ function simGdpHTML() {
   const { C, next } = ECON.sim, rows = Object.entries(next.money).map(([id, m]) => ({ s: ECO.states.find(x => x.id === id), m, prev: C.money[id] })).filter(r => r.s);
   if (!rows.length) return '';
   const pc = x => (x >= 0 ? '+' : '') + (100 * x).toFixed(1) + '%';
-  return `<h4>เงินและราคาในปี ${TL.cur}</h4>` + rows.map(({ s, m, prev }) => { const L = prev ? prev.L : 1, inf = prev ? prev.infl || 0 : 0;
+  return `<h4 id="tlMoney">เงินและราคาในปี ${TL.cur}</h4>` + rows.map(({ s, m, prev }) => { const L = prev ? prev.L : 1, inf = prev ? prev.infl || 0 : 0;
     return `<div class="tr"><i class="sdot" style="background:${s.color}"></i><b>${esc(s.name)}</b> <small>ระดับราคา ×${L.toFixed(2)} · เงินเฟ้อ ${pc(inf)} ต่อปี · ${simPrints(s) ? 'พิมพ์เงินเมื่อขาดดุล' : 'ไม่พิมพ์เงิน'}</small></div>`
       + `<div class="tr w">ปีนี้เหรียญเข้าจากการขุด ${socN(m.mint)} จากดุลการค้า ${socN(m.specie)} พิมพ์เพิ่ม ${socN(m.print)} ปริมาณเงินปีหน้า ${socN(m.M)}</div>`; }).join('')
     + `<p class="note">ราคาในตลาดแสดงเป็นราคาจริงเทียบราคาฐาน ระดับราคาคือค่าเงินของรัฐ ราคาที่จ่ายเป็นเหรียญคือราคาจริงคูณระดับราคา เงินเฟ้อเกินปีละ 5% ทำให้ความเป็นอยู่แย่ลง</p>`;

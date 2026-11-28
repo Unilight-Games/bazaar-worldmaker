@@ -89,7 +89,7 @@
   let on = false, ci = 0, si = 0, s0 = null, taskDone = false, typeT = 0, pollT = 0, full = '', spots = [];
   const rt = () => MME.shell.cur && MME.shell.cur.practice ? MME.shell.cur.rt : null;
   const state = () => { const r = rt(); try { return r ? r.state() : null; } catch (err) { return null; } };
-  const ACTS = { town: "Open a sample city's card", unit: "Divide the states, then pick a sample district" };   // v0.21.0: what her other buttons do
+  const ACTS = { town: "Open a sample city's card", unit: "Divide the states, then pick a sample district", tlon: "Turn the timeline on" };   // v0.21.0: what her other buttons do
   const TESTS = {
     view: (a, b) => a.view.join() !== b.view.join(),
     undo: (a, b) => a.undo > b.undo || a.land !== b.land,
@@ -97,7 +97,8 @@
     cities: (a, b) => a.cities > b.cities,
     clim: (a, b) => a.clim[0] + a.clim[1] + a.clim[2] !== b.clim[0] + b.clim[1] + b.clim[2] || a.clim[3] !== b.clim[3],
     eco: (a, b) => a.clim[5] > b.clim[5] || a.goods !== b.goods,
-    states: a => a.states > 0 && a.cellsSet > 0
+    states: a => a.states > 0 && a.cellsSet > 0,
+    year: (a, b) => a.tl != null && b.tl != null && a.tl !== b.tl
   };
   function pose(p) { p = POSES.includes(p) ? p : 'smile'; $('tuImg').src = art(p); $('tuImg').parentNode.dataset.pose = p; }
   function say(text, more) {
@@ -181,7 +182,7 @@
   $('tuMin').onclick = () => { root.hidden = true; chip.hidden = false; clearSpots(); document.body.classList.remove('tutoring'); refit(); };
   chip.onclick = () => { root.hidden = false; chip.hidden = true; document.body.classList.add('tutoring'); refit(); spot(CH[ci].steps[si].spot); };
   $('tuQuit').onclick = () => quit('');
-  $('tuAct').onclick = async () => { const st = CH[ci].steps[si]; if (st.act && st.act !== 'states') { const r = MME.shell.cur && MME.shell.cur.rt; let ok = false; try { ok = !!(r && r.tutorPick && r.tutorPick(st.act)); } catch (err) { ok = false; } if (!ok) { pose('guilty'); say(st.act === 'unit' ? "This map has no states yet. Go back to the states lesson and press place sample states first" : "This map has no community to open yet", false); } setTimeout(() => spot(st.spot), 500); return; } if (st.act === 'states') { $('tuAct').disabled = true; const ok = await seedStates(); if (!ok) { pose('guilty'); say("This map already has states. We will not lay ours over your work", false); } } };
+  $('tuAct').onclick = async () => { const st = CH[ci].steps[si]; if (st.act && st.act !== 'states') { const r = MME.shell.cur && MME.shell.cur.rt; let ok = false; try { ok = !!(r && r.tutorPick && r.tutorPick(st.act)); } catch (err) { ok = false; } if (!ok) { pose('guilty'); say(st.act === 'unit' ? "This map has no states yet. Go back to the states lesson and press place sample states first" : st.act === 'tlon' ? "I can't turn the timeline on just now. Wait for the map to finish loading" : "This map has no community to open yet", false); } setTimeout(() => spot(st.spot), 500); return; } if (st.act === 'states') { $('tuAct').disabled = true; const ok = await seedStates(); if (!ok) { pose('guilty'); say("This map already has states. We will not lay ours over your work", false); } } };
   document.addEventListener('keydown', e => {
     if (!on || root.hidden || e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;

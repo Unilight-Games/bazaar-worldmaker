@@ -172,7 +172,7 @@ function wildSheet() {
   const si = setIptool; setIptool = function (t) {
     if (t !== 'animal') { si(t); return; }
     si('pick'); iptool = 'animal'; segPick('ifTool', 't', 'animal', setIptool); $('ifKind').hidden = true;
-    $('ifHint').textContent = editable ? 'เลือกชนิดสัตว์ในแผงข้าง แล้วเลือกเครื่องมือ: ระบายถิ่นเพิ่ม ระบายห้ามอยู่ หรือปักหมุดถิ่นประจำ คลิกขวาลากเพื่อลบสิ่งที่ระบาย' : 'ดูถิ่นของสัตว์ป่า';
+    $('ifHint').textContent = editable ? 'เลือกชนิดสัตว์ในแผงข้าง แล้วเลือกเครื่องมือ: ระบายถิ่นเพิ่ม ระบายห้ามอยู่ หรือปักหมุดถิ่นประจำ เลือกขนาดแปรงใต้เครื่องมือ หรือกด [ กับ ] คลิกขวาลากเพื่อลบสิ่งที่ระบาย' : 'ดูถิ่นของสัตว์ป่า';
     wildCard(); requestDraw();
   };
   segPick('ifTool', 't', iptool, setIptool);
@@ -214,7 +214,9 @@ function wildCard() {
   const dis = editable ? '' : ' disabled', cnt = {}; if (ECON) for (const c of ECON.cities) for (const s of Object.keys(c.wild || {})) cnt[s] = (cnt[s] || 0) + 1;
   const raws = ERAW.filter(cat => !ECAT[cat].people), codes = CODES.split('').filter(b => b !== 'S' && b !== 'i');
   let h = `<h3>สัตว์ป่า</h3>`;
-  if (editable) h += `<div class="erow"><span class="lbl">เครื่องมือ</span><div class="seg" id="wTool">${[['add', 'ระบายถิ่นเพิ่ม'], ['deny', 'ระบายห้ามอยู่'], ['pin', 'ปักหมุดถิ่นประจำ']].map(([k, n]) => `<button type="button" data-wt="${k}" aria-pressed="${k === wTool}">${n}</button>`).join('')}</div></div>`;
+  if (editable) h += `<div class="erow"><span class="lbl">เครื่องมือ</span><div class="seg" id="wTool">${[['add', 'ระบายถิ่นเพิ่ม'], ['deny', 'ระบายห้ามอยู่'], ['pin', 'ปักหมุดถิ่นประจำ']].map(([k, n]) => `<button type="button" data-wt="${k}" aria-pressed="${k === wTool}">${n}</button>`).join('')}</div></div>`
+    // v0.23.1: the size of the brush, in sight beside the tool (the owner, 28 Nov 2026); the same size as the terrain brush and [ ]
+    + (wTool !== 'pin' ? `<div class="erow"><span class="lbl">ขนาดแปรง</span>${brushSeg('wBn', bsize)}</div>` : '');
   h += `<div class="pal fpal" id="wPal">${Object.entries(WK).map(([s, k]) => `<button type="button" class="sw" data-ws="${s}" aria-pressed="${s === wPick}"><i style="background:${k.col}"></i>${esc(k.name)}</button>`).join('')}</div>`;
   h += `<div class="btns"><button type="button" class="btn" data-wa="new"${dis}>เพิ่มสัตว์ชนิดใหม่</button>${!BLANK ? `<button type="button" class="btn" data-wa="earth"${dis}>เปิดสัตว์ของโลกจริงทั้งชุด</button>` : ''}</div>`;
   for (const [s, k] of Object.entries(WK)) {
@@ -244,6 +246,7 @@ $('infobody') && $('infobody').addEventListener('click', e => {
   if (mode !== 'info' || iptool !== 'animal') return; const t = e.target.closest ? e.target : null; if (!t) return;
   const ws = t.closest('[data-ws]'); if (ws) { wPick = wPick === ws.dataset.ws ? null : ws.dataset.ws; wSel = wPick || wSel; wCvKey = ''; wildCard(); requestDraw(); return; }
   const wt = t.closest('[data-wt]'); if (wt) { wTool = wt.dataset.wt; wildCard(); return; }
+  const wb = t.closest('#wBn [data-bn]'); if (wb) { setBsize(+wb.dataset.bn); wildCard(); requestDraw(); return; }
   const b = t.closest('button[data-wa]'); if (!b || !editable) return; const a = b.dataset.wa, d = b.closest('[data-wk]'), s = d ? d.dataset.wk : null;
   if (a === 'new') { let id; do { id = 'u' + Math.random().toString(36).slice(2, 8); } while (ECO.wild[id] || WILD0[id]); ECO.wild[id] = { name: 'สัตว์ชนิดใหม่', col: '#b08c5a', g: 'beast', on: 'gfo', t: [-10, 35], p: [0, 5000], dens: 0.4, shy: 0.5, y: { protein: 0.006 } }; wSel = wPick = id; wildChanged(true); }
   else if (a === 'earth') { for (const id of Object.keys(WILD0)) { const o = ECO.wild[id] || (ECO.wild[id] = {}); o.use = 1; delete o.del; } wildChanged(true); }

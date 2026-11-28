@@ -61,7 +61,7 @@ body.tutoring { padding-bottom: 250px; }
 #tuChip { position: fixed; left: 14px; bottom: 14px; z-index: 60; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
 #tuChip[hidden] { display: none; }
 .tu-spot { outline: 2px solid #f0c860 !important; outline-offset: 3px; border-radius: 6px; animation: tuPulse 1.5s ease-in-out infinite; position: relative; z-index: 3; }
-#scalebar.tu-spot, .mapopt.tu-spot, .minimap.tu-spot { position: absolute; }
+#scalebar.tu-spot, .mapopt.tu-spot, .minimap.tu-spot, .mapmodes.tu-spot, #tlbar.tu-spot { position: absolute; }
 @keyframes tuPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 200, 96, .55); } 50% { box-shadow: 0 0 0 9px rgba(240, 200, 96, 0); } }
 @media (prefers-reduced-motion: reduce) { .tu-spot { animation: none; } }
 @media (max-width: 760px) { #tutor { --w: min(64vw, 320px); padding: 0 8px 8px; display: flex; flex-direction: column; } #tutor .tu-fig { position: relative; left: auto; bottom: auto; align-self: flex-start; margin-left: calc(var(--w) * -0.16); margin-bottom: calc(var(--w) * -0.6); } #tutor .tu-box { margin-left: 0; padding-left: 14px; } #tutor .tu-text { font-size: .93rem; min-height: 6.4em; } body.tutoring { padding-bottom: 300px; } }
@@ -631,3 +631,7 @@ b.warn { color: var(--warn); font-weight: 600; }
 .tlveil .tlvbox small { display: none; }
 .tlveil .tlvbox .btn { font-size: .72rem; padding: 1px 8px; }
 #mapbox.bare .tlbar { display: none !important; }
+
+/* v0.23.1: the government's paint row: its units wrap, and a long list scrolls inside the row */
+#admPaintRow { flex-wrap: wrap; }
+#admPaintRow .admpu { flex-wrap: wrap; max-height: 5.6em; overflow: auto; max-width: 100%; }

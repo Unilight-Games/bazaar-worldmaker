@@ -127,7 +127,7 @@ function caravanStep(u, k, v) {
 }
 const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
-// Victoria 3's price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
+// The price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
 const eShare = (buy, sell) => { const m = Math.min(buy, sell); if (m <= 1e-6) return buy > sell + 1e-6 ? 1.75 : sell > buy + 1e-6 ? 0.25 : 1; return 1 + 0.75 * Math.max(-1, Math.min(1, (buy - sell) / m)); };
 // v0.23.0: prices by class (the owner, 28 Nov 2026: a famine should cost more than three quarters again, and what nobody must
 // have should sell less when it is dear). A class has a steepness e (how hard the price answers a shortage) and a demand

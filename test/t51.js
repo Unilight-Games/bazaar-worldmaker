@@ -45,8 +45,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   if (other && await p.isVisible('[data-cb="cul"]')) { await p.selectOption('[data-cb="cul"]', other.id); await p.waitForTimeout(300); ok((await B()).city.find(c => c.id === q.id).cul === other.id, 'and keeps it'); }
   await p.keyboard.press('Escape');
   // the map layer switch
-  await p.click('#modes button[data-mode="view"]'); await p.click('#belBtn'); ok((await p.textContent('#belBtn')).includes('วัฒนธรรม'), 'the layer shows culture'); await p.click('#belBtn'); ok((await p.textContent('#belBtn')).includes('ศาสนา'), 'then faith');
-  await p.screenshot({ path: '/tmp/b2-rel.png' }); await p.click('#belBtn'); await p.click('#belBtn'); await p.screenshot({ path: '/tmp/b2-cul.png' }); await p.click('#belBtn');
+  await p.click('#modes button[data-mode="view"]'); await p.click('#mapModes [data-mm="cul"]'); ok(await p.getAttribute('#mapModes [data-mm="cul"]', 'aria-pressed') === 'true', 'the map mode shows culture'); await p.click('#mapModes [data-mm="rel"]'); ok(await p.getAttribute('#mapModes [data-mm="rel"]', 'aria-pressed') === 'true', 'then faith');
+  await p.screenshot({ path: '/tmp/b2-rel.png' }); await p.click('#mapModes [data-mm="cul"]'); await p.screenshot({ path: '/tmp/b2-cul.png' }); await p.click('#mapModes [data-mm=""]');
   await T(d => MME.shell.cur.rt.test.ecoSet(d), eco0);
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await browser.close(); console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

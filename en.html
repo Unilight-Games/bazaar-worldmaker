@@ -277,6 +277,14 @@ aside .card h2 { position: relative; }
 .minitog.open { padding: 0 7px; line-height: 1.5; opacity: .75; }
 .minitog:hover { opacity: 1; }
 #mapbox.bare .minitog { display: none !important; }
+/* v0.23.1: the map modes, over the small map */
+.mapmodes { position: absolute; z-index: 5; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: rgba(21, 23, 28, .82); box-shadow: 0 3px 10px rgba(0, 0, 0, .4); }
+.mapmodes .mmcap { font: 600 .68rem/1 var(--body); color: var(--muted, #9a948a); padding: 0 4px 0 3px; letter-spacing: .02em; }
+.mapmodes button { border: 1px solid transparent; background: transparent; color: var(--text); font: 500 .74rem/1.2 var(--body); padding: 3px 7px; border-radius: 4px; cursor: pointer; }
+.mapmodes button:hover, .mapmodes button:focus-visible { border-color: var(--line); outline: none; }
+.mapmodes button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
+.mapmodes.bytab button[aria-pressed="true"] { border-style: dashed; }
+#mapbox.bare .mapmodes { display: none !important; }
 /* v0.21.0: the keys of the tool in hand, on the map */
 .keyhint { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: 54px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; max-width: min(92%, 760px); background: rgba(20, 21, 26, .9); border: 1px solid rgba(207, 169, 94, .5); border-radius: 7px; padding: 4px 10px; font-size: .8rem; color: var(--text); pointer-events: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .4); }
 .keyhint[hidden] { display: none; }
@@ -351,7 +359,7 @@ body.tutoring { padding-bottom: 250px; }
 #tuChip { position: fixed; left: 14px; bottom: 14px; z-index: 60; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
 #tuChip[hidden] { display: none; }
 .tu-spot { outline: 2px solid #f0c860 !important; outline-offset: 3px; border-radius: 6px; animation: tuPulse 1.5s ease-in-out infinite; position: relative; z-index: 3; }
-#scalebar.tu-spot, .mapopt.tu-spot, .minimap.tu-spot { position: absolute; }
+#scalebar.tu-spot, .mapopt.tu-spot, .minimap.tu-spot, .mapmodes.tu-spot, #tlbar.tu-spot { position: absolute; }
 @keyframes tuPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(240, 200, 96, .55); } 50% { box-shadow: 0 0 0 9px rgba(240, 200, 96, 0); } }
 @media (prefers-reduced-motion: reduce) { .tu-spot { animation: none; } }
 @media (max-width: 760px) { #tutor { --w: min(64vw, 320px); padding: 0 8px 8px; display: flex; flex-direction: column; } #tutor .tu-fig { position: relative; left: auto; bottom: auto; align-self: flex-start; margin-left: calc(var(--w) * -0.16); margin-bottom: calc(var(--w) * -0.6); } #tutor .tu-box { margin-left: 0; padding-left: 14px; } #tutor .tu-text { font-size: .93rem; min-height: 6.4em; } body.tutoring { padding-bottom: 300px; } }
@@ -921,6 +929,10 @@ b.warn { color: var(--warn); font-weight: 600; }
 .tlveil .tlvbox small { display: none; }
 .tlveil .tlvbox .btn { font-size: .72rem; padding: 1px 8px; }
 #mapbox.bare .tlbar { display: none !important; }
+
+/* v0.23.1: the government's paint row: its units wrap, and a long list scrolls inside the row */
+#admPaintRow { flex-wrap: wrap; }
+#admPaintRow .admpu { flex-wrap: wrap; max-height: 5.6em; overflow: auto; max-width: 100%; }
 </style>
 </head>
 <body>
@@ -1236,7 +1248,7 @@ b.warn { color: var(--warn); font-weight: 600; }
         <div data-for="econ" hidden>
           <div class="sidehint"><span>Goods, goods classes, states, organizations, currency and numbers are set in the side panel on the right, which is hidden now</span><button type="button" class="btn" data-reveal="ecocard">Open side panel</button></div>
           <div class="optrow" style="margin-top:0"><div class="seg" id="ecoTab"><button type="button" data-t="goods">Goods</button><button type="button" data-t="cats">Classes and prices</button><button type="button" data-t="states">States and borders</button><button type="button" data-t="orgs">Organizations</button><button type="button" data-t="gdp">GDP and currency</button><button type="button" data-t="tune">Numbers</button></div><div class="seg"><button type="button" id="ecoUndo" disabled>↶ Undo</button><button type="button" id="ecoRedo" disabled>↷ Redo</button></div></div>
-          <div class="optrow" id="ecoPaintRow" hidden><span class="lbl">Paint the area of</span><div class="seg" id="ecoPaintSeg"></div><div class="seg" id="ecoBrush"><button type="button" data-n="1">1 hex</button><button type="button" data-n="2">7 hexes</button><button type="button" data-n="3">19 hexes</button></div></div>
+          <div class="optrow" id="ecoPaintRow" hidden><span class="lbl">Paint the area of</span><div class="seg" id="ecoPaintSeg"></div><div class="seg" id="ecoBrush"><button type="button" data-n="1">1 hex</button><button type="button" data-n="2">7 hexes</button><button type="button" data-n="3">19 hexes</button><button type="button" data-n="4">37 hexes</button></div></div>
           <p class="hint" id="ecoHint"></p>
         </div>
         <div data-for="info" hidden>
@@ -1288,18 +1300,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.23.0"></script>
-<script src="engine-en/gen.js?v=0.23.0"></script>
-<script src="engine-en/store.js?v=0.23.0"></script>
-<script src="engine-en/backup.js?v=0.23.0"></script>
-<script src="engine-en/net.js?v=0.23.0"></script>
-<script src="engine-en/fire.js?v=0.23.0"></script>
-<script src="engine-en/defaults.js?v=0.23.0"></script>
-<script src="engine-en/runtime.js?v=0.23.0"></script>
-<script src="engine-en/shell.js?v=0.23.0"></script>
-<script src="engine-en/hub.js?v=0.23.0"></script>
-<script src="engine-en/policy.js?v=0.23.0"></script>
-<script src="engine-en/tutor-lines.js?v=0.23.0"></script>
-<script src="engine-en/tutor.js?v=0.23.0"></script>
+<script src="firebase-config.js?v=0.23.1"></script>
+<script src="engine-en/gen.js?v=0.23.1"></script>
+<script src="engine-en/store.js?v=0.23.1"></script>
+<script src="engine-en/backup.js?v=0.23.1"></script>
+<script src="engine-en/net.js?v=0.23.1"></script>
+<script src="engine-en/fire.js?v=0.23.1"></script>
+<script src="engine-en/defaults.js?v=0.23.1"></script>
+<script src="engine-en/runtime.js?v=0.23.1"></script>
+<script src="engine-en/shell.js?v=0.23.1"></script>
+<script src="engine-en/hub.js?v=0.23.1"></script>
+<script src="engine-en/policy.js?v=0.23.1"></script>
+<script src="engine-en/tutor-lines.js?v=0.23.1"></script>
+<script src="engine-en/tutor.js?v=0.23.1"></script>
 </body>
 </html>

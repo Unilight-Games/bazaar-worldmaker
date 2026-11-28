@@ -16,6 +16,12 @@ function keyHintList() {
   if (!editable) return [];
   if (mode === 'econ' && ecoTab === 'adm') {
     const sel = ADM.sel, NC = admNames(admCtx()), lv = ADM.lv;
+    if (ADM.pm) {                                     // v0.23.1: painting out from a community
+      const en = window.MME_LANG === 'en', tier = ADM.pt === 3 ? (en ? 'state' : 'รัฐ') : NC[ADM.pt];
+      if (ADM.pm === 'erase') return [['ลาก', en ? 'Take land out of its ' + String(tier).toLowerCase() : 'เอาที่ดินออกจาก' + tier], ['Space + ลาก', 'เลื่อนแผนที่']];
+      const c = cursor ? admCityAt(cursor[0], cursor[1]) : null;
+      return [c ? ['ลาก', en ? 'Paint out from ' + (c.name || 'this community') : 'ระบายเขตออกจาก' + (c.name || 'ชุมชนนี้')] : ['กดที่ชุมชน + ลาก', en ? 'Paint the ' + String(tier).toLowerCase() + ' of that community' : 'ระบายเขต' + tier + 'ของชุมชนนั้น'], ['คลิกขวาที่ชุมชน + ลาก', 'เอาออก'], ['Space + ลาก', 'เลื่อนแผนที่']];
+    }
     const out = [['คลิก', 'เลือก' + (lv === 3 ? 'รัฐ' : NC[lv]) + 'บนแผนที่']];
     if (!sel) out.push(['Shift + คลิก', 'ผนวก (เลือกหน่วยที่จะรับก่อน)', 'shift']);
     else if (sel.startsWith('S:')) { const s = ECO.states.find(x => x.id === sel.slice(2)); out.push(['Shift + คลิก', 'ผนวกหน่วยใต้ช่องพร้อมดินแดนเข้ากับ' + (s ? s.name : 'รัฐ'), 'shift']); }

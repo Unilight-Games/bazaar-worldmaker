@@ -63,10 +63,11 @@ const two = (gA, extraA) => ({ fn: ([gA, extraA]) => { const t = MME.shell.cur.r
   ok(await T(() => document.querySelectorAll('#admFill button').length === 4 && document.querySelectorAll('[data-alv]').length === 4), 'the government tab colours by tier and ticks the borders of each');
   await T(() => { document.querySelector('#admFill button[data-fl="0"]').click(); }); await p.waitForTimeout(300);
   await T(() => (document.querySelector('.admtree ul ul a') || document.querySelector('.admtree a')).click());   // a county, whatever the form names it await p.waitForTimeout(300);
-  await T(() => document.querySelector('#admBrush button[data-br="paint"]').click()); await p.waitForTimeout(300);
+  await T(() => { document.querySelector('#admPT button[data-pt="0"]').click(); document.querySelector('#admPM button[data-pm="paint"]').click(); }); await p.waitForTimeout(300);   // v0.23.1: painted out from a community
   const box = await T(() => { const r = document.getElementById('map').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   const u0 = (await T(() => MME.shell.cur.rt.state())).undo;
-  await p.mouse.move(box.x + box.w * 0.3, box.y + box.h * 0.45); await p.mouse.down(); for (let k = 0; k < 25; k++) { await p.mouse.move(box.x + box.w * (0.3 + k * 0.005), box.y + box.h * 0.45); await p.waitForTimeout(12); } await p.mouse.up(); await p.waitForTimeout(600);
+  { const c = await T(() => { const r = document.getElementById('map').getBoundingClientRect(), t = MME.shell.cur.rt.test; return t.cityAll().map(c => t.mapXY(c.x, c.y)).find(([x, y]) => x > r.left + 80 && x < r.right - 200 && y > r.top + 200 && y < r.bottom - 120); });
+    await p.mouse.move(c[0], c[1]); await p.mouse.down(); for (let k = 0; k < 25; k++) { await p.mouse.move(c[0] + k * 4, c[1]); await p.waitForTimeout(12); } await p.mouse.up(); await p.waitForTimeout(600); }
   ok((await T(() => MME.shell.cur.rt.state())).undo === u0 + 1, 'a stroke of the government brush is one step back');
   // edges: a wall makes crossing dear and counts in defence
   await p.click('#modes button[data-mode="terrain"]'); await p.waitForTimeout(400);

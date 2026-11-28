@@ -8,20 +8,20 @@
 // What a tier does today: a March makes the arms of its communities and keeps watch on its border; a Principality runs its own
 // affairs and its people live a little better for it. The public purse (batch 4) collects up these tiers.
 // The starting names follow the owner's own; the Thai set beside them is Claude's offer.
-// v0.20.0: the tiers as Crusader Kings III has them (the owner chose it, 26 Nov 2026): the county is the smallest piece of land,
+// v0.20.0: the tiers the owner chose (26 Nov 2026): the county is the smallest piece of land,
 // the communities in it are its baronies, counties make a duchy and duchies a kingdom; the state over them is the realm that
 // holds them in fact. The three land tiers keep their places (0, 1, 2), so a map divided before keeps its units under the new
 // names: what was a manor reads as a county, and so on up.
 const ADMN0 = { 0: 'เคาน์ตี', 1: 'ดัชชี', 2: 'คิงดอม', march: 'มาร์ช', princ: 'ราชรัฐ', 3: 'รัฐอธิปไตย' };
 const ADMN_TH = { 0: 'เมือง', 1: 'มณฑล', 2: 'อาณาจักร', march: 'หัวเมืองชายแดน', princ: 'ประเทศราช', 3: 'ราชอาณาจักร' };
 const ADMN_OLD = [{ 0: 'แมเนอร์', 1: 'เคาน์ตี', 2: 'ดัชชี', march: 'มาร์ช', princ: 'ราชรัฐ', 3: 'รัฐอธิปไตย' }, { 0: 'ตำบล', 1: 'เมือง', 2: 'มณฑล', march: 'หัวเมืองชายแดน', princ: 'ประเทศราช', 3: 'ราชอาณาจักร' }];
-const ADM_HOLD = 0.51;                                // a state holds a duchy or a kingdom when it has this share of its counties (CK3's 51%)
-// v0.20.0, from Victoria 3: how fully a county is folded into its state. Unincorporated land pays half its taxes and is a
+const ADM_HOLD = 0.51;                                // a state holds a duchy or a kingdom when it has this share of its counties (51%)
+// v0.20.0: how fully a county is folded into its state. Unincorporated land pays half its taxes and is a
 // little less settled; a colony pays a fifth and is less settled again. The shares are Claude's, for the owner to tune.
 const ADMINC = { '': ['ผนวกเต็ม', 1, 0], part: ['ไม่ผนวก (ชายขอบ)', 0.5, -3], col: ['อาณานิคม', 0.2, -8] };
 const ADMFX = { march: { arms: 1.25, well: -1 }, princ: { well: 2 } };
 ECO.adm = []; ECO.admc = new Array(N).fill(''); ECO.admn = { ...ADMN0 }; ECO.admv = { fill: 1, line: [true, true, true, true] };
-const ADM = { stamp: 0, idx: null, lv: 2, sel: null, paint: false, cityKey: -1, city: new Map(), brush: '', bn: 2, drag: false, stroke: null };
+const ADM = { stamp: 0, idx: null, lv: 2, sel: null, paint: false, cityKey: -1, city: new Map(), brush: '', bn: 2, drag: false, stroke: null, pt: 0, pm: '', pu: null, vt: null };
 const admById = id => id ? ECO.adm.find(u => u.id === id) || null : null;
 let admTier = u => u.t === 2 && u.type ? ECO.admn[u.type] || ADMN0[u.type] : ECO.admn[u.t] || ADMN0[u.t];
 let admTitle = u => admTier(u) + (u.name ? ' ' + u.name : '');
@@ -166,6 +166,8 @@ function admJoin(from, to, keep) {
 let admCv = null, admSheetKey = '', admMidKey = '';
 const admMid = new Map();
 const admShown = () => (mode === 'econ' && ecoTab === 'adm') || BEL.view === 'adm';
+// the tier the colours show: the map's own setting, or, outside the government tab, the map mode this viewer chose (v0.23.1)
+const admFillNow = () => (mode === 'econ' && ecoTab === 'adm') || ADM.vt == null ? ECO.admv.fill : ADM.vt;
 // each unit's colour: its own, or its state's hue turned by its place among the units of its tier in that state
 function admHue(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; }
 function admColours(X) {
@@ -175,7 +177,7 @@ function admColours(X) {
   return out;
 }
 function admSheet() {
-  const key = ADM.stamp + '|' + ecoStampAdm() + '|' + JSON.stringify(ECO.admv) + '|' + ECO.states.map(s => s.color).join(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
+  const key = ADM.stamp + '|' + ecoStampAdm() + '|' + JSON.stringify(ECO.admv) + '|' + admFillNow() + '|' + ECO.states.map(s => s.color).join(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
   if (!admCv) { admCv = document.createElement('canvas'); admCv.width = Math.max(1, Math.ceil(G.w / (2 * SHK))); admCv.height = Math.max(1, Math.ceil(G.h / (2 * SHK))); }
   const c = admCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, admCv.width, admCv.height); c.setTransform(0.5 / SHK, 0, 0, 0.5 / SHK, 0, 0);
   const X = admIndex(), top = new Array(N).fill(''), mid = new Array(N).fill('');
@@ -187,7 +189,7 @@ function admSheet() {
   // v0.23.0 (the owner, 28 Nov 2026: government painted in colour, each tier shown or hidden): every unit of the tier chosen is
   // filled with its own colour, its state's hue turned a little for each sibling unless the owner picked one; a hex with no unit
   // of that tier takes the colour of the greatest unit it has below, paler; the lines of the ticked tiers are drawn over
-  const V = ECO.admv, ft = V.fill, cols = admColours(X);
+  const V = ECO.admv, ft = admFillNow(), cols = admColours(X);
   if (ft === 3) { for (const st of ECO.states) { c.beginPath(); let any = false; for (let i = 0; i < N; i++) if (ECO.cells[i] === st.id && !isW(eff(i))) { hexPath(c, i, 1.03); any = true; } if (any) { c.globalAlpha = 0.5; c.fillStyle = st.color; c.fill(); c.globalAlpha = 1; } } }
   else {
     const by = new Map(); for (let i = 0; i < N; i++) { if (!ECO.admc[i]) continue; const ch = admChain(i); let u = ch[ft], pale = false; if (!u) { for (let t = ft - 1; t >= 0 && !u; t--) u = ch[t]; pale = true; } if (!u) continue; const k = u.id + (pale ? '~' : ''); (by.get(k) || by.set(k, []).get(k)).push(i); }
@@ -199,14 +201,14 @@ function admSheet() {
   if (V.line[3]) { const sa = ECO.cells.map((z, i) => z && z !== '.' && !isW(eff(i)) ? z : ''); edge(sa, 4.2, 'rgba(10,8,6,.95)'); }
   return admCv;
 }
-{ const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !admShown() || !ECO.adm.length) return; const s = admSheet(); c.drawImage(s, 0, 0, s.width * 2 * SHK, s.height * 2 * SHK); }; }
+{ const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !admShown() || (!ECO.adm.length && admFillNow() !== 3)) return; const s = admSheet(); c.drawImage(s, 0, 0, s.width * 2 * SHK, s.height * 2 * SHK); }; }
 {
   const top = drawOnTop; drawOnTop = function (c, px) {
     if (top) top(c, px); if (!admShown() || !ECO.adm.length) return; const X = admIndex();
     if (ADM.sel) { const hs = X.hexes.get(ADM.sel) || []; c.save(); c.beginPath(); for (const i of hs) hexPath(c, i, 1); c.fillStyle = 'rgba(255,230,150,.22)'; c.fill(); c.restore(); }
     // names: of the tier the colours show (v0.23.0), else duchies when far, counties nearer, manors close; where each stands is
     // found once a change, not once a frame
-    const t = ECO.admv.fill < 3 ? ECO.admv.fill : view.s < 0.9 ? 2 : view.s < 1.8 ? 1 : 0;
+    const t = admFillNow() < 3 ? admFillNow() : view.s < 0.9 ? 2 : view.s < 1.8 ? 1 : 0;
     if (admMidKey !== ADM.stamp + '|' + X.stamp) { admMidKey = ADM.stamp + '|' + X.stamp; admMid.clear(); for (const u of ECO.adm) { const hs = X.hexes.get(u.id) || []; if (!hs.length) continue; let sx = 0, sy = 0; for (const i of hs) { sx += CX[i]; sy += CY[i]; } admMid.set(u.id, [sx / hs.length, sy / hs.length, hs.length]); } }
     for (const u of ECO.adm) {
       if (u.t !== t) continue; const m = admMid.get(u.id); if (!m || m[2] < (t === 0 ? 1 : 3)) continue;
@@ -215,38 +217,89 @@ function admSheet() {
     }
   };
 }
-// the layer switch learns a third stop
-{ const b = $('belBtn'); if (b) { const old = b.onclick; b.onclick = () => { BEL.view = BEL.view === '' ? 'cul' : BEL.view === 'cul' ? 'rel' : BEL.view === 'rel' ? 'adm' : ''; b.textContent = BEL.view === 'cul' ? 'ชั้น: วัฒนธรรม' : BEL.view === 'rel' ? 'ชั้น: ศาสนา' : BEL.view === 'adm' ? 'ชั้น: การปกครอง' : 'ชั้น: ปิด'; b.setAttribute('aria-pressed', String(!!BEL.view)); requestDraw(); }; b.title = 'แสดงวัฒนธรรม ศาสนา หรือหน่วยการปกครองบนแผนที่'; } }
+// the layer switch learned a third stop; v0.23.1: the map modes (29zm) show each tier on its own
 
 // ---- the pointer in the government tab: a click picks the unit of the chosen tier; Shift and a click annexes ----
 const admLevelAt = (h, lv) => { if (h < 0) return null; if (lv === 3) { const z = ECO.cells[h]; return z && z !== '.' ? { st: ECO.states.find(s => s.id === z) } : null; } const ch = admChain(h); for (let t = lv; t <= 2; t++) if (ch[t]) return ch[t]; return null; };
 // v0.23.0: a brush for the government (the owner, 28 Nov 2026): with a unit chosen, the brush gives the land under it to that unit.
 // A county takes the hexes; a duchy or a kingdom takes the units one tier down under the brush; a state takes the land. The
 // right button, or the eraser, takes them away again. Shift and a drag still annexes as it did, and either is one step back.
-function admBrushAt(ids, erase) {
-  const sel = ADM.sel; if (!sel || !ids.length) return; let any = false;
-  if (sel.startsWith('S:')) { const sid = sel.slice(2); for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.cells[i] === sid ? '.' : ECO.cells[i]) : sid; if (ECO.cells[i] !== z) { ECO.cells[i] = z; any = true; } } }
+// v0.23.1 (the owner, 28 Nov 2026: the units painted as a state's land is painted): a row over the options picks a tier, then a
+// unit of it, as the states tab picks a state; the brush then gives the land under it to that unit, at once. A county takes the
+// hexes. A duchy or a kingdom takes the greatest unit below it under the brush, whole; land with no county yet becomes a new
+// county under it, one for the stroke, so a duchy painted on empty land is never a stroke that does nothing. A state takes the
+// land. "Erase" takes the land out of whatever unit of the tier holds it; the right button takes it out of the unit in hand only.
+function admBrushAt(ids, erase, tgt, tier) {
+  if (tgt == null || !ids.length) return; let any = false; const S = ADM.stroke;
+  const holderAt = (i, t) => { let x = admById(ECO.admc[i] || ''); if (!x || x.t !== 0) return null; const X = admIndex(); for (let p = X.upOf(x); p; x = p, p = X.upOf(p)) if (p.t === t) return x; return null; };   // the unit whose holder is of tier t
+  if (tgt === '.') {
+    for (const i of ids) {
+      if (isW(eff(i))) continue;
+      if (tier === 3) { if (ECO.cells[i] !== '.') { ECO.cells[i] = '.'; any = true; } }
+      else if (tier === 0) { if (ECO.admc[i]) { ECO.admc[i] = ''; any = true; } }
+      else { const x = holderAt(i, tier); if (x && x.up) { x.up = ''; any = true; ADM.stamp++; ADM.idx = null; } }
+    }
+  } else if (tgt.startsWith('S:')) { const sid = tgt.slice(2); for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.cells[i] === sid ? '.' : ECO.cells[i]) : sid; if (ECO.cells[i] !== z) { ECO.cells[i] = z; any = true; } } }
   else {
-    const P = admById(sel); if (!P) return;
+    const P = admById(tgt); if (!P) return;
     if (P.t === 0) for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.admc[i] === P.id ? '' : ECO.admc[i]) : P.id; if (ECO.admc[i] !== z) { ECO.admc[i] = z; any = true; } }
-    else { const done = new Set(); for (const i of ids) { const u = admChain(i)[P.t - 1]; if (!u || done.has(u.id) || u === P) continue; done.add(u.id); const z = erase ? (u.up === P.id ? '' : u.up) : P.id; if (u.up !== z) { u.up = z; any = true; } } }
+    else for (const i of ids) {
+      if (isW(eff(i))) continue;
+      if (erase) { const x = holderAt(i, P.t); if (x && x.up === P.id) { x.up = ''; any = true; ADM.stamp++; ADM.idx = null; } continue; }
+      const ch = admChain(i); let x = null; for (let t = P.t - 1; t >= 0 && !x; t--) x = ch[t];
+      if (x) { if (x.up !== P.id) { x.up = P.id; any = true; ADM.stamp++; ADM.idx = null; } continue; }
+      if (ECO.admc[i] && admById(ECO.admc[i])) continue;
+      let c = S && S.fresh && S.fresh[P.id] ? admById(S.fresh[P.id]) : null;
+      if (!c) { c = { id: admNewId(), t: 0, name: admFreshName(P), up: P.id, type: '', seat: '' }; ECO.adm.push(c); if (S) (S.fresh || (S.fresh = {}))[P.id] = c.id; ADM.stamp++; ADM.idx = null; }
+      ECO.admc[i] = c.id; any = true;
+    }
   }
-  if (!any) return; ADM.stroke.n++; ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = '';
+  if (!any) return; if (S) S.n++; ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = '';
 }
+// a county made by the brush: named for the unit it was painted for, numbered
+function admFreshName(P) { const base = P.name || admTier(P); let k = 1; while (ECO.adm.some(u => u.t === 0 && u.name === base + ' ' + k)) k++; return base + ' ' + k; }
+// v0.23.1, the owner's second word the same night: a unit is painted out from a community. The row picks the tier and the brush;
+// a press on a community takes the unit of that tier it lies in, or makes it (named for the community, seated in it, with the
+// county under it made too when the community has none), and the drag carries that unit's land out from there.
+const admPainting = () => mode === 'econ' && ecoTab === 'adm' && editable && !!ADM.pm;
+function admCityAt(mx, my) {
+  const h = hexAt(mx, my); if (h < 0) return null; let best = null, bd = Infinity; const lim = Math.max(R * 0.8, 9 / view.s);
+  for (const c of visibleCities()) { const d = Math.hypot(c.x - mx, c.y - my); if ((d < lim || hexAt(c.x, c.y) === h) && d < bd) { bd = d; best = c; } }
+  return best;
+}
+// the unit of tier t a community lies in; made (with what is missing under it) when make is set
+function admUnitFrom(c, t, make) {
+  const h = hexAt(c.x, c.y); if (h < 0) return null;
+  if (t === 3) { const z = ECO.cells[h]; if (!z || z === '.') { if (make) flash((c.name || 'ชุมชนนี้') + ' ยังไม่อยู่ในรัฐใด ระบายเขตรัฐให้ก่อน'); return null; } return 'S:' + z; }
+  const ch = admChain(h); if (ch[t]) return ch[t].id; if (!make) return null;
+  const mk = tt => { const u = { id: admNewId(), t: tt, name: c.name || 'ใหม่', up: '', type: '', seat: c.id }; ECO.adm.push(u); return u; };
+  let county = ch[0]; if (!county) { county = mk(0); if (!isW(eff(h))) ECO.admc[h] = county.id; }
+  if (t > 0) { const under = t === 2 ? ch[1] || county : county, u = mk(t); u.up = under.up && (admById(under.up) || {}).t > t ? under.up : ''; under.up = u.id; county = u; }
+  if (ADM.stroke) ADM.stroke.n++; ADM.stamp++; ADM.idx = null; ADM.city.clear(); admSheetKey = ''; return county.id;
+}
+function admTint(p) { if (p == null || p === '.') return '236,236,236'; if (p.startsWith('S:')) { const st = ECO.states.find(x => x.id === p.slice(2)); return rgbOf(st && st.color); } return rgbOf(admColours(admIndex()).get(p)); }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || ecoTab !== 'adm' || spaceDown || e.target !== cv || (e.button !== 0 && e.button !== 2)) return;
   e.stopPropagation(); e.preventDefault();
   const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
-  if (editable && ADM.brush && ADM.sel) { admStrokeStart(); ADM.drag = { k: 'brush', erase: ADM.brush === 'erase' || e.button === 2 }; const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase); requestDrawHexes(ids, mx, my, ADM.bn); return; }
+  if (admPainting()) {
+    let tgt = '.', erase = false;
+    if (ADM.pm !== 'erase') {
+      const c = admCityAt(mx, my); if (!c) { flash('เริ่มจากชุมชน: กดที่ชุมชนแล้วลากออกไป'); return; }
+      erase = e.button === 2; admStrokeStart(); tgt = admUnitFrom(c, ADM.pt, !erase); if (!tgt) { admStrokeEnd(); return; }
+      ADM.pu = tgt; ADM.sel = tgt; ADM.lv = ADM.pt;
+    } else admStrokeStart();
+    ADM.drag = { k: 'brush', erase, tgt, tier: ADM.pt }; const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, erase, tgt, ADM.pt); requestDrawHexes(ids, mx, my, ADM.bn); return;
+  }
   if (e.button !== 0) return;
   if (e.shiftKey && editable) { admStrokeStart(); ADM.drag = { k: 'annex' }; admAnnex(h); return; }
   const u = admLevelAt(h, ADM.lv); ADM.sel = u ? (u.st ? 'S:' + u.st.id : u.id) : null; ecoRender(); requestDraw();
 }, true);
-box.addEventListener('contextmenu', e => { if (mode === 'econ' && ecoTab === 'adm' && ADM.brush) e.preventDefault(); });
+box.addEventListener('contextmenu', e => { if (admPainting()) e.preventDefault(); });
 __on(window, 'pointermove', e => {
   if (!ADM.drag) return; if (!(e.buttons & 3)) { ADM.drag = false; admStrokeEnd(); return; }
   const [mx, my] = toMap(e.clientX, e.clientY);
-  if (ADM.drag.k === 'brush') { const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase); requestDrawHexes(ids, mx, my, ADM.bn); return; }
+  if (ADM.drag.k === 'brush') { const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase, ADM.drag.tgt, ADM.drag.tier); requestDrawHexes(ids, mx, my, ADM.bn); return; }
   const h = hexAt(mx, my); if (h >= 0 && h !== ADM.stroke.lh) { ADM.stroke.lh = h; admAnnex(h, true); }
 });
 __on(window, 'pointerup', () => { if (!ADM.drag) return; ADM.drag = false; admStrokeEnd(); if (mode === 'econ' && ecoTab === 'adm') ecoRender(); requestDraw(); });
@@ -267,13 +320,37 @@ function admAnnex(h, quiet) {
 {
   const row = $('ecoTab'); if (row && !row.querySelector('[data-t="adm"]')) { const b = document.createElement('button'); b.type = 'button'; b.dataset.t = 'adm'; b.textContent = 'การปกครอง'; row.insertBefore(b, row.querySelector('[data-t="cul"]')); }
   const er = ecoRender; ecoRender = function () {
-    if (ecoTab !== 'adm') return er();
+    if (ecoTab !== 'adm') { er(); admPaintRow(); return; }
     ecoTab = 'tune'; er(); ecoTab = 'adm'; if ($('ecocard').hidden) return;
     segPick('ecoTab', 't', ecoTab, t => { ecoTab = t; ecoRender(); requestDraw(); if (window.MME && MME.shell && MME.shell.reveal) MME.shell.reveal('ecocard'); });
     $('ecoHead').textContent = 'หน่วยการปกครอง';
-    $('ecoHint').textContent = editable ? 'คลิกบนแผนที่เพื่อเลือกหน่วยระดับที่ตั้งไว้ กด Shift ค้างแล้วคลิกหน่วยที่เล็กกว่าเพื่อผนวกเข้ากับหน่วยที่เลือก ถ้าเลือกรัฐไว้ หน่วยที่ผนวกย้ายดินแดนมาด้วย' : 'คลิกบนแผนที่เพื่อดูหน่วยการปกครอง';
-    $('ecobody').innerHTML = admHTML();
+    $('ecoHint').textContent = editable ? 'เลือกระดับและระบายจากชุมชนในแถวระบายเขตของ แล้วกดที่ชุมชนบนแผนที่และลากออกไป ที่ดินที่ลากผ่านเข้ากับหน่วยของชุมชนนั้น ชุมชนที่ยังไม่มีหน่วยจะได้หน่วยใหม่ชื่อตามชุมชน คลิกขวาที่ชุมชนแล้วลากเพื่อเอาออก เมื่อไม่ได้ระบาย คลิกบนแผนที่เพื่อเลือกหน่วย และกด Shift ค้างแล้วคลิกหน่วยที่เล็กกว่าเพื่อผนวก' : 'คลิกบนแผนที่เพื่อดูหน่วยการปกครอง';
+    $('ecobody').innerHTML = admHTML(); admPaintRow();
   };
+}
+// ---- the row that paints, pinned over the options as the states' row is ----
+{ const pr = $('ecoPaintRow'); if (pr && !$('admPaintRow')) { const r = document.createElement('div'); r.className = 'optrow admpaint'; r.id = 'admPaintRow'; r.hidden = true; pr.after(r); } }
+function admPaintRow() {
+  const row = $('admPaintRow'); if (!row) return;
+  const on = mode === 'econ' && ecoTab === 'adm' && editable && ECO.states.length > 0 && !$('ecocard').hidden; row.hidden = !on;
+  if (!on) return;
+  const NC = admNames(admCtx()), t = ADM.pt;
+  row.innerHTML = `<span class="lbl">ระบายเขตของ</span><div class="seg" id="admPT">${[0, 1, 2, 3].map(k => `<button type="button" data-pt="${k}" aria-pressed="${k === t}">${esc(NC[k])}</button>`).join('')}</div>`
+    + `<div class="seg" id="admPM">${[['', 'ไม่ระบาย'], ['paint', 'ระบายจากชุมชน'], ['erase', 'ลบเขต']].map(([k, n]) => `<button type="button" data-pm="${k}" aria-pressed="${k === ADM.pm}">${n}</button>`).join('')}</div>`
+    + brushSeg('admBn', ADM.bn);
+  box.classList.toggle('ecopaint', !!ADM.pm);
+}
+$('admPaintRow') && $('admPaintRow').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('button') : null; if (!b || !editable) return;
+  if (b.dataset.pt != null) { ADM.pt = +b.dataset.pt; ADM.lv = ADM.pt; ecoRender(); requestDraw(); return; }
+  if (b.dataset.bn) { ADM.bn = +b.dataset.bn; admPaintRow(); requestDraw(); return; }
+  if (b.dataset.pm != null) { ADM.pm = b.dataset.pm; ADM.pu = null; ecoRender(); requestDraw(); }
+});
+// a new unit of a tier, chosen at once for the brush
+function admNewUnit(t) {
+  if (![0, 1, 2].includes(t)) return; const NC = admNames(admCtx()), nu = { id: admNewId(), t, name: 'ใหม่', up: '', type: '', seat: '' };
+  admDo(() => { ECO.adm.push(nu); }); ADM.sel = nu.id; ADM.lv = t; ecoRender(); requestDraw();
+  flash(t === 0 ? `ตั้ง${NC[0]}ใหม่แล้ว กด Shift ค้างแล้วลากบนแผนที่เพื่อระบายที่ดินให้` : `ตั้ง${NC[t]}ใหม่แล้ว กด Shift ค้างแล้วคลิก${NC[t - 1]}บนแผนที่เพื่อรวมเข้ามา`);
 }
 // v0.20.0: who holds a duchy or a kingdom in fact: its counties, counted by the state each lies in (de jure, the title is the
 // land; de facto, the state with 51% of its counties holds it)
@@ -296,8 +373,7 @@ function admHTML() {
     // v0.23.0: the map's colours by tier, the lines of each tier on or off, and the brush
     + `<div class="admview"><div class="erow"><span class="lbl">ระบายสีตามระดับ</span><div class="seg" id="admFill">${[0, 1, 2, 3].map(t => `<button type="button" data-fl="${t}" aria-pressed="${t === ECO.admv.fill}">${esc(NC[t])}</button>`).join('')}</div></div>`
     + `<div class="erow"><span class="lbl">เส้นแบ่ง</span>${[0, 1, 2, 3].map(t => `<label><input type="checkbox" data-alv="${t}"${ECO.admv.line[t] ? ' checked' : ''}> ${esc(NC[t])}</label>`).join('')}<label><input type="checkbox" id="admShow"${BEL.view === 'adm' ? ' checked' : ''}> แสดงในทุกโหมด</label></div>`
-    + (editable ? `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="admBrush">${[['', 'ปิด'], ['paint', 'ระบายให้หน่วยที่เลือก'], ['erase', 'ลบออก']].map(([k, n]) => `<button type="button" data-br="${k}" aria-pressed="${k === ADM.brush}">${n}</button>`).join('')}</div><div class="seg" id="admBn">${[1, 2, 3, 4].map(n => `<button type="button" data-bn="${n}" aria-pressed="${n === ADM.bn}">${n}</button>`).join('')}</div></div>`
-      + (ADM.brush ? `<div class="tr w">${ADM.sel ? 'ลากบนแผนที่ ' + (ADM.sel.startsWith('S:') ? 'ที่ดินใต้แปรงเข้ากับรัฐที่เลือก' : (admById(ADM.sel) || {}).t === 0 ? 'ช่องใต้แปรงเข้ากับหน่วยที่เลือก' : 'หน่วยระดับรองใต้แปรงขึ้นกับหน่วยที่เลือก') + ' คลิกขวาลากเพื่อลบ' : 'เลือกหน่วยก่อน จากรายชื่อข้างล่างหรือคลิกบนแผนที่ตอนปิดแปรง'}</div>` : '') : '') + `</div>`
+    + `</div>`
     + (editable && ECO.states.length ? `<div class="btns" style="margin:4px 0 8px">${[0, 1, 2].map(t => `<button type="button" class="btn" data-aa="new" data-t="${t}">${window.MME_LANG === 'en' ? 'New ' + esc(NC[t]).toLowerCase() : 'ตั้ง' + esc(NC[t]) + 'ใหม่'}</button>`).join('')}</div>` : '');
   // the chosen unit
   if (ADM.sel && ADM.sel.startsWith('S:')) { const s = ECO.states.find(x => x.id === ADM.sel.slice(2)); if (s) h += `<div class="scard" style="padding:8px"><b>${esc(admNames(s)[3])} ${esc(s.name)}</b><div class="tr w">กด Shift ค้างแล้วคลิกบนแผนที่เพื่อผนวกหน่วยที่ใหญ่ที่สุดใต้ช่องนั้นพร้อมดินแดน</div><button type="button" class="btn" data-sopen="${s.id}">การ์ดของรัฐ</button>${admTitlesHTML(s, X)}</div>`; }
@@ -339,16 +415,13 @@ $('ecobody').addEventListener('click', e => {
   if (ecoTab !== 'adm') return;
   const lvb = e.target.closest ? e.target.closest('#admLv button') : null; if (lvb) { ADM.lv = +lvb.dataset.lv; ecoRender(); return; }
   const flb = e.target.closest ? e.target.closest('#admFill button') : null; if (flb) { ECO.admv.fill = +flb.dataset.fl; admSheetKey = ''; ecoChanged(false); ecoRender(); requestDraw(); return; }
-  const brb = e.target.closest ? e.target.closest('#admBrush button') : null; if (brb) { ADM.brush = brb.dataset.br; ecoRender(); return; }
-  const bnb = e.target.closest ? e.target.closest('#admBn button') : null; if (bnb) { ADM.bn = +bnb.dataset.bn; ecoRender(); return; }
   const go = e.target.closest ? e.target.closest('[data-adm]') : null; if (go) { e.preventDefault(); ADM.sel = go.dataset.adm; const u = admById(ADM.sel); if (u) { ADM.lv = u.t; admFocus(u); } ecoRender(); requestDraw(); return; }
   const cg = e.target.closest ? e.target.closest('[data-city]') : null; if (cg) { e.preventDefault(); const v = visibleCities().find(c => c.id === cg.dataset.city); if (v) { setMode('city'); selectCity(v.id); admFocusXY(v.x, v.y); } return; }
   const b = e.target.closest ? e.target.closest('[data-aa]') : null; if (!b) return; const a = b.dataset.aa;
   if (a === 'sel') { ADM.sel = 'S:' + b.dataset.s; ADM.lv = 3; ecoRender(); requestDraw(); return; }
   if (a === 'gost') { ecoTab = 'states'; ecoRender(); requestDraw(); return; }
   if (!editable) return; const u = admById(ADM.sel);
-  if (a === 'new') { const t = +b.dataset.t; if (![0, 1, 2].includes(t)) return; const NC = admNames(admCtx()), nu = { id: admNewId(), t, name: 'ใหม่', up: '', type: '', seat: '' }; admDo(() => { ECO.adm.push(nu); }); ADM.sel = nu.id; ADM.lv = t; ecoRender(); requestDraw();
-    flash(t === 0 ? `ตั้ง${NC[0]}ใหม่แล้ว กด Shift ค้างแล้วลากบนแผนที่เพื่อระบายที่ดินให้` : `ตั้ง${NC[t]}ใหม่แล้ว กด Shift ค้างแล้วคลิก${NC[t - 1]}บนแผนที่เพื่อรวมเข้ามา`); return; }
+  if (a === 'new') { admNewUnit(+b.dataset.t); return; }
   if (a === 'build') { const s = ECO.states.find(x => x.id === b.dataset.s); if (s) { let n = 0; admDo(() => { n = admBuild(s); }); flash(n ? `แบ่ง${s.name} เป็น ${n} ${admNames(s)[0]}แล้ว` : 'รัฐนี้ยังไม่มีดินแดนบนแผ่นดิน'); } }
   else if (a === 'free' && u) admDo(() => { u.up = ''; });
   else if (a === 'del' && u) { admDo(() => { const X = admIndex(), up = X.upOf(u); for (const k of X.kids.get(u.id) || []) X.by.get(k).up = up ? up.id : ''; if (u.t === 0) { for (let i = 0; i < N; i++) if (ECO.admc[i] === u.id) ECO.admc[i] = ''; } ECO.adm = ECO.adm.filter(x => x !== u); }); ADM.sel = null; ecoRender(); }
@@ -358,7 +431,7 @@ $('ecobody').addEventListener('click', e => {
 $('ecobody').addEventListener('change', e => {
   if (ecoTab !== 'adm') return; const el = e.target, u = admById(ADM.sel);
   if (el.dataset.alv != null) { ECO.admv.line[+el.dataset.alv] = el.checked; admSheetKey = ''; if (editable) ecoChanged(false); requestDraw(); return; }
-  if (el.id === 'admShow') { BEL.view = el.checked ? 'adm' : ''; const b = $('belBtn'); if (b) { b.textContent = BEL.view === 'adm' ? 'ชั้น: การปกครอง' : 'ชั้น: ปิด'; b.setAttribute('aria-pressed', String(!!BEL.view)); } requestDraw(); return; }
+  if (el.id === 'admShow') { BEL.view = el.checked ? 'adm' : ''; ADM.vt = null; mapModeRender(); requestDraw(); return; }
   if (!editable) return;
   if (el.dataset.af === 'col' && u) { admDo(() => { u.col = el.value; }); return; }
   if (el.dataset.an) { const v = el.value.trim().slice(0, 30); if (v) admDo(() => { ECO.admn[el.dataset.an] = v; }); return; }

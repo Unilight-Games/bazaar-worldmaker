@@ -266,6 +266,14 @@ aside .card h2 { position: relative; }
 .minitog.open { padding: 0 7px; line-height: 1.5; opacity: .75; }
 .minitog:hover { opacity: 1; }
 #mapbox.bare .minitog { display: none !important; }
+/* v0.23.1: the map modes, over the small map */
+.mapmodes { position: absolute; z-index: 5; right: 10px; bottom: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 6px; background: rgba(21, 23, 28, .82); box-shadow: 0 3px 10px rgba(0, 0, 0, .4); }
+.mapmodes .mmcap { font: 600 .68rem/1 var(--body); color: var(--muted, #9a948a); padding: 0 4px 0 3px; letter-spacing: .02em; }
+.mapmodes button { border: 1px solid transparent; background: transparent; color: var(--text); font: 500 .74rem/1.2 var(--body); padding: 3px 7px; border-radius: 4px; cursor: pointer; }
+.mapmodes button:hover, .mapmodes button:focus-visible { border-color: var(--line); outline: none; }
+.mapmodes button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
+.mapmodes.bytab button[aria-pressed="true"] { border-style: dashed; }
+#mapbox.bare .mapmodes { display: none !important; }
 /* v0.21.0: the keys of the tool in hand, on the map */
 .keyhint { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); bottom: 54px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; max-width: min(92%, 760px); background: rgba(20, 21, 26, .9); border: 1px solid rgba(207, 169, 94, .5); border-radius: 7px; padding: 4px 10px; font-size: .8rem; color: var(--text); pointer-events: none; box-shadow: 0 3px 10px rgba(0, 0, 0, .4); }
 .keyhint[hidden] { display: none; }

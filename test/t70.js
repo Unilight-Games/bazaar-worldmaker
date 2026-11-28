@@ -1,4 +1,4 @@
-// v0.20.0: government as Crusader Kings III has it, with two things from Victoria 3. Dividing a state seats counties at the
+// v0.20.0: government in tiers, with how fully land is folded in. Dividing a state seats counties at the
 // greater communities, the smaller ones are its baronies; a duchy names the state that holds 51% of its counties; a state
 // lists the titles it holds; new titles can be set up and filled by hand; a county can be left unincorporated or made a
 // colony, and pays less for it. Old stock names become the new ones. Gresland, in the test browser's own copy.
