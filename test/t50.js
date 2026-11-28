@@ -1,5 +1,5 @@
 // v0.19.0 batch 1: features from points, waterfall and rift valley, the ground look, special zones, notes and the world's page,
-// the two-second peek, the ruler, the journey planner, cutting a part out as a new map, and the pinned brushes
+// the one-second peek (two seconds before v0.23.1), the ruler, the journey planner, cutting a part out as a new map, and the pinned brushes
 const { chromium } = require('playwright');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
@@ -59,10 +59,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 
   // ---- the peek ----
   await p.click('#modes button[data-mode="view"]'); await p.waitForTimeout(300);
-  await p.mouse.move(city.q[0] + 2, city.q[1] + 1); await p.mouse.move(city.q[0], city.q[1]); await p.waitForTimeout(900);
+  await p.mouse.move(city.q[0] + 2, city.q[1] + 1); await p.mouse.move(city.q[0], city.q[1]); await p.waitForTimeout(450);
   ok(await p.isVisible('.peekring') && !(await p.isVisible('.peek')), 'a ring fills while the pointer rests');
-  await p.waitForTimeout(1500);
-  ok(await p.isVisible('.peek'), 'after two seconds the peek shows ' + (await p.textContent('.peek')).slice(0, 40));
+  await p.waitForTimeout(900);
+  ok(await p.isVisible('.peek'), 'after a second the peek shows ' + (await p.textContent('.peek')).slice(0, 40));
   await p.mouse.move(city.q[0] + 300, city.q[1] + 100); await p.waitForTimeout(200); ok(!(await p.isVisible('.peek')), 'and goes when the pointer leaves');
 
   // ---- the ruler ----

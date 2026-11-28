@@ -49,6 +49,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   { const [x, y] = await scr(ca); await p.mouse.move(x, y); await p.waitForTimeout(200); }
   r = await T(() => MME.shell.cur.rt.test.reach()); ok(r && r.n === 2, 'over a community the brush shows its reach', JSON.stringify(r));
   await sdrag(ca, 60, 0);
+  ok((await mm()).fillNow === 0, 'while painting counties the map is coloured by counties, whatever tier it is set to show', (await mm()).fillNow);
   let A = await T(() => MME.shell.cur.rt.test.adm()); let k1 = A.units.find(u => u.t === 0 && u.seat === ca.id);
   ok(k1 && k1.name === ca.name && k1.hexes >= 5 && (await st()).undo === u0 + 1, 'from a community with no county, the drag makes its county, named for it and seated in it, and paints its land, one step back', JSON.stringify(k1 && [k1.name, k1.hexes]));
   const h1 = k1.hexes; await sdrag(ca, 0, 50);
@@ -57,6 +58,9 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   A = await T(() => MME.shell.cur.rt.test.adm()); const k2 = A.units.find(u => u.t === 0 && u.seat === cb.id); ok(k2 && k2.hexes >= 3, 'another community gets its own county', k2 && k2.name);
   // a duchy, from the first community: made over its county; then carried over the second county and over empty land
   await T(() => document.querySelector('#admPT button[data-pt="1"]').click()); await p.waitForTimeout(200);
+  ok((await mm()).fillNow === 1, 'painting duchies, the colours follow the duchies');
+  { const [x, y] = await scr(cb); await p.mouse.move(x, y); await p.waitForTimeout(250); }
+  r = await T(() => MME.shell.cur.rt.test.reach()); ok(r && r.cells >= (await T(id => MME.shell.cur.rt.test.adm().units.find(u => u.id === id).hexes, k2.id)), 'the reach of a duchy brush shows the whole county it would take', JSON.stringify(r));
   const [ax, ay] = await scr(ca), [bx, by] = await scr(cb);
   await sdrag(ca, bx - ax, by - ay); await sdrag(ca, 0, -70);
   A = await T(() => MME.shell.cur.rt.test.adm()); const U = id => A.units.find(u => u.id === id), d1 = A.units.find(u => u.t === 1 && u.seat === ca.id);
@@ -73,6 +77,21 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   // the state, from the same row
   await T(() => document.querySelector('#admPM button[data-pm=""]').click()); await p.waitForTimeout(200);
   ok((await mm()).pm === '' && await T(() => !document.getElementById('mapbox').classList.contains('ecopaint')), 'no paint puts the brush down');
+  ok((await mm()).fillNow === (await mm()).fill, 'and the map goes back to the tier it is set to show');
+  // ---- 2b. the owner's ruling of 29 Nov: a state's border that takes in a unit takes it whole ----
+  const cnt = id => T(id => { const d = MME.shell.cur.rt.test.eco(), hs = (d.admc || {})[id] || [], z = {}; for (const i of hs) z[d.cells[i]] = (z[d.cells[i]] || 0) + 1; return { n: hs.length, z }; }, id);
+  let K = await cnt(k1.id); ok(K.n > 1 && K.z.A === K.n, 'the county lies in the west', JSON.stringify(K));
+  await p.click('#ecoTab button[data-t="states"]'); await p.waitForTimeout(500);
+  await T(() => { document.querySelector('#ecoPaintSeg button[data-p="B"]').click(); }); await p.waitForTimeout(200); await T(() => document.querySelector('#ecoBrush button[data-n="1"]').click()); await p.waitForTimeout(200);
+  // a hex of the county's own, on its edge with nothing else of it under a one-hex brush
+  const hx = await T(id => { const t = MME.shell.cur.rt.test, hs = (t.eco().admc || {})[id]; const [x, y] = t.hexC(hs[0]); return t.mapXY(x, y); }, k1.id);
+  { const [x, y] = hx; await p.mouse.move(x, y); await p.waitForTimeout(250); }
+  r = await T(() => MME.shell.cur.rt.test.reach()); ok(r && r.n === 1 && r.cells >= K.n, 'the state brush shows the whole county it would take', JSON.stringify(r));
+  { await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(800); }
+  K = await cnt(k1.id); ok(K.z.B === K.n, 'one hex of the east\'s brush on the county takes all of it into the east', JSON.stringify(K));
+  await p.keyboard.press('Control+z'); await p.waitForTimeout(800);
+  K = await cnt(k1.id); ok(K.z.A === K.n, 'and one undo gives it all back', JSON.stringify(K));
+  await T(() => { document.querySelector('#ecoPaintSeg button[data-p=""]').click(); }); await p.waitForTimeout(200);
   // ---- 3. map modes on the map ----
   ok(await T(() => document.querySelectorAll('#mapModes button[data-mm]').length === 7), 'seven map modes sit on the map');
   await p.click('#modes button[data-mode="view"]'); await p.waitForTimeout(400);

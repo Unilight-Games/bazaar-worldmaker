@@ -379,7 +379,8 @@ drawUnderNames = drawBorders;                       // the borders go under the 
 let ecoTab = 'goods', ecoSel = null, ecoPaint = null, ecoBrushN = 2, ecoPainting = false, ecoPainted = false, ecoStroke = {};
 function ecoPaintAt(e) {
   const [mx, my] = toMap(e.clientX, e.clientY), ids = brushPath(ecoStroke, mx, my, ecoBrushN); if (!ids.length) return; let any = false; for (const i of ids) if (ECO.cells[i] !== ecoPaint) { ECO.cells[i] = ecoPaint; ecoPainted = true; any = true; }
-  if (any) { ecoStamp++; requestDrawHexes(ids, mx, my, ecoBrushN); }
+  const more = admWholeCounty(ids, ecoPaint); if (more) { ecoPainted = true; any = true; }   // v0.23.1: a county the brush touches goes whole (29u)
+  if (any) { ecoStamp++; if (more) requestDraw(); else requestDrawHexes(ids, mx, my, ecoBrushN); }
 }
 box.addEventListener('pointerdown', e => {
   if (mode !== 'econ' || ecoTab !== 'states' || ecoPaint == null || !editable || e.button !== 0 || spaceDown || e.target !== cv) return;

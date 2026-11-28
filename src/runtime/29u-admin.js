@@ -167,7 +167,10 @@ let admCv = null, admSheetKey = '', admMidKey = '';
 const admMid = new Map();
 const admShown = () => (mode === 'econ' && ecoTab === 'adm') || BEL.view === 'adm';
 // the tier the colours show: the map's own setting, or, outside the government tab, the map mode this viewer chose (v0.23.1)
-const admFillNow = () => (mode === 'econ' && ecoTab === 'adm') || ADM.vt == null ? ECO.admv.fill : ADM.vt;
+// v0.23.1 (the owner, 29 Nov 2026: while painting, the map's colours did not match the units being painted): while the brush is
+// in hand the colours and the borders follow the tier being painted, and go back to the map's own setting when it is put down
+const admPaintTier = () => mode === 'econ' && ecoTab === 'adm' && editable && ADM.pm ? ADM.pt : -1;
+const admFillNow = () => (mode === 'econ' && ecoTab === 'adm') ? (admPaintTier() >= 0 ? admPaintTier() : ECO.admv.fill) : ADM.vt == null ? ECO.admv.fill : ADM.vt;
 // each unit's colour: its own, or its state's hue turned by its place among the units of its tier in that state
 function admHue(hex) { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; }
 function admColours(X) {
@@ -177,7 +180,7 @@ function admColours(X) {
   return out;
 }
 function admSheet() {
-  const key = ADM.stamp + '|' + ecoStampAdm() + '|' + JSON.stringify(ECO.admv) + '|' + admFillNow() + '|' + ECO.states.map(s => s.color).join(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
+  const key = ADM.stamp + '|' + ecoStampAdm() + '|' + JSON.stringify(ECO.admv) + '|' + admFillNow() + '|' + admPaintTier() + '|' + ECO.states.map(s => s.color).join(); if (key === admSheetKey && admCv) return admCv; admSheetKey = key;
   if (!admCv) { admCv = document.createElement('canvas'); admCv.width = Math.max(1, Math.ceil(G.w / (2 * SHK))); admCv.height = Math.max(1, Math.ceil(G.h / (2 * SHK))); }
   const c = admCv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, admCv.width, admCv.height); c.setTransform(0.5 / SHK, 0, 0, 0.5 / SHK, 0, 0);
   const X = admIndex(), top = new Array(N).fill(''), mid = new Array(N).fill('');
@@ -195,10 +198,11 @@ function admSheet() {
     const by = new Map(); for (let i = 0; i < N; i++) { if (!ECO.admc[i]) continue; const ch = admChain(i); let u = ch[ft], pale = false; if (!u) { for (let t = ft - 1; t >= 0 && !u; t--) u = ch[t]; pale = true; } if (!u) continue; const k = u.id + (pale ? '~' : ''); (by.get(k) || by.set(k, []).get(k)).push(i); }
     for (const [k, hs] of by) { const id = k.replace('~', ''); c.beginPath(); for (const i of hs) hexPath(c, i, 1.03); c.globalAlpha = k.endsWith('~') ? 0.22 : 0.5; c.fillStyle = cols.get(id) || '#888'; c.fill(); c.globalAlpha = 1; }
   }
-  if (V.line[0]) edge(ECO.admc, 0.8, 'rgba(30,28,26,.6)', [2, 2]);
-  if (V.line[1]) edge(mid, 1.6, 'rgba(30,28,26,.85)');
-  if (V.line[2]) edge(top, 3, 'rgba(20,18,16,.92)');
-  if (V.line[3]) { const sa = ECO.cells.map((z, i) => z && z !== '.' && !isW(eff(i)) ? z : ''); edge(sa, 4.2, 'rgba(10,8,6,.95)'); }
+  const pt = admPaintTier(), ln = t => V.line[t] || pt === t;
+  if (ln(0)) edge(ECO.admc, pt === 0 ? 1.4 : 0.8, 'rgba(30,28,26,.75)', pt === 0 ? null : [2, 2]);
+  if (ln(1)) edge(mid, 1.6, 'rgba(30,28,26,.85)');
+  if (ln(2)) edge(top, 3, 'rgba(20,18,16,.92)');
+  if (ln(3)) { const sa = ECO.cells.map((z, i) => z && z !== '.' && !isW(eff(i)) ? z : ''); edge(sa, 4.2, 'rgba(10,8,6,.95)'); }
   return admCv;
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !admShown() || (!ECO.adm.length && admFillNow() !== 3)) return; const s = admSheet(); c.drawImage(s, 0, 0, s.width * 2 * SHK, s.height * 2 * SHK); }; }
@@ -235,11 +239,11 @@ function admBrushAt(ids, erase, tgt, tier) {
   if (tgt === '.') {
     for (const i of ids) {
       if (isW(eff(i))) continue;
-      if (tier === 3) { if (ECO.cells[i] !== '.') { ECO.cells[i] = '.'; any = true; } }
+      if (tier === 3) { if (ECO.cells[i] !== '.') { ECO.cells[i] = '.'; any = true; } if (admWholeCounty([i], '.')) any = true; }
       else if (tier === 0) { if (ECO.admc[i]) { ECO.admc[i] = ''; any = true; } }
       else { const x = holderAt(i, tier); if (x && x.up) { x.up = ''; any = true; ADM.stamp++; ADM.idx = null; } }
     }
-  } else if (tgt.startsWith('S:')) { const sid = tgt.slice(2); for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.cells[i] === sid ? '.' : ECO.cells[i]) : sid; if (ECO.cells[i] !== z) { ECO.cells[i] = z; any = true; } } }
+  } else if (tgt.startsWith('S:')) { const sid = tgt.slice(2), mine = erase ? ids.filter(i => ECO.cells[i] === sid) : ids; for (const i of mine) { if (isW(eff(i))) continue; const z = erase ? '.' : sid; if (ECO.cells[i] !== z) { ECO.cells[i] = z; any = true; } } if (admWholeCounty(mine.filter(i => !isW(eff(i))), erase ? '.' : sid)) any = true; }
   else {
     const P = admById(tgt); if (!P) return;
     if (P.t === 0) for (const i of ids) { if (isW(eff(i))) continue; const z = erase ? (ECO.admc[i] === P.id ? '' : ECO.admc[i]) : P.id; if (ECO.admc[i] !== z) { ECO.admc[i] = z; any = true; } }
@@ -262,6 +266,26 @@ function admFreshName(P) { const base = P.name || admTier(P); let k = 1; while (
 // a press on a community takes the unit of that tier it lies in, or makes it (named for the community, seated in it, with the
 // county under it made too when the community has none), and the drag carries that unit's land out from there.
 const admPainting = () => mode === 'econ' && ecoTab === 'adm' && editable && !!ADM.pm;
+// v0.23.1 (the owner, 29 Nov 2026): when a state's border takes in a unit of government, the whole unit becomes the state's land at
+// once. A county is the smallest unit, so a state's brush that touches a county takes all of it, and one that clears a county's
+// land clears all of it; a county is never split between states. Each county's hexes, kept until the counties change
+let admCH = { a: null, k: -1, m: null };
+function admCountyHexes() {
+  if (admCH.a === ECO.admc && admCH.k === ADM.stamp && admCH.m) return admCH.m;
+  const m = new Map(); for (let i = 0; i < N; i++) { const id = ECO.admc[i]; if (id) (m.get(id) || m.set(id, []).get(id)).push(i); }
+  admCH = { a: ECO.admc, k: ADM.stamp, m }; return m;
+}
+function admWholeCounty(ids, z) {                     // z: a state's id, or '.' for no state; gives back how many more hexes changed
+  if (!ECO.adm.length || !ids.length) return 0; const M = admCountyHexes(), done = new Set(); let n = 0;
+  for (const i of ids) { const id = ECO.admc[i]; if (!id || done.has(id)) continue; done.add(id); for (const j of M.get(id) || []) if (ECO.cells[j] !== z) { ECO.cells[j] = z; n++; } }
+  return n;
+}
+// the hexes a state's brush would change: those under it and every county it touches
+function admReachState(cells) {
+  if (!ECO.adm.length) return cells; const M = admCountyHexes(), seen = new Set(cells), done = new Set();
+  for (const i of cells.slice()) { const id = ECO.admc[i]; if (!id || done.has(id)) continue; done.add(id); for (const j of M.get(id) || []) if (!seen.has(j)) { seen.add(j); cells.push(j); } }
+  return cells;
+}
 function admCityAt(mx, my) {
   const h = hexAt(mx, my); if (h < 0) return null; let best = null, bd = Infinity; const lim = Math.max(R * 0.8, 9 / view.s);
   for (const c of visibleCities()) { const d = Math.hypot(c.x - mx, c.y - my); if ((d < lim || hexAt(c.x, c.y) === h) && d < bd) { bd = d; best = c; } }
@@ -289,7 +313,7 @@ box.addEventListener('pointerdown', e => {
       erase = e.button === 2; admStrokeStart(); tgt = admUnitFrom(c, ADM.pt, !erase); if (!tgt) { admStrokeEnd(); return; }
       ADM.pu = tgt; ADM.sel = tgt; ADM.lv = ADM.pt;
     } else admStrokeStart();
-    ADM.drag = { k: 'brush', erase, tgt, tier: ADM.pt }; const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, erase, tgt, ADM.pt); requestDrawHexes(ids, mx, my, ADM.bn); return;
+    ADM.drag = { k: 'brush', erase, tgt, tier: ADM.pt }; const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, erase, tgt, ADM.pt); requestDraw(); return;
   }
   if (e.button !== 0) return;
   if (e.shiftKey && editable) { admStrokeStart(); ADM.drag = { k: 'annex' }; admAnnex(h); return; }
@@ -299,7 +323,7 @@ box.addEventListener('contextmenu', e => { if (admPainting()) e.preventDefault()
 __on(window, 'pointermove', e => {
   if (!ADM.drag) return; if (!(e.buttons & 3)) { ADM.drag = false; admStrokeEnd(); return; }
   const [mx, my] = toMap(e.clientX, e.clientY);
-  if (ADM.drag.k === 'brush') { const ids = brushPath(ADM.stroke, mx, my, ADM.bn); admBrushAt(ids, ADM.drag.erase, ADM.drag.tgt, ADM.drag.tier); requestDrawHexes(ids, mx, my, ADM.bn); return; }
+  if (ADM.drag.k === 'brush') { const ids = brushPath(ADM.stroke, mx, my, ADM.bn), n0 = ADM.stroke.n; admBrushAt(ids, ADM.drag.erase, ADM.drag.tgt, ADM.drag.tier); if (ADM.drag.tier === 0 || ADM.drag.tier === 3) requestDrawHexes(ids, mx, my, ADM.bn); else if (ADM.stroke.n !== n0) requestDraw(); else requestDrawHexes(ids, mx, my, ADM.bn); return; }
   const h = hexAt(mx, my); if (h >= 0 && h !== ADM.stroke.lh) { ADM.stroke.lh = h; admAnnex(h, true); }
 });
 __on(window, 'pointerup', () => { if (!ADM.drag) return; ADM.drag = false; admStrokeEnd(); if (mode === 'econ' && ecoTab === 'adm') ecoRender(); requestDraw(); });
@@ -371,7 +395,8 @@ function admHTML() {
   const X = admIndex(), dis = editable ? '' : ' disabled', lv = ADM.lv, NC = admNames(admCtx());
   let h = `<div class="erow"><span class="lbl">คลิกเลือกระดับ</span><div class="seg" id="admLv">${[0, 1, 2, 3].map(t => `<button type="button" data-lv="${t}" aria-pressed="${t === lv}">${esc(NC[t])}</button>`).join('')}</div></div>`
     // v0.23.0: the map's colours by tier, the lines of each tier on or off, and the brush
-    + `<div class="admview"><div class="erow"><span class="lbl">ระบายสีตามระดับ</span><div class="seg" id="admFill">${[0, 1, 2, 3].map(t => `<button type="button" data-fl="${t}" aria-pressed="${t === ECO.admv.fill}">${esc(NC[t])}</button>`).join('')}</div></div>`
+    + `<div class="admview"><div class="erow"><span class="lbl">ระบายสีตามระดับ</span><div class="seg" id="admFill">${[0, 1, 2, 3].map(t => `<button type="button" data-fl="${t}" aria-pressed="${t === admFillNow()}">${esc(NC[t])}</button>`).join('')}</div></div>`
+    + (admPaintTier() >= 0 ? `<div class="tr w">ระหว่างระบาย แผนที่ลงสีและขีดเส้นแบ่งตามระดับที่กำลังระบาย กดไม่ระบายเพื่อกลับไปใช้ระดับที่ตั้งไว้</div>` : '')
     + `<div class="erow"><span class="lbl">เส้นแบ่ง</span>${[0, 1, 2, 3].map(t => `<label><input type="checkbox" data-alv="${t}"${ECO.admv.line[t] ? ' checked' : ''}> ${esc(NC[t])}</label>`).join('')}<label><input type="checkbox" id="admShow"${BEL.view === 'adm' ? ' checked' : ''}> แสดงในทุกโหมด</label></div>`
     + `</div>`
     + (editable && ECO.states.length ? `<div class="btns" style="margin:4px 0 8px">${[0, 1, 2].map(t => `<button type="button" class="btn" data-aa="new" data-t="${t}">${window.MME_LANG === 'en' ? 'New ' + esc(NC[t]).toLowerCase() : 'ตั้ง' + esc(NC[t]) + 'ใหม่'}</button>`).join('')}</div>` : '');

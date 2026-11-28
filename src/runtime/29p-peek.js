@@ -1,8 +1,8 @@
-// ---------- the peek: a short card where the pointer rests two seconds (v0.19.0) ----------
+// ---------- the peek: a short card where the pointer rests a moment (v0.19.0; one second since v0.23.1) ----------
 // The owner asked for a box of brief facts about a community or a special feature when the pointer rests on it for two seconds,
 // with a small ring that fills while the two seconds run, so it is plain the box is coming. It also answers for the special zones.
 // Moving off the thing, pressing, or leaving the map ends it. The hover card in the corner stays as it was.
-const PEEK_MS = 2000;
+const PEEK_MS = 1000;   // v0.23.1: one second is enough (the owner, 29 Nov 2026); it was two
 const peekEl = document.createElement('div'); peekEl.className = 'peek'; peekEl.hidden = true; $('mapbox').appendChild(peekEl);
 const ringEl = document.createElement('div'); ringEl.className = 'peekring'; ringEl.hidden = true; $('mapbox').appendChild(ringEl);
 let PK = { key: '', t0: 0, x: 0, y: 0, raf: 0, shown: false };

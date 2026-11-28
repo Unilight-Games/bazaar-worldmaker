@@ -31,7 +31,7 @@ function mapModeSet(k, quiet) {
 function mapModeStep(d) { const L = mapModeList().map(x => x[0]), i = L.indexOf(mapModeNow()); const k = L[(i + d + L.length) % L.length]; mapModeSet(k, true); flash('มุมมอง: ' + mapModeList().find(x => x[0] === k)[1]); }
 function mapModeRender() {
   // a tab that colours the map in its own right (the government, culture, faith) is what the row shows while it is open
-  const tab = mode === 'econ' && (ecoTab === 'adm' || ecoTab === 'cul' || ecoTab === 'rel') ? (ecoTab === 'adm' ? (ECO.admv.fill === 3 ? 'st' : 'a' + ECO.admv.fill) : ecoTab) : null;
+  const tab = mode === 'econ' && (ecoTab === 'adm' || ecoTab === 'cul' || ecoTab === 'rel') ? (ecoTab === 'adm' ? (admFillNow() === 3 ? 'st' : 'a' + admFillNow()) : ecoTab) : null;
   // on a narrow map (a phone) the row folds to one button that steps through the modes, as L does
   const L = mapModeList(), now = tab || mapModeNow(), small = box.clientWidth < 560, key = now + '|' + !!tab + '|' + small + '|' + L.map(x => x[1]).join(); if (key === mmKey) return; mmKey = key; mmEl.classList.toggle('bytab', !!tab);
   if (small) { const c = L.find(x => x[0] === now) || L[0]; mmEl.innerHTML = `<button type="button" data-mmstep="1" aria-pressed="${!!now}" title="กดเพื่อเปลี่ยนมุมมอง (L)">มุมมอง: ${esc(c[1])}</button>`; return; }

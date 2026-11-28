@@ -24,6 +24,14 @@ function reachNow() {
   if (!n) return null;
   const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
   const cells = []; for (const i of brush(h, n)) if (!land || !isW(eff(i))) cells.push(i);
+  // v0.23.1: a state's brush takes every county it touches, whole
+  if ((mode === 'econ' && ecoTab === 'states' && ecoPaint != null) || (admPainting() && ADM.pt === 3)) { admReachState(cells); return { h, n, tint, cells, all: cells.length }; }
+  // v0.23.1: a duchy or a kingdom takes whole units: the reach shows all of each unit the brush would carry over
+  if (admPainting() && ADM.pm !== 'erase' && (ADM.pt === 1 || ADM.pt === 2)) {
+    const X = admIndex(), seen = new Set(cells), more = new Set();
+    for (const i of cells) { const ch = admChain(i); let x = null; for (let t = ADM.pt - 1; t >= 0 && !x; t--) x = ch[t]; if (x && !more.has(x.id)) { more.add(x.id); for (const j of X.hexes.get(x.id) || []) if (!seen.has(j)) { seen.add(j); cells.push(j); } } }
+    return { h, n, tint, cells, all: cells.length };
+  }
   return { h, n, tint, cells, all: brush(h, n).length };
 }
 const __drawReach = draw;

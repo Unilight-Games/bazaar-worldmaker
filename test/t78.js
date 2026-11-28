@@ -51,7 +51,7 @@ const two = (gA, extraA) => ({ fn: ([gA, extraA]) => { const t = MME.shell.cur.r
   ok(/ห้ามกินหมู/.test(f2) && !/ไวน์องุ่น|เบียร์และเอล|หมูย่าง/.test(f2), 'a faith that forbids pork and wine strikes them off the table', f2.slice(0, 160));
   // health: levels spread across the map, a lifespan of the old world; a culture that eats raw catches flukes where it eats freshwater fish (v0.23.0)
   const h0 = await T(() => MME.shell.cur.rt.test.health()), lvs = new Set(h0.c.map(c => c.lv)), life = h0.c.reduce((a, c) => a + c.life, 0) / h0.c.length;
-  ok(h0.c.length > 50 && lvs.size >= 3 && life > 35 && life < 60, 'health spreads over three levels or more, lifespans of the old world', [...lvs].join(',') + ' life ' + life.toFixed(1));
+  ok(h0.c.length > 50 && lvs.size >= 3 && life > 40 && life < 85 && h0.c.every(c => c.life >= 22 && c.life <= 100), 'health spreads over three levels or more; lifespans run from 22 to at most 100 years (v0.23.1)', [...lvs].join(',') + ' life ' + life.toFixed(1));
   await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.cul = [{ id: 'c1', name: 'วัฒนธรรมทดสอบ', col: '#777777', tr: ['rawfood', 'bugeater'] }]; d.culc = { c1: [...Array(t.grid().N).keys()] }; t.ecoSet(d); }); await p.waitForTimeout(8000);
   const h1 = await T(() => MME.shell.cur.rt.test.health()), fl = h1.c.filter(c => c.parts.some(x => /พยาธิใบไม้ตับ/.test(x[0])));
   ok(fl.length > 0, 'eating raw brings liver flukes where there are freshwater fish', fl.length);

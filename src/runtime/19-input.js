@@ -1,17 +1,36 @@
 // ---------- pointer, touch and keys ----------
 const toMap = (ex, ey) => { const r = cv.getBoundingClientRect(); return [(ex - r.left - view.x) / view.s, (ey - r.top - view.y) / view.s]; };
+// v0.23.1 (the owner, 29 Nov 2026: zooming still did not follow the mouse, and did not feel natural). Two causes. The view held
+// the map's edges hard to the window's, and kept a map smaller than the window in its middle, so near an edge, and at every
+// zoom where the map was smaller than the window one way, the map slid away from under the pointer. And each notch of the
+// wheel was one fixed jump, however small the turn, which a touchpad sends dozens of. Now the map may go until its edge reaches
+// the middle of the window, so the point under the pointer stays under it; only when zoomed all the way out does it sit in the
+// middle as before. And the wheel's turn is measured: a mouse notch is about a sixth, a touchpad's small strokes small steps, a
+// pinch faster; the steps glide over a few frames toward where the wheel has taken the zoom, the pointer's point held throughout.
+const zoomMax = () => Math.max(fitS * 6, SHK > 1 ? 2.5 : 0);   // v0.21.0: the largest maps zoom in as close as a large one
 function clampView() {
   const pl = padL(), w = box.clientWidth - padR() - pl, h = boxH();
-  view.s = Math.max(fitS, Math.min(Math.max(fitS * 6, SHK > 1 ? 2.5 : 0), view.s));   // v0.21.0: the largest maps zoom in as close as a large one
-  const mw = G.w * view.s, mh = G.h * view.s;      // a map smaller than the room left by the panels sits in its middle; a larger one may be dragged until its edge shows
-  view.x = mw <= w + 0.5 ? pl + (w - mw) / 2 : Math.min(pl, Math.max(pl + w - mw, view.x));
-  view.y = mh <= h + 0.5 ? (h - mh) / 2 : Math.min(0, Math.max(h - mh, view.y));
+  view.s = Math.max(fitS, Math.min(zoomMax(), view.s));
+  const mw = G.w * view.s, mh = G.h * view.s, out = view.s <= fitS * 1.0005;
+  // all the way out: the map sits in the middle of the room the panels leave. Closer: it may move until its edge is mid-window
+  const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  if (out && mw <= w + 0.5) view.x = pl + (w - mw) / 2; else view.x = lim(view.x, Math.min(pl + w / 2 - mw, pl + w - mw), Math.max(pl + w / 2, pl));
+  if (out && mh <= h + 0.5) view.y = (h - mh) / 2; else view.y = lim(view.y, Math.min(h / 2 - mh, h - mh), Math.max(h / 2, 0));
 }
-// v0.23.0: the point under the pointer stays put (the owner, 28 Nov 2026: zooming did not follow the mouse). The anchor is
-// taken from the view before the scale is clamped; clamping the scale first had already moved the map to keep its edge in
-// the room, so the first step in or out slid it by a hex or more.
-function zoomAt(f, sx, sy) { const s0 = view.s, x0 = view.x, y0 = view.y; view.s *= f; clampView(); const k = view.s / s0; view.x = sx - (sx - x0) * k; view.y = sy - (sy - y0) * k; clampView(); requestDraw(); }
-cv.addEventListener('wheel', e => { e.preventDefault(); wheelUntil = performance.now() + 160; setTimeout(requestDraw, 180); const r = cv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.18 : 1 / 1.18, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+function zoomAt(f, sx, sy) { const s0 = view.s, x0 = view.x, y0 = view.y; view.s = Math.max(fitS, Math.min(zoomMax(), view.s * f)); const k = view.s / s0; view.x = sx - (sx - x0) * k; view.y = sy - (sy - y0) * k; clampView(); requestDraw(); }
+const ZM = { f: 1, sx: 0, sy: 0, raf: 0 };
+function zoomGlide() {
+  ZM.raf = 0; const l = Math.log(ZM.f); if (Math.abs(l) < 0.0015) { if (ZM.f !== 1) zoomAt(ZM.f, ZM.sx, ZM.sy); ZM.f = 1; return; }
+  const step = Math.exp(l * 0.38); ZM.f /= step; wheelUntil = performance.now() + 160; zoomAt(step, ZM.sx, ZM.sy); setTimeout(requestDraw, 180);
+  ZM.raf = requestAnimationFrame(zoomGlide);
+}
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); wheelUntil = performance.now() + 160; setTimeout(requestDraw, 180); const r = cv.getBoundingClientRect();
+  let dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1); dy = Math.max(-240, Math.min(240, dy));
+  const want = view.s * ZM.f * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0016));   // a pinch on a touchpad comes as the wheel with Ctrl held
+  ZM.f = Math.max(fitS, Math.min(zoomMax(), want)) / view.s; ZM.sx = e.clientX - r.left; ZM.sy = e.clientY - r.top;
+  if (!ZM.raf) ZM.raf = requestAnimationFrame(zoomGlide);
+}, { passive: false });
 $('zin').onclick = () => zoomAt(1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zout').onclick = () => zoomAt(1 / 1.4, padL() + (box.clientWidth - padR() - padL()) / 2, cv.clientHeight / 2);
 $('zfit').onclick = () => fit();

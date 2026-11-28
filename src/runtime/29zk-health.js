@@ -20,8 +20,17 @@
 //             scarce, raw meat and offal keep the vitamins that cooking loses (+4). The cold without greens and without raw
 //             food brings scurvy (−3)
 // Its level, by bands: dire under 35, poor under 50, fair under 65, good under 80, excellent above. How long people live follows
-// (22 years and 0.4 for each point), and the chance of a plague the other way. Health lifts or lowers well-being (to ±3), and
+// (hLife below, since v0.23.1; it was 22 years and 0.4 for each point), and the chance of a plague the other way. Health lifts or lowers well-being (to ±3), and
 // prosperity counts it (29zg). Every number is Claude's.
+// v0.23.1 (the owner, 29 Nov 2026: people should live longer, a hundred years at most): how long people live on average runs from
+// 22 years at no health to 100 at full health, slowly where health is poor and faster as it gets good: 48 points (where every
+// community starts) give about 48 years, 65 about 63, 80 about 78, 100 a hundred. All three numbers are in the Numbers tab.
+Object.assign(ETUNE, {
+  lifeMin: [22, 15, 60, 1, 'อายุขัยเฉลี่ยเมื่อสุขภาพต่ำสุด (ปี)', 'สุขภาพและอายุขัย'],
+  lifeMax: [100, 40, 130, 1, 'อายุขัยเฉลี่ยเมื่อสุขภาพเต็มร้อย (ปี)', 'สุขภาพและอายุขัย'],
+  lifeCurve: [1.5, 0.5, 3, 0.1, 'ความโค้งของอายุขัย: 1 คืออายุขัยเพิ่มเท่ากันทุกคะแนน มากกว่า 1 คือขึ้นช้าตอนสุขภาพแย่และเร่งขึ้นตอนสุขภาพดี', 'สุขภาพและอายุขัย'],
+});
+const hLife = s => { const lo = TU('lifeMin'), hi = Math.max(lo, TU('lifeMax')); return Math.round(lo + (hi - lo) * Math.pow(clamp(s, 0, 100) / 100, TU('lifeCurve'))); };
 const HLV = [
   ['ทรุดโทรม', '#a8402e', 'โรคชุกชุม คนตายเร็ว เด็กรอดน้อย'],
   ['ย่ำแย่', '#c8803c', 'เจ็บป่วยบ่อย โรคระบาดมาเป็นระยะ'],
@@ -85,7 +94,7 @@ function healthOf(r, k) {
     if (cold && greens < 0.3) add('วิตามินจากเนื้อและเครื่องในดิบในแดนไร้ผัก', 4);
   } else if (cold && greens < 0.3 && f) add('ขาดผักผลไม้ในแดนหนาว (โรคลักปิดลักเปิด)', -3);
   s = clamp(s, 0, 100); const lv = s < 35 ? 0 : s < 50 ? 1 : s < 65 ? 2 : s < 80 ? 3 : 4;
-  return { score: s, lv, life: Math.round(22 + 0.4 * s), plague: s < 40 ? 2 : s < 62 ? 1 : 0, parts, law };
+  return { score: s, lv, life: hLife(s), plague: s < 40 ? 2 : s < 62 ? 1 : 0, parts, law };
 }
 { const sa = socApply; socApply = function (rows) {
   const out = sa(rows); HEALTH = new Map(); HSTATE = new Map(); if (!ECON) return out;
