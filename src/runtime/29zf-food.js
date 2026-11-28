@@ -133,6 +133,38 @@ Object.assign(CULT, {
   feast: { name: 'งานเลี้ยงใหญ่', why: 'ใช้เนื้อสัตว์และเครื่องดื่มหมักมากขึ้น ดึงนักท่องเที่ยวเล็กน้อย', fx: { att: 0.03 }, need: { protein: 1.1, drink: 1.2 } },
 });
 const FBAN = { nopork: ['pork'], nobeef: ['beef'], kosher: ['pork', 'shellfish', 'bug'], veggie: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak', 'fish', 'shellfish', 'bug'] };
+// v0.23.3 (the owner, 29 Nov 2026): a faith's food rule names what its believers will not eat, as many things as it likes (first
+// on cultures and faiths both; the owner then put it on the faiths alone): an ingredient, or a whole group (all meat, all fish and seafood, all milk, all strong drink). A dish that needs only a
+// banned ingredient does not reach their table; one with another way to make it is made that way.
+const BANG = { meat: FGROUP.meat, sea: ['fish', 'fwfish', 'shellfish', 'seaweed'], dairy: ['milk', 'butter', 'mare'], animal: [...FGROUP.meat, 'fish', 'fwfish', 'shellfish', 'egg', 'milk', 'butter', 'mare', 'bug', 'honey'], alcohol: ['alcohol'] };
+const BANGN = { meat: 'เนื้อสัตว์ทุกชนิด', sea: 'ปลาและอาหารทะเลทุกชนิด', dairy: 'นมและผลิตภัณฑ์จากนม', animal: 'ทุกอย่างที่มาจากสัตว์', alcohol: 'สุราและเครื่องดื่มมึนเมาทุกชนิด' };
+const banName = t => BANGN[t] || FTAG[t] || t;
+const banOk = t => typeof t === 'string' && (t in BANG || t in FTAG);
+const BANOPT = () => [...Object.keys(BANGN), ...Object.keys(FTAG).filter(t => t !== 'alcohol')];
+belBanRow = (o, dis) => {
+  const ban = o.ban || [];
+  return `<div class="tr"><b>กฎอาหาร</b> <span class="w">ไม่กินอาหารที่ทำจาก</span></div><div class="erow fban">`
+    + (ban.length ? ban.map(t => `<span class="chip0">${esc(banName(t))}${dis ? '' : `<button type="button" class="lnk" data-bban="${esc(t)}" title="เอาออกจากกฎ">×</button>`}</span>`).join('') : '<span class="w">ยังไม่มี กินได้ทุกอย่าง</span>')
+    + `<select data-bban-add="1"${dis}><option value="">เพิ่มสิ่งที่ไม่กิน…</option>${BANOPT().filter(t => !ban.includes(t)).map(t => `<option value="${t}">${esc(banName(t))}</option>`).join('')}</select></div>`;
+};
+{
+  const ld = ecoLoad; ecoLoad = function (b) {
+    ld(b); b = b || {};
+    for (const k of ['rel']) for (const o of ECO[k] || []) { const raw = (Array.isArray(b[k]) ? b[k] : []).find(x => x && x.id === o.id); const ban = raw && Array.isArray(raw.ban) ? [...new Set(raw.ban.filter(banOk))].slice(0, 40) : []; if (ban.length) o.ban = ban; else delete o.ban; }
+  };
+}
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.bbanAdd || ecoTab !== 'rel' || !editable || !banOk(el.value)) return;
+  const d = el.closest('[data-bid]'), o = d ? belById(ecoTab, d.dataset.bid) : null; if (!o) return;
+  o.ban = [...new Set([...(o.ban || []), el.value])]; belChanged(true);
+});
+$('ecobody').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('[data-bban]') : null; if (!b || ecoTab !== 'rel' || !editable) return;
+  const d = b.closest('[data-bid]'), o = d ? belById(ecoTab, d.dataset.bid) : null; if (!o) return;
+  o.ban = (o.ban || []).filter(t => t !== b.dataset.bban); if (!o.ban.length) delete o.ban; belChanged(true);
+});
+// the dishes a culture or a faith is fond of come to its table more often (v0.23.2: a mark may name the ingredients, as fav)
+const favMore = (d, tr) => { let x = 1; for (const t of tr) { const z = CULT[t] || RELT[t]; if (!z || !z.fav) continue; if (z.fav.includes('*alc') ? d.alc : d.need.some(r => r.split('|').some(q => z.fav.includes(q)))) x *= 1.4; } return x; };
 ECO.dishes = []; ECO.dishOff = {};
 {
   const ld = ecoLoad, sr = ecoSerial;
@@ -153,7 +185,7 @@ const ftagName = t => FTAG[t] || FGROUPN[t] || (GBY.get(t) ? GBY.get(t).name : t
 let FOOD = null;
 function foodYear() {
   const E = ECON; if (!E || !E.prod) return null;
-  const key = E.ver + '|' + BEL.stamp + '|' + JSON.stringify(ECO.dishes) + JSON.stringify(ECO.dishOff);
+  const key = E.ver + '|' + BEL.stamp + '|' + JSON.stringify(ECO.dishes) + JSON.stringify(ECO.dishOff) + JSON.stringify((ECO.rel || []).map(o => o.ban || 0));
   if (FOOD && FOOD.key === key) return FOOD;
   const n = E.cities.length, P = E.cities.map(() => new Map());
   const add = (k, id, x) => {
@@ -172,7 +204,8 @@ function foodYear() {
   for (let k = 0; k < n; k++) {
     const c = E.cities[k], M = P[k], b = typeof belCity === 'function' ? belCity(c.id) : null, tr = [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])];
     const ban = new Set(), why = []; for (const t of tr) if (FBAN[t]) { for (const x of FBAN[t]) ban.add(x); why.push((RELT[t] || CULT[t]).name); }
-    const dry = tr.includes('noalcohol'); if (dry) why.push(RELT.noalcohol.name);
+    let dry = tr.includes('noalcohol'); if (dry) why.push(RELT.noalcohol.name);
+    for (const o of [b && b.rel]) if (o && o.ban && o.ban.length) { for (const t of o.ban) for (const x of BANG[t] || [t]) ban.add(x); if (o.ban.includes('alcohol')) dry = true; why.push(o.name + ' ไม่กิน' + o.ban.map(banName).join(' ')); }
     const has = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].filter(x => !ban.has(x)).map(has)); if (ban.has(t)) return 0; const v = M.get(t) || 0; return v >= Math.max(0.004, 0.2 * (mean.get(t) || 0)) ? v : 0; };   // a trickle does not make a dish: a fifth of the map's usual amount
     const rich = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].map(rich)); const v = M.get(t) || 0, m = mean.get(t) || 1e-9; return v / m; };
     const list = [];
@@ -185,7 +218,7 @@ function foodYear() {
       }
       if (!ok || !d.need.length) continue;
       const fav = tr.includes('spicy') && d.need.some(r => /pepper|chili|ginger|cinnamon|spice|saffron|anyspice/.test(r)) ? 1.5 : tr.includes('sweettooth') && d.kind === 'sweet' ? 1.5 : tr.includes('feast') && (d.alc || d.need.some(r => /meat|beef|mutton|pork/.test(r))) ? 1.3 : tr.includes('bugeater') && d.need.includes('bug') ? 1.5 : 1;
-      list.push({ d, sc: sc * fav, tier: d.cls === 'hi' ? 2 : d.cls === 'mid' ? 1 : d.cls === 'low' ? 0 : tier });
+      list.push({ d, sc: sc * fav * favMore(d, tr), tier: d.cls === 'hi' ? 2 : d.cls === 'mid' ? 1 : d.cls === 'low' ? 0 : tier });
     }
     list.sort((a, b) => b.sc - a.sc);
     const eat = q => list.filter(x => x.tier <= q).map(x => x.d);
@@ -250,7 +283,7 @@ function foodHTML() {
   h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>เพิ่มเมนู</button></div>`;
   h += `<details class="efold" data-fold="dish0"><summary>เมนูตั้งต้น ${DISH0.length} เมนู <small>เอาติ๊กออกเพื่อปิดเมนูในแผนที่นี้</small></summary><div class="eform"><div class="polset">`
     + DISH0.map(d => `<label title="${esc(d.need.map(r => r.split('|').map(ftagName).join(' หรือ ')).join(' + '))}"><input type="checkbox" data-d0="${d.id}"${ECO.dishOff[d.id] ? '' : ' checked'}${dis}> ${esc(d.name)}${F ? ` <small>${F.seen.get(d.id) || 0}</small>` : ''}</label>`).join('') + `</div></div></details>`;
-  h += `<p class="note">ข้อห้ามด้านอาหารตั้งได้ในคุณลักษณะของศาสนา (ห้ามกินหมู วัวศักดิ์สิทธิ์ ห้ามสุรา กฎอาหารเคร่งครัด มังสวิรัติ) และของวัฒนธรรม (ชอบรสจัด ชอบของหวาน งานเลี้ยงใหญ่)</p>`;
+  h += `<p class="note">ข้อห้ามด้านอาหารตั้งได้ในกฎอาหารของแต่ละศาสนา เลือกได้หลายอย่างว่าผู้ศรัทธาไม่กินอาหารที่ทำจากอะไร หรือในคุณลักษณะของศาสนา (ห้ามกินหมู วัวศักดิ์สิทธิ์ ห้ามสุรา กฎอาหารเคร่งครัด มังสวิรัติ) และของวัฒนธรรม (ชอบรสจัด ชอบของหวาน งานเลี้ยงใหญ่)</p>`;
   return h;
 }
 $('ecobody').addEventListener('change', e => {

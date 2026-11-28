@@ -9382,6 +9382,7 @@ function belNewId(k) { let id; do { id = k[0] + Math.random().toString(36).slice
     $('ecobody').innerHTML = belHTML(ecoTab);
   };
 }
+let belBanRow = () => '';
 function belHTML(k) {
   const L = belList(k), a = belCells(k), T = belTraits(k), dis = editable ? '' : ' disabled', n = {}; for (const id of a) if (id) n[id] = (n[id] || 0) + 1;
   const cs = ECON ? ECON.cities : [], cn = {}; for (const c of cs) { const b = belCity(c.id)[k]; if (b) cn[b.id] = (cn[b.id] || 0) + 1; }
@@ -9393,7 +9394,8 @@ function belHTML(k) {
       + `<div class="btns"><button type="button" class="btn${on ? ' on' : ''}" data-bl="pick"${dis}>${on ? "Painting" : "Paint " + belName[k] + " this"}</button><button type="button" class="btn" data-note="${k === 'cul' ? 'u' : 'r'}:${o.id}" data-nt="${esc(o.name)}">${noteOf((k === 'cul' ? 'u:' : 'r:') + o.id) ? "Information" : "Write information"}</button></div>`
       + `<div class="erow"><input type="color" data-bf="col" value="${o.col}"${dis}><input type="text" data-bf="name" maxlength="60" value="${esc(o.name)}" style="flex:1"${dis}></div>`
       + `<div class="polset">${Object.entries(T).map(([t, z]) => `<label title="${esc(z.why)}"><input type="checkbox" data-bt="${t}"${o.tr.includes(t) ? ' checked' : ''}${dis}> ${esc(z.name)}</label>`).join('')}</div>`
-      + `<div class="tr w">${o.tr.map(t => T[t].name + ': ' + T[t].why).join(' · ') || "No traits yet; point at a trait name to see its effect"}</div>`;
+      + `<div class="tr w">${o.tr.map(t => T[t].name + ': ' + T[t].why).join(' · ') || "No traits yet; point at a trait name to see its effect"}</div>`
+      + (k === 'rel' ? belBanRow(o, dis) : '');   // v0.23.3: the food rule, a faith's only (the owner, 29 Nov 2026), filled in by 29zf
     if (k === 'rel') {
       const believers = cs.filter(c => belCity(c.id).rel === o), faith = ECO.orgs.filter(x => x.kind === 'faith');
       h += `<div class="erow"><label>Tithe <input type="number" data-bf="tithe" min="0" max="30" step="1" value="${Math.round((o.tithe || 0) * 100)}" style="width:4.5em"${dis}>% of income</label>`
@@ -11379,6 +11381,38 @@ Object.assign(CULT, {
   feast: { name: "Great feasts", why: "Eats more meat and fermented drink; draws a few more visitors", fx: { att: 0.03 }, need: { protein: 1.1, drink: 1.2 } },
 });
 const FBAN = { nopork: ['pork'], nobeef: ['beef'], kosher: ['pork', 'shellfish', 'bug'], veggie: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak', 'fish', 'shellfish', 'bug'] };
+// v0.23.3 (the owner, 29 Nov 2026): a faith's food rule names what its believers will not eat, as many things as it likes (first
+// on cultures and faiths both; the owner then put it on the faiths alone): an ingredient, or a whole group (all meat, all fish and seafood, all milk, all strong drink). A dish that needs only a
+// banned ingredient does not reach their table; one with another way to make it is made that way.
+const BANG = { meat: FGROUP.meat, sea: ['fish', 'fwfish', 'shellfish', 'seaweed'], dairy: ['milk', 'butter', 'mare'], animal: [...FGROUP.meat, 'fish', 'fwfish', 'shellfish', 'egg', 'milk', 'butter', 'mare', 'bug', 'honey'], alcohol: ['alcohol'] };
+const BANGN = { meat: "All meat", sea: "All fish and seafood", dairy: "Milk and milk products", animal: "Everything from animals", alcohol: "All strong drink" };
+const banName = t => BANGN[t] || FTAG[t] || t;
+const banOk = t => typeof t === 'string' && (t in BANG || t in FTAG);
+const BANOPT = () => [...Object.keys(BANGN), ...Object.keys(FTAG).filter(t => t !== 'alcohol')];
+belBanRow = (o, dis) => {
+  const ban = o.ban || [];
+  return `<div class="tr"><b>Food rule</b> <span class="w">will not eat food made from</span></div><div class="erow fban">`
+    + (ban.length ? ban.map(t => `<span class="chip0">${esc(banName(t))}${dis ? '' : `<button type="button" class="lnk" data-bban="${esc(t)}" title="Take out of the rule">×</button>`}</span>`).join('') : "<span class=\"w\">None yet: they eat anything</span>")
+    + `<select data-bban-add="1"${dis}><option value="">Add something not eaten…</option>${BANOPT().filter(t => !ban.includes(t)).map(t => `<option value="${t}">${esc(banName(t))}</option>`).join('')}</select></div>`;
+};
+{
+  const ld = ecoLoad; ecoLoad = function (b) {
+    ld(b); b = b || {};
+    for (const k of ['rel']) for (const o of ECO[k] || []) { const raw = (Array.isArray(b[k]) ? b[k] : []).find(x => x && x.id === o.id); const ban = raw && Array.isArray(raw.ban) ? [...new Set(raw.ban.filter(banOk))].slice(0, 40) : []; if (ban.length) o.ban = ban; else delete o.ban; }
+  };
+}
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.bbanAdd || ecoTab !== 'rel' || !editable || !banOk(el.value)) return;
+  const d = el.closest('[data-bid]'), o = d ? belById(ecoTab, d.dataset.bid) : null; if (!o) return;
+  o.ban = [...new Set([...(o.ban || []), el.value])]; belChanged(true);
+});
+$('ecobody').addEventListener('click', e => {
+  const b = e.target.closest ? e.target.closest('[data-bban]') : null; if (!b || ecoTab !== 'rel' || !editable) return;
+  const d = b.closest('[data-bid]'), o = d ? belById(ecoTab, d.dataset.bid) : null; if (!o) return;
+  o.ban = (o.ban || []).filter(t => t !== b.dataset.bban); if (!o.ban.length) delete o.ban; belChanged(true);
+});
+// the dishes a culture or a faith is fond of come to its table more often (v0.23.2: a mark may name the ingredients, as fav)
+const favMore = (d, tr) => { let x = 1; for (const t of tr) { const z = CULT[t] || RELT[t]; if (!z || !z.fav) continue; if (z.fav.includes('*alc') ? d.alc : d.need.some(r => r.split('|').some(q => z.fav.includes(q)))) x *= 1.4; } return x; };
 ECO.dishes = []; ECO.dishOff = {};
 {
   const ld = ecoLoad, sr = ecoSerial;
@@ -11399,7 +11433,7 @@ const ftagName = t => FTAG[t] || FGROUPN[t] || (GBY.get(t) ? GBY.get(t).name : t
 let FOOD = null;
 function foodYear() {
   const E = ECON; if (!E || !E.prod) return null;
-  const key = E.ver + '|' + BEL.stamp + '|' + JSON.stringify(ECO.dishes) + JSON.stringify(ECO.dishOff);
+  const key = E.ver + '|' + BEL.stamp + '|' + JSON.stringify(ECO.dishes) + JSON.stringify(ECO.dishOff) + JSON.stringify((ECO.rel || []).map(o => o.ban || 0));
   if (FOOD && FOOD.key === key) return FOOD;
   const n = E.cities.length, P = E.cities.map(() => new Map());
   const add = (k, id, x) => {
@@ -11418,7 +11452,8 @@ function foodYear() {
   for (let k = 0; k < n; k++) {
     const c = E.cities[k], M = P[k], b = typeof belCity === 'function' ? belCity(c.id) : null, tr = [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])];
     const ban = new Set(), why = []; for (const t of tr) if (FBAN[t]) { for (const x of FBAN[t]) ban.add(x); why.push((RELT[t] || CULT[t]).name); }
-    const dry = tr.includes('noalcohol'); if (dry) why.push(RELT.noalcohol.name);
+    let dry = tr.includes('noalcohol'); if (dry) why.push(RELT.noalcohol.name);
+    for (const o of [b && b.rel]) if (o && o.ban && o.ban.length) { for (const t of o.ban) for (const x of BANG[t] || [t]) ban.add(x); if (o.ban.includes('alcohol')) dry = true; why.push(o.name + "  will not eat " + o.ban.map(banName).join(' ')); }
     const has = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].filter(x => !ban.has(x)).map(has)); if (ban.has(t)) return 0; const v = M.get(t) || 0; return v >= Math.max(0.004, 0.2 * (mean.get(t) || 0)) ? v : 0; };   // a trickle does not make a dish: a fifth of the map's usual amount
     const rich = t => { if (FGROUP[t]) return Math.max(0, ...FGROUP[t].map(rich)); const v = M.get(t) || 0, m = mean.get(t) || 1e-9; return v / m; };
     const list = [];
@@ -11431,7 +11466,7 @@ function foodYear() {
       }
       if (!ok || !d.need.length) continue;
       const fav = tr.includes('spicy') && d.need.some(r => /pepper|chili|ginger|cinnamon|spice|saffron|anyspice/.test(r)) ? 1.5 : tr.includes('sweettooth') && d.kind === 'sweet' ? 1.5 : tr.includes('feast') && (d.alc || d.need.some(r => /meat|beef|mutton|pork/.test(r))) ? 1.3 : tr.includes('bugeater') && d.need.includes('bug') ? 1.5 : 1;
-      list.push({ d, sc: sc * fav, tier: d.cls === 'hi' ? 2 : d.cls === 'mid' ? 1 : d.cls === 'low' ? 0 : tier });
+      list.push({ d, sc: sc * fav * favMore(d, tr), tier: d.cls === 'hi' ? 2 : d.cls === 'mid' ? 1 : d.cls === 'low' ? 0 : tier });
     }
     list.sort((a, b) => b.sc - a.sc);
     const eat = q => list.filter(x => x.tier <= q).map(x => x.d);
@@ -11496,7 +11531,7 @@ function foodHTML() {
   h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>Add a dish</button></div>`;
   h += `<details class="efold" data-fold="dish0"><summary>Starting dishes ${DISH0.length} dishes <small>Untick to turn a dish off on this map</small></summary><div class="eform"><div class="polset">`
     + DISH0.map(d => `<label title="${esc(d.need.map(r => r.split('|').map(ftagName).join(" or ")).join(' + '))}"><input type="checkbox" data-d0="${d.id}"${ECO.dishOff[d.id] ? '' : ' checked'}${dis}> ${esc(d.name)}${F ? ` <small>${F.seen.get(d.id) || 0}</small>` : ''}</label>`).join('') + `</div></div></details>`;
-  h += `<p class="note">Food rules are set among a faith's traits (no pork, sacred cow, no alcohol, strict dietary law, vegetarian) and a culture's (loves spice, sweet tooth, great feasts)</p>`;
+  h += `<p class="note">Food rules are set in each faith's food rule, where you pick as many things as you like that its believers will not eat, or among a faith's traits (no pork, sacred cow, no alcohol, strict dietary law, vegetarian) and a culture's (loves spice, sweet tooth, great feasts)</p>`;
   return h;
 }
 $('ecobody').addEventListener('change', e => {
@@ -12315,6 +12350,35 @@ function healthGdpHTML() {
     + st.map(o => `<div class="tr"><i class="sdot" style="background:${o.s.color}"></i><a href="#" data-sopen="${o.s.id}">${esc(o.s.name)}</a> ${hChip(o.lv)} <small>Score ${Math.round(o.score)}</small></div>`).join('')
     + `<p class="note">Health comes from the ground around the community (swamps, wet jungle and flooded paddies breed fevers), clean water, crowding, food, the medicine, soap and herbs it can get, water and drains, houses of healing, charities, beliefs and the state's hygiene law. Good health makes life better and counts toward prosperity</p>`;
 }
+// ---------- twenty more marks of a culture's identity (v0.23.2) ----------
+// The owner asked (29 Nov 2026) for twenty more choices for a culture's identity. Each works through the levers the marks
+// already have: fx on the community (people, well-being, middle class, workshops, arms, books, visitors, holiness, reach,
+// stability), need on what its people buy of a class of goods, HBEL on its health (29zk), fav on the dishes it likes best
+// (29zf: a dish with one of these ingredients comes to its table half as often again), and open for trade with other cultures.
+// The marks and their numbers are Claude's, for the owner to change.
+Object.assign(CULT, {
+  teahouse: { name: "Teahouses", why: "Tea and coffee every day; herbs and spices used 15% more; well-being +0.5; draws visitors; tea, coffee and cocoa come to the table more often", fx: { well: 0.5, att: 0.03 }, need: { herbs: 1.15 }, fav: ['tea', 'coffee', 'cocoa'] },
+  dairy: { name: "Dairy folk", why: "Milk, butter and mare's milk at every meal; meat and dairy wanted 10% more and livestock 10% more; dairy dishes come to the table more often", need: { protein: 1.1, livestock: 1.1 }, fav: ['milk', 'butter', 'mare'] },
+  fishfolk: { name: "Fisherfolk", why: "Fishing is the main living; boats wanted 10% more; well-being +0.5; fish, shellfish and seaweed come to the table more often", fx: { well: 0.5 }, need: { ships: 1.1 }, fav: ['fish', 'fwfish', 'shellfish', 'seaweed'] },
+  hunter: { name: "Hunters", why: "Harvests one hex further; arms 5% more; fibre and hides used 10% more; game comes to the table more often", fx: { reach: 1, arms: 1.05 }, need: { cloth: 1.1 }, fav: ['venison'] },
+  gardener: { name: "Gardeners", why: "Vegetables and fruit grown round every house; well-being +0.5; health +2; vegetables, beans and fruit come to the table more often", fx: { well: 0.5 }, fav: ['veg', 'fruit', 'citrus', 'beans'] },
+  weaver: { name: "Weavers", why: "Fibre used 20% more; workshops 5% more; middle class +1%", fx: { ind: 1.05, mid: 0.01 }, need: { cloth: 1.2 } },
+  smith: { name: "Smiths", why: "Ore used 15% more and fuel 10% more; arms 10% more; workshops 5% more", fx: { arms: 1.1, ind: 1.05 }, need: { ore: 1.15, fuel: 1.1 } },
+  monument: { name: "Great monuments", why: "Stone used 25% more and building materials 20% more; draws many visitors; a little more holiness", fx: { att: 0.08, holy: 0.2 }, need: { stone: 1.25, build: 1.2 } },
+  poet: { name: "Poets and singers", why: "Draws visitors; a few more books; well-being +0.5", fx: { att: 0.06, books: 0.1, well: 0.5 } },
+  clan: { name: "Clans", why: "Great families look after their own; stability +2; well-being +0.5; middle class −1%", fx: { stab: 2, well: 0.5, mid: -0.01 } },
+  cleanly: { name: "Love of cleanliness", why: "Sweeping and hand-washing by habit; soap used 20% more; health +3", need: { soap: 1.2 } },
+  midwife: { name: "Midwives", why: "More mothers and children survive; people +3%; health +2", fx: { pop: 1.03 } },
+  bigfamily: { name: "Large families", why: "Many children; people +8%; grain used 5% more; well-being −0.5", fx: { pop: 1.08, well: -0.5 }, need: { grain: 1.05 } },
+  smallfam: { name: "Small families", why: "Few children, well raised; people −6%; well-being +1; middle class +2%", fx: { pop: 0.94, well: 1, mid: 0.02 } },
+  gambler: { name: "Gamblers", why: "Gaming houses and race grounds draw visitors; well-being −0.5; stability −1", fx: { att: 0.06, well: -0.5, stab: -1 } },
+  caravan: { name: "Caravan folk", why: "Trade with other cultures costs nothing extra to carry; middle class +2%; beasts of burden wanted 10% more", fx: { mid: 0.02 }, need: { livestock: 1.1 }, open: 1 },
+  highland: { name: "Highlanders", why: "Living high and self-reliant; stability +1; health +1; fuel used 10% more", fx: { stab: 1 }, need: { fuel: 1.1 } },
+  finery: { name: "Fine dress", why: "Clothes, jewellery and perfume used 20% more; middle class +2%; draws visitors", fx: { mid: 0.02, att: 0.03 }, need: { clothing: 1.2, jewelry: 1.2, perfume: 1.2 } },
+  preserve: { name: "Preservers", why: "Fermenting, pickling, drying and smoking; salt used 15% more and preserved food 15% more; pickled dishes come to the table more often", need: { salt: 1.15, food: 1.15 }, fav: ['pickle'] },
+  drinkers: { name: "Hard drinkers", why: "No feast without drink; strong drink used 30% more; well-being +0.5; stability −0.5; strong drinks come to the table more often", fx: { well: 0.5, stab: -0.5 }, need: { drink: 1.3 }, fav: ['*alc'] },
+});
+Object.assign(HBEL, { gardener: 2, cleanly: 3, midwife: 2, highland: 1 });
 
 // ---------- the timeline: a span of years, edits dated by year, and an economy carried from year to year (v0.23.0) ----------
 // The owner asked (28 Nov 2026) for a span of years the user sets, the map's data changed year by year, and a year shown as

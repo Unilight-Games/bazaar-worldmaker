@@ -61,6 +61,7 @@
 29zi-raids.js
 29zj-wild.js
 29zk-health.js
+29zn-identity.js
 29zl-timeline.js
 29zm-mapmodes.js
 29y-typing.js
