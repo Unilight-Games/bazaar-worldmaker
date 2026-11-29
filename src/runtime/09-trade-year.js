@@ -1,5 +1,6 @@
 // ---------- the year's trade ----------
 let ECON = null, econDirty = true, econTimer = 0;
+let dynPop = id => 1;                              // v0.24.0: births, deaths and migration over the years (29zo)
 let armyNeed = (c, cat) => 0;                       // v0.19.0: what a garrison's kit asks of its city (29w)
 function econCompute() {
   const t0 = performance.now(), PM = [], mark = l => PM.push([l, Math.round(performance.now() - t0)]);   // where the time goes (v0.23.0, for the years to come)
@@ -9,7 +10,7 @@ function econCompute() {
   ecoPrep(); ecoScale(); mark('routes');
   const cities = visibleCities().map(c => {
     const h = landHex(hexAt(c.x, c.y)), ki0 = KIX[c.kind] != null ? KIX[c.kind] : 1, ki = ecoKi(c.id, c.kind);
-    return { id: c.id, name: c.name || 'เมืองไม่มีชื่อ', kind: c.kind, ki, x: c.x, y: c.y, h, zone: h >= 0 ? ZO[h] : '.', pop: ecoPop(c.id, ki0) * comPop(c.id, c.kind), lk: KIK[ki], st: h >= 0 ? ECO.cells[h] : '.', fx: comFx(c.id, c.kind) };
+    return { id: c.id, name: c.name || 'เมืองไม่มีชื่อ', kind: c.kind, ki, x: c.x, y: c.y, h, zone: h >= 0 ? ZO[h] : '.', pop: ecoPop(c.id, ki0) * comPop(c.id, c.kind) * dynPop(c.id), lk: KIK[ki], st: h >= 0 ? ECO.cells[h] : '.', fx: comFx(c.id, c.kind) };
   }).filter(c => c.h >= 0);
   const LP = landPlan(cities);                       // the land each city takes for its people: how far its fields reach, and how short it falls
   cities.forEach((c, k) => { c.land = LP.rows[k]; c.people = c.pop * ECO.unit; c.reach = Math.max(EREACH[c.ki] * (1 + c.fx.reach), Math.min(landReachHex(), c.land.ring + 1)); });

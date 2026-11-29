@@ -27,6 +27,13 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await T(() => { document.querySelector('#ecobody details[data-bid="r1"]').open = true; document.querySelector('#ecobody details[data-bid="r1"] [data-bban="sea"]').click(); }); await settle();
   cul = await T(() => MME.shell.cur.rt.test.eco().rel[0]); const f2 = await food();
   ok(JSON.stringify(cul.ban) === JSON.stringify(['alcohol', 'pork']) && f2.filter(fish).length > 0, 'taking one out of the rule brings fish back', JSON.stringify(cul.ban));
+  // the old marks no pork and the strict dietary law (v0.23.3, the same as the food rule twice) open as the rule itself
+  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.rel = [{ id: 'r1', name: 'ศาสนาเก่า', col: '#555555', tr: ['kosher', 'nopork', 'tolerant'] }]; t.ecoSet(d); }); await sl(1000);
+  const old = await T(() => MME.shell.cur.rt.test.eco().rel[0]);
+  ok(JSON.stringify(old.tr) === JSON.stringify(['tolerant']) && ['pork', 'shellfish', 'bug'].every(x => (old.ban || []).includes(x)), 'a faith with the old marks opens with them as its food rule', JSON.stringify(old));
+  await p.click('#ecoTab button[data-t="rel"]'); await sl(500);
+  ok(await T(() => !document.querySelector('#ecobody input[data-bt="nopork"], #ecobody input[data-bt="kosher"]')), 'and the two marks are no longer offered');
+  await p.click('#ecoTab button[data-t="cul"]'); await sl(400);
   // twenty more marks of identity
   await p.click('#ecoTab button[data-t="cul"]'); await sl(500); await T(() => { document.querySelector('#ecobody details[data-bid="c1"]').open = true; });
   const NEW = ['teahouse', 'dairy', 'fishfolk', 'hunter', 'gardener', 'weaver', 'smith', 'monument', 'poet', 'clan', 'cleanly', 'midwife', 'bigfamily', 'smallfam', 'gambler', 'caravan', 'highland', 'finery', 'preserve', 'drinkers'];

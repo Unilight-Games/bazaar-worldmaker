@@ -63,6 +63,8 @@
 29zk-health.js
 29zn-identity.js
 29zl-timeline.js
+29zo-dyn.js
+29zp-orgbank.js
 29zm-mapmodes.js
 29y-typing.js
 29yb-hints.js

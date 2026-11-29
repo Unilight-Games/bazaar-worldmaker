@@ -121,10 +121,8 @@ const DISH0 = [
 ].map(([id, name, kind, need, f]) => ({ id, name, kind, need, alc: f === 'a' ? 1 : 0, base: 1 }));
 // what a faith or a culture keeps off the plate (v0.23.0, Claude's set beside the old)
 Object.assign(RELT, {
-  nopork: { name: 'ห้ามกินหมู', why: 'ไม่กินเนื้อหมู กินเนื้ออื่นแทน' },
   nobeef: { name: 'วัวศักดิ์สิทธิ์', why: 'ไม่กินเนื้อวัว ดื่มนมได้' },
   noalcohol: { name: 'ห้ามสุรา', why: 'ไม่ดื่มสุราและเบียร์ ซื้อเครื่องดื่มหมักน้อยลงมาก ความเป็นอยู่ +0.5', fx: { well: 0.5 }, need: { drink: 0.2 } },
-  kosher: { name: 'กฎอาหารเคร่งครัด', why: 'ไม่กินหมู ไม่กินกุ้งหอยปู ไม่กินแมลง' },
 });
 Object.assign(CULT, {
   spicy: { name: 'ชอบรสจัด', why: 'ใช้เครื่องเทศมากขึ้น 20% อาหารเครื่องเทศเป็นของขึ้นชื่อ', need: { herbs: 1.2 } },
@@ -132,7 +130,10 @@ Object.assign(CULT, {
   bugeater: { name: 'กินแมลง', why: 'แมลงและแมงเป็นของกินทั่วไป อาหารแมลงขึ้นโต๊ะมากขึ้นครึ่งหนึ่ง' },
   feast: { name: 'งานเลี้ยงใหญ่', why: 'ใช้เนื้อสัตว์และเครื่องดื่มหมักมากขึ้น ดึงนักท่องเที่ยวเล็กน้อย', fx: { att: 0.03 }, need: { protein: 1.1, drink: 1.2 } },
 });
-const FBAN = { nopork: ['pork'], nobeef: ['beef'], kosher: ['pork', 'shellfish', 'bug'], veggie: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak', 'fish', 'shellfish', 'bug'] };
+// v0.23.3: no pork and the strict dietary law went into the faith's food rule (the owner, 29 Nov 2026: they were the same thing
+// twice); a map that had them gets the same rule in their place when it opens
+const FBAN_OLD = { nopork: ['pork'], kosher: ['pork', 'shellfish', 'bug'] };
+const FBAN = { nobeef: ['beef'], veggie: ['beef', 'mutton', 'goat', 'pork', 'chicken', 'venison', 'camel', 'yak', 'fish', 'shellfish', 'bug'] };
 // v0.23.3 (the owner, 29 Nov 2026): a faith's food rule names what its believers will not eat, as many things as it likes (first
 // on cultures and faiths both; the owner then put it on the faiths alone): an ingredient, or a whole group (all meat, all fish and seafood, all milk, all strong drink). A dish that needs only a
 // banned ingredient does not reach their table; one with another way to make it is made that way.
@@ -150,7 +151,7 @@ belBanRow = (o, dis) => {
 {
   const ld = ecoLoad; ecoLoad = function (b) {
     ld(b); b = b || {};
-    for (const k of ['rel']) for (const o of ECO[k] || []) { const raw = (Array.isArray(b[k]) ? b[k] : []).find(x => x && x.id === o.id); const ban = raw && Array.isArray(raw.ban) ? [...new Set(raw.ban.filter(banOk))].slice(0, 40) : []; if (ban.length) o.ban = ban; else delete o.ban; }
+    for (const k of ['rel']) for (const o of ECO[k] || []) { const raw = (Array.isArray(b[k]) ? b[k] : []).find(x => x && x.id === o.id); const old = raw && Array.isArray(raw.tr) ? raw.tr.flatMap(t => FBAN_OLD[t] || []) : []; const ban = [...new Set([...(raw && Array.isArray(raw.ban) ? raw.ban : []), ...old].filter(banOk))].slice(0, 40); if (ban.length) o.ban = ban; else delete o.ban; }
   };
 }
 $('ecobody').addEventListener('change', e => {
@@ -283,7 +284,7 @@ function foodHTML() {
   h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>เพิ่มเมนู</button></div>`;
   h += `<details class="efold" data-fold="dish0"><summary>เมนูตั้งต้น ${DISH0.length} เมนู <small>เอาติ๊กออกเพื่อปิดเมนูในแผนที่นี้</small></summary><div class="eform"><div class="polset">`
     + DISH0.map(d => `<label title="${esc(d.need.map(r => r.split('|').map(ftagName).join(' หรือ ')).join(' + '))}"><input type="checkbox" data-d0="${d.id}"${ECO.dishOff[d.id] ? '' : ' checked'}${dis}> ${esc(d.name)}${F ? ` <small>${F.seen.get(d.id) || 0}</small>` : ''}</label>`).join('') + `</div></div></details>`;
-  h += `<p class="note">ข้อห้ามด้านอาหารตั้งได้ในกฎอาหารของแต่ละศาสนา เลือกได้หลายอย่างว่าผู้ศรัทธาไม่กินอาหารที่ทำจากอะไร หรือในคุณลักษณะของศาสนา (ห้ามกินหมู วัวศักดิ์สิทธิ์ ห้ามสุรา กฎอาหารเคร่งครัด มังสวิรัติ) และของวัฒนธรรม (ชอบรสจัด ชอบของหวาน งานเลี้ยงใหญ่)</p>`;
+  h += `<p class="note">ข้อห้ามด้านอาหารตั้งได้ในกฎอาหารของแต่ละศาสนา เลือกได้หลายอย่างว่าผู้ศรัทธาไม่กินอาหารที่ทำจากอะไร หรือในคุณลักษณะของศาสนา (วัวศักดิ์สิทธิ์ ห้ามสุรา มังสวิรัติ) และของวัฒนธรรม (ชอบรสจัด ชอบของหวาน งานเลี้ยงใหญ่)</p>`;
   return h;
 }
 $('ecobody').addEventListener('change', e => {

@@ -209,6 +209,24 @@ const wildSnap = () => JSON.stringify({ a: Object.fromEntries(Object.entries(ECO
   return ap(op, dir, fx);
 }; }
 // ---- the card: the kinds, what each is, where it lives and what it gives ----
+// v0.24.0: animals by region at one press (the owner, 29 Nov 2026). Every kind of our world is weighed against the map as it
+// stands (its ground, warmth, rain, rivers and coasts, and the towns): the kinds with ground enough to live on are turned on and
+// live there by the same rules as always; the ones with none are put away. The owner's own kinds and any kind the owner has
+// edited are left as they are.
+let wAutoMsg = '';
+function wildAuto() {
+  const was = JSON.parse(JSON.stringify(ECO.wild)), edited = id => was[id] && Object.keys(was[id]).some(k => k !== 'use' && k !== 'del');
+  for (const id of Object.keys(WILD0)) { const o = ECO.wild[id] || (ECO.wild[id] = {}); o.use = 1; delete o.del; }
+  WK = wildKinds(); wStamp++; WD.key = '';
+  let land = 0; for (let i = 0; i < N; i++) if (!isW(eff(i))) land++; const need = Math.max(6, Math.round(0.002 * land)), on = [], off = [];
+  for (const id of Object.keys(WILD0)) { if (edited(id)) { ECO.wild[id] = was[id]; continue; } const d = wildDens(id); let n = 0; for (let i = 0; i < N; i++) if (d[i] > 0.05) n++; (n >= need ? on : off).push([id, n]); }
+  for (const [id] of off) { if (BLANK) ECO.wild[id] = { del: 1 }; else delete ECO.wild[id]; }
+  for (const [id] of on) ECO.wild[id] = BLANK ? {} : { use: 1 }; for (const id of Object.keys(ECO.wild)) if (WILD0[id] && !Object.keys(ECO.wild[id]).length) delete ECO.wild[id];
+  on.sort((a, b) => b[1] - a[1]);
+  wAutoMsg = on.length ? 'ใส่สัตว์ตามภูมิภาค ' + on.length + ' ชนิด: ' + on.map(([id]) => WILD0[id].name).join(' · ') + (off.length ? ' · ไม่มีถิ่นที่เหมาะบนแผนที่นี้ ' + off.length + ' ชนิด: ' + off.map(([id]) => WILD0[id].name).join(' · ') : '') : 'ไม่มีสัตว์ชนิดไหนมีถิ่นที่เหมาะบนแผนที่นี้';
+  wildChanged(true); flash('ใส่สัตว์ตามภูมิภาค ' + on.length + ' ชนิด');
+  return { on: on.map(x => x[0]), off: off.map(x => x[0]) };
+}
 function wildCard() {
   if (mode !== 'info' || iptool !== 'animal') return; const body = $('infobody'); if (!body) return;
   const dis = editable ? '' : ' disabled', cnt = {}; if (ECON) for (const c of ECON.cities) for (const s of Object.keys(c.wild || {})) cnt[s] = (cnt[s] || 0) + 1;
@@ -218,7 +236,7 @@ function wildCard() {
     // v0.23.1: the size of the brush, in sight beside the tool (the owner, 28 Nov 2026); the same size as the terrain brush and [ ]
     + (wTool !== 'pin' ? `<div class="erow"><span class="lbl">ขนาดแปรง</span>${brushSeg('wBn', bsize)}</div>` : '');
   h += `<div class="pal fpal" id="wPal">${Object.entries(WK).map(([s, k]) => `<button type="button" class="sw" data-ws="${s}" aria-pressed="${s === wPick}"><i style="background:${k.col}"></i>${esc(k.name)}</button>`).join('')}</div>`;
-  h += `<div class="btns"><button type="button" class="btn" data-wa="new"${dis}>เพิ่มสัตว์ชนิดใหม่</button>${!BLANK ? `<button type="button" class="btn" data-wa="earth"${dis}>เปิดสัตว์ของโลกจริงทั้งชุด</button>` : ''}</div>`;
+  h += `<div class="btns"><button type="button" class="btn" data-wa="new"${dis}>เพิ่มสัตว์ชนิดใหม่</button><button type="button" class="btn" data-wa="auto"${dis} title="ดูภูมิประเทศ อุณหภูมิ ฝน แม่น้ำ และชายฝั่งของแผนที่ แล้วเปิดสัตว์ที่มีถิ่นเหมาะ ปิดตัวที่ไม่มีที่อยู่">ใส่สัตว์ตามภูมิภาคอัตโนมัติ</button>${!BLANK ? `<button type="button" class="btn" data-wa="earth"${dis}>เปิดสัตว์ของโลกจริงทั้งชุด</button>` : ''}</div>` + (wAutoMsg ? `<p class="note">${esc(wAutoMsg)}</p>` : '');
   for (const [s, k] of Object.entries(WK)) {
     const open = wSel === s;
     h += `<details class="tfold fk" data-wk="${s}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${cnt[s] || 0} ชุมชน${k.terr ? ' · หวงถิ่น' : ''}${k.tame ? ' · เลี้ยงได้' : ''}${k.danger >= 3 ? ' · อันตราย' : ''}</small></summary>`;
@@ -249,6 +267,7 @@ $('infobody') && $('infobody').addEventListener('click', e => {
   const wb = t.closest('#wBn [data-bn]'); if (wb) { setBsize(+wb.dataset.bn); wildCard(); requestDraw(); return; }
   const b = t.closest('button[data-wa]'); if (!b || !editable) return; const a = b.dataset.wa, d = b.closest('[data-wk]'), s = d ? d.dataset.wk : null;
   if (a === 'new') { let id; do { id = 'u' + Math.random().toString(36).slice(2, 8); } while (ECO.wild[id] || WILD0[id]); ECO.wild[id] = { name: 'สัตว์ชนิดใหม่', col: '#b08c5a', g: 'beast', on: 'gfo', t: [-10, 35], p: [0, 5000], dens: 0.4, shy: 0.5, y: { protein: 0.006 } }; wSel = wPick = id; wildChanged(true); }
+  else if (a === 'auto') wildAuto();
   else if (a === 'earth') { for (const id of Object.keys(WILD0)) { const o = ECO.wild[id] || (ECO.wild[id] = {}); o.use = 1; delete o.del; } wildChanged(true); }
   else if (a === 'ydel' && s) wildEdit(s, (o, k) => { o.y = { ...k.y }; delete o.y[b.dataset.cat]; });
   else if (a === 'reset' && s) { delete ECO.wild[s]; if (!BLANK) ECO.wild[s] = { use: 1 }; wildChanged(true); }

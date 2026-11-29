@@ -45,10 +45,10 @@ const two = (gA, extraA) => ({ fn: ([gA, extraA]) => { const t = MME.shell.cur.r
   const card = await T(() => ['cfPros', 'cfFood'].map(id => (document.getElementById(id) || {}).innerText || '').join(' | '));
   ok(/ความเจริญรุ่งเรือง/.test(card) && /อาหารการกิน/.test(card) && /อาหารหลัก/.test(card), 'the community card shows its prosperity and its table', card.slice(0, 120));
   // food and faith: a faith that forbids pork and wine
-  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.rel = [{ id: 'r1', name: 'ศาสนาทดสอบ', col: '#888888', tr: ['nopork', 'noalcohol'], tithe: 0.05, seat: '', orgs: [] }]; d.relc = {}; const g = t.grid(); d.relc.r1 = [...Array(g.N).keys()]; t.ecoSet(d); }); await p.waitForTimeout(8000);
+  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.rel = [{ id: 'r1', name: 'ศาสนาทดสอบ', col: '#888888', tr: ['noalcohol'], ban: ['pork'], tithe: 0.05, seat: '', orgs: [] }]; d.relc = {}; const g = t.grid(); d.relc.r1 = [...Array(g.N).keys()]; t.ecoSet(d); }); await p.waitForTimeout(8000);
   await T(() => MME.shell.cur.rt.tutorPick('town')); await p.waitForTimeout(1500);
   const f2 = await T(() => (document.getElementById('cfFood') || {}).innerText || '');
-  ok(/ห้ามกินหมู/.test(f2) && !/ไวน์องุ่น|เบียร์และเอล|หมูย่าง/.test(f2), 'a faith that forbids pork and wine strikes them off the table', f2.slice(0, 160));
+  ok(/ไม่กินเนื้อหมู/.test(f2) && !/ไวน์องุ่น|เบียร์และเอล|หมูย่าง/.test(f2), 'a faith whose food rule names pork, and that forbids wine, strikes them off the table', f2.slice(0, 160));
   // health: levels spread across the map, a lifespan of the old world; a culture that eats raw catches flukes where it eats freshwater fish (v0.23.0)
   const h0 = await T(() => MME.shell.cur.rt.test.health()), lvs = new Set(h0.c.map(c => c.lv)), life = h0.c.reduce((a, c) => a + c.life, 0) / h0.c.length;
   ok(h0.c.length > 50 && lvs.size >= 3 && life > 40 && life < 85 && h0.c.every(c => c.life >= 22 && c.life <= 100), 'health spreads over three levels or more; lifespans run from 22 to at most 100 years (v0.23.1)', [...lvs].join(',') + ' life ' + life.toFixed(1));

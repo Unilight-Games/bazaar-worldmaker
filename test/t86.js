@@ -1,0 +1,63 @@
+// v0.24.0: the life of the communities over the years: births, deaths, moving, mixing, plague, soil, unrest, legitimacy,
+// reading, safety, leaking tax, food in store; stat map modes and charts; and the frightening marks
+const open = require('./_open');
+let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m, x === undefined ? '' : x); if (!c) fails++; };
+(async () => {
+  const { browser, p, errs } = await open({ w: 1600, h: 1000 });
+  const T = (f, a) => p.evaluate(f, a), sl = ms => p.waitForTimeout(ms);
+  const settle = async () => { await sl(1500); for (let k = 0; k < 40; k++) { const busy = await T(() => !!(MME.shell.cur.rt.test.econ() || {}).ms); if (busy) break; await sl(250); } await sl(3500); };
+  const tl = () => T(() => MME.shell.cur.rt.test.tl());
+  const idle = async (max = 400) => { for (let k = 0; k < max; k++) { await sl(800); const r = await tl(); if (!r.run && k > 1) return r; } return tl(); };
+  // two states, two cultures (west and east), one faith
+  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(), g = t.grid(); let cells = ''; const cw = [], ce = [], all = [];
+    for (let i = 0; i < g.N; i++) { const c = i % g.COLS, r = (i / g.COLS) | 0; cells += r > g.ROWS * 0.05 && r < g.ROWS * 0.95 && c > g.COLS * 0.03 && c < g.COLS * 0.97 ? (c < g.COLS / 2 ? 'A' : 'B') : '.'; (c < g.COLS / 2 ? cw : ce).push(i); all.push(i); }
+    d.cells = cells; d.states = [{ id: 'A', name: 'ตะวันตก', color: '#aa3333', sys: 'merc', gov: 'theocracy', rel: {} }, { id: 'B', name: 'ตะวันออก', color: '#3355aa', sys: 'merc', gov: 'absmon', rel: {} }];
+    d.cul = [{ id: 'c1', name: 'ชาวตะวันตก', col: '#996633', tr: [] }, { id: 'c2', name: 'ชาวตะวันออก', col: '#336699', tr: [] }]; d.culc = { c1: cw, c2: ce };
+    d.rel = [{ id: 'r1', name: 'ศาสนาหนึ่ง', col: '#777777', tr: [] }]; d.relc = { r1: all }; t.ecoSet(d); }); await settle();
+  const tr = await T(() => MME.shell.cur.rt.test.traits());
+  ok(['cannibal', 'headhunt', 'bloodfeud', 'berserk', 'grimlaw', 'bonehouse'].every(k => tr.cul.includes(k)) && ['humansac', 'flowerwar', 'witchhunt', 'deathcult', 'flagellant', 'endocannibal', 'retainer', 'keepdead'].every(k => tr.rel.includes(k)), 'the frightening marks are there to choose');
+  let all0 = await T(() => MME.shell.cur.rt.test.dynAll());
+  ok(all0.length > 50 && all0.every(x => x.b > 0 && x.d > 0 && x.u >= 0 && x.u <= 100 && x.sf >= 0 && x.sf <= 100 && x.lit >= 0 && x.lit <= 95), 'every community has births, deaths, unrest, safety and reading in range', all0.length);
+  ok(all0.some(x => x.leak > 0.01), 'far from the seat some of the centre\'s tax leaks away', Math.max(...all0.map(x => x.leak)).toFixed(3));
+  const L = await T(() => MME.shell.cur.rt.test.legit('A'));
+  ok(L && L.L > 0 && L.parts.length >= 3, 'a state has a legitimacy, with its reasons', JSON.stringify(L && L.parts));
+  ok(await T(() => MME.shell.cur.rt.test.dynSt().length === 2), 'and each state its averages');
+  // the frightening marks bite: feud and cannibalism in the east
+  const east = all0.filter((x, i) => true); const before = await T(() => MME.shell.cur.rt.test.dynAll());
+  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.cul[1].tr = ['bloodfeud', 'cannibal']; t.ecoSet(d); }); await settle();
+  const after = await T(() => MME.shell.cur.rt.test.dynAll()), bm = new Map(before.map(x => [x.id, x])), ch = after.filter(x => bm.has(x.id) && x.d > bm.get(x.id).d + 0.003 && x.sf < bm.get(x.id).sf - 8);
+  ok(ch.length > 10, 'blood feud kills more and makes towns less safe', ch.length);
+  await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.cul[1].tr = []; t.ecoSet(d); }); await settle();
+  // the stat map modes
+  ok(await T(() => !!document.querySelector('#mapModes select[data-mmx]')), 'the map modes have a menu of figures');
+  await T(() => { const s = document.querySelector('#mapModes select[data-mmx]'); s.value = 'x:unrest'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(800);
+  ok(await T(() => MME.shell.cur.rt.test.view() === 'x:unrest' && !!document.querySelector('#mapModes .mmleg')), 'choosing one washes the map and shows its key');
+  await T(() => { const s = document.querySelector('#mapModes select[data-mmx]'); s.value = 'x:lit'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(600);
+  await T(() => document.querySelector('#mapModes [data-mm=""]').click()); await sl(300);
+  ok(await T(() => MME.shell.cur.rt.test.view() === '' && !document.querySelector('#mapModes .mmleg')), 'and the plain map takes it off');
+  // the years
+  await T(() => document.querySelector('#tlbar [data-tl="on"]').click()); await sl(2500);
+  const y0 = (await tl()).from;
+  await T(y => MME.shell.cur.rt.test.tlGo(y), y0 + 30); const r = await idle();
+  ok(r.cur === y0 + 30 && !r.run, 'thirty years worked out', JSON.stringify({ cur: r.cur }));
+  const D = await T(() => MME.shell.cur.rt.test.dynCar());
+  ok(D && Object.keys(D.pm).length > 20 && Object.keys(D.ag).length > 50, 'people were born and died: the towns grew or shrank, and their ages shifted', D && Object.keys(D.pm).length);
+  ok(D && D.age.A === 60, 'the rulers have held thirty more years', D && D.age.A);
+  ok(D && D.kn.A > 0 && D.kn.B > 0, 'the states have built up knowledge', JSON.stringify(D && D.kn));
+  ok(D && Object.keys(D.mix).length > 0, 'people moved and mixed: some towns hold another culture too', D && Object.keys(D.mix).length);
+  ok(D && Object.keys(D.mg).length > 0, 'and some moved this last year', D && Object.keys(D.mg).length);
+  const hs = await T(() => MME.shell.cur.rt.test.dynHist());
+  ok(hs.length >= 25, 'each year is kept for the charts', hs.length);
+  const pm = Object.values(D.pm), mx = Math.max(...pm), mn = Math.min(...pm);
+  const fl = pm.filter(v => v <= 0.2).length; ok(mx < 2.5 && fl <= 2, 'no town runs away, and hardly any empties out, in thirty years', JSON.stringify({ mn, mx, fl }));
+  console.log('     world over the years:', JSON.stringify(hs.filter((h, i) => i % 10 === 0 || i === hs.length - 1).map(([y, w]) => [y, Math.round(w.p), +w.g.toFixed(1), +w.u.toFixed(1), +w.lit.toFixed(1), w.pl, w.fam, w.rv])));
+  await p.click('#modes button[data-mode="econ"]'); await sl(300); await p.click('#ecoTab button[data-t="gdp"]').catch(() => {}); await sl(1200);
+  ok(await T(() => !!document.querySelector('#ecobody svg.dynchart')), 'the overview draws the chart');
+  await T(() => { const s = document.querySelector('#ecobody select[data-dynm]'); s.value = 'lit'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(600);
+  ok(await T(() => !!document.querySelector('#ecobody svg.dynchart[aria-label="การรู้หนังสือ (%)"]')), 'and another figure on asking');
+  // the city card
+  await p.click('#modes button[data-mode="city"]').catch(() => {}); await sl(300);
+  const cid = await T(() => MME.shell.cur.rt.test.cityAll()[0].id); await T(id => MME.shell.cur.rt.test.select && MME.shell.cur.rt.test.select(id), cid); await sl(800);
+  ok(!errs.length, 'no errors', errs.join(' | '));
+  await browser.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK'); process.exit(fails ? 1 : 0);
+})();

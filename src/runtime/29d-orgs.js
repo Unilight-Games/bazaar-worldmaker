@@ -8,6 +8,8 @@ function orgCities(cities) {
   for (const c of cities) c.org = null;
   for (const o of ECO.orgs) for (const id of o.seats) { const c = by.get(id); if (c) (c.org || (c.org = [])).push(o); }
 }
+// v0.24.0: an organisation may sell its goods cheaper to one class (the owner, 29 Nov 2026), paying the difference from its treasury (29zp)
+const OCUTTO = { '': 'ทุกชนชั้น', poor: 'คนล่างสุด', low: 'ชนชั้นล่าง', mid: 'ชนชั้นกลาง', hi: 'ชนชั้นสูง' };
 function orgFor(o, cat) { return !o.cat || o.cat === cat; }
 // v0.21.0: an organisation is founded at a head office and opens branches from there (the owner, 26 Nov 2026). The head office
 // works harder than a branch (orgHq times its numbers), and every branch sends a share of the worth it adds home to it.
@@ -30,7 +32,7 @@ let ORGREM = new Map();
       for (const o of ECO.orgs) {
         const home = o.hq ? by.get(o.hq) : null; if (!home) continue; const k = Math.min(1, (o.prod || 0) + (o.val || 0)); if (!(k > 0)) continue; let sum = 0;
         for (const id of o.seats) { if (id === o.hq) continue; const r = by.get(id); if (!r) continue; const x = Math.min(Math.max(0, r.inc) * 0.2, TU('orgRemit') * k * r.gdp); r.inc -= x; sum += x; }
-        home.inc += sum; ORGREM.set(o.id, sum);
+        ORGREM.set(o.id, sum);                          // v0.24.0: into the organisation's own treasury (29zp), no longer the head office town's purse
       }
     }
     return sa(rows);
@@ -72,15 +74,19 @@ function orgTableHTML(rows) {
 }
 let orgPick = null;                                  // the organisation whose houses a click on a city sets up or takes down
 function ecoOrgsHTML() {
-  let h = `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-a="onew"${ECO.orgs.length >= 60 ? ' disabled' : ''}>เพิ่มองค์กร</button></div>`;
+  let h = `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-a="onew"${ECO.orgs.length >= 60 ? ' disabled' : ''}>เพิ่มองค์กร</button>${ECO.orgs.length > 1 ? foldBtns('o:') : ''}</div>`;
   if (!ECO.orgs.length) return h + `<p class="note">ยังไม่มีองค์กร เพิ่มองค์กรแล้วคลิกเมืองบนแผนที่เพื่อตั้งสำนักงานใหญ่ จากนั้นคลิกเมืองอื่นเพื่อแยกสาขา คลิกซ้ำเพื่อถอนสาขา เมืองหนึ่งมีหลายองค์กรได้</p>`;
   const E = ECON, rows = E ? ecoIncome(ecoGdp()) : null, V = orgValues(rows), names = new Map(visibleCities().map(c => [c.id, c.name || 'เมืองไม่มีชื่อ']));
   const pct = (o, f, label, max) => `<label>${label} <input type="number" data-f="${f}" min="0" max="${max}" step="1" value="${Math.round(o[f] * 1000) / 10}"> %</label>`;
   for (const o of ECO.orgs) {
     const v = V.get(o.id), seats = o.seats.filter(id => names.has(id)), free = [...names].filter(([id]) => !o.seats.includes(id)).sort((a, b) => a[1].localeCompare(b[1], 'th'));
-    h += `<div class="eform${orgPick === o.id ? ' picked' : ''}" data-org="${o.id}"><div class="erow"><input type="color" data-f="ocolor" value="${o.color}" aria-label="สีขององค์กร"><input type="text" data-f="oname" maxlength="60" value="${esc(o.name)}" style="flex:1"></div>`
+    const kids = seats.filter(id => id !== o.hq).length, open = GDPV['o:' + o.id] != null ? GDPV['o:' + o.id] === 1 : orgPick === o.id;   // v0.24.0: each card folds (the owner, 29 Nov 2026: they took too much room)
+    h += `<details class="efold scard orgfold" data-fold="o:${o.id}"${open ? ' open' : ''}><summary><i class="odot" style="background:${o.color}"></i>${esc(o.name)} <small>${esc(OKIND[o.kind][0])} · ${o.hq ? 'สำนักงานใหญ่ที่ ' + esc(names.get(o.hq) || '') + ' · สาขา ' + kids + ' เมือง' : 'ยังไม่ตั้งสำนักงานใหญ่'} · ปีละ ${ecoNumF(v.year)}</small></summary>`
+      + `<div class="eform${orgPick === o.id ? ' picked' : ''}" data-org="${o.id}"><div class="erow"><input type="color" data-f="ocolor" value="${o.color}" aria-label="สีขององค์กร"><input type="text" data-f="oname" maxlength="60" value="${esc(o.name)}" style="flex:1"></div>`
       + `<div class="erow"><label>ชนิด <select data-f="okind">${Object.entries(OKIND).map(([k, z]) => `<option value="${k}"${k === o.kind ? ' selected' : ''}>${z[0]}</option>`).join('')}</select></label><label>ทำงานกับ <select data-f="ocat"><option value="">สินค้าทุกประเภท</option>${ECATS.map(c => `<option value="${c}"${c === o.cat ? ' selected' : ''}>${esc(ECAT[c].name)}</option>`).join('')}</select></label></div>`
       + `<div class="erow">${pct(o, 'prod', 'เพิ่มผลผลิต', 200)}${pct(o, 'val', 'เพิ่มมูลค่าสินค้า', 200)}${pct(o, 'well', 'ยกความเป็นอยู่', 100)}${pct(o, 'haul', 'ลดค่าขนส่ง', 90)}</div>`
+      + `<div class="erow">${pct(o, 'cut', 'ลดราคาสินค้า', 90)}<label>ให้ <select data-f="oto">${Object.entries(OCUTTO).map(([k, n]) => `<option value="${k}"${k === (o.to || '') ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`
+      + (typeof orgBankHTML === 'function' ? orgBankHTML(o) : '')
       + `<div class="erow"><label><input type="checkbox" data-f="onet"${o.net ? ' checked' : ''}> สาขาค้ากันเองข้ามกรอบของรัฐ</label><label>ทุนตั้งต้น <input type="number" data-f="obase" min="0" step="1000" value="${o.base || 0}" style="width:8em"> ${esc(ECO.central.name)}</label></div>`
       + `<div class="erow"><label>สำนักงานใหญ่ <select data-f="ohq"><option value="">ยังไม่ตั้ง</option>${[...names].sort((a, b) => a[1].localeCompare(b[1], 'th')).map(([id, n]) => `<option value="${esc(id)}"${id === o.hq ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${o.hq && ORGREM.get(o.id) ? `<span class="lbl">สาขาส่งกำไรเข้าปีละ ${ecoNumF(ORGREM.get(o.id))}</span>` : ''}</div>`
       + (o.hq ? `<div class="tr w">สาขา ${seats.length - 1} เมือง${seats.length > 1 ? ' ' + seats.filter(id => id !== o.hq).map(id => `<span class="ochip">${esc(names.get(id))}${editable ? `<button type="button" data-a="oseat" data-c="${esc(id)}" aria-label="ถอนสาขาที่ ${esc(names.get(id))}">×</button>` : ''}</span>`).join('') : ''}</div>`
@@ -88,7 +94,7 @@ function ecoOrgsHTML() {
         : `<div class="tr w">ตั้งสำนักงานใหญ่ก่อน แล้วจึงแยกสาขาไปเมืองอื่น เลือกจากรายการ หรือกดปุ่มแล้วคลิกเมืองบนแผนที่</div><div class="btns"><button type="button" class="btn${orgPick === o.id ? ' on' : ''}" data-a="opick">${orgPick === o.id ? 'คลิกเมืองที่จะเป็นสำนักงานใหญ่' : 'ตั้งสำนักงานใหญ่บนแผนที่'}</button></div>`)
       + `<div class="tr">สร้างมูลค่าปีละ <b>${ecoNumF(v.year)}</b> ${esc(ECO.central.name)} มูลค่าองค์กร <b>${ecoNumF(v.value)}</b></div>`
       + `<div class="tr w">ผลผลิตที่เพิ่ม ${ecoNumF(v.made)} · มูลค่าที่เพิ่ม ${ecoNumF(v.worth)} · ค่าขนที่ประหยัด ${ecoNumF(v.saved)} · ค่าธรรมเนียมเครือข่าย ${ecoNumF(v.fee)} · ความช่วยเหลือ ${ecoNumF(v.help)}</div>`
-      + `<div class="btns"><button type="button" class="btn warn" data-a="odel">ลบองค์กรนี้</button></div></div>`;
+      + `<div class="btns"><button type="button" class="btn warn" data-a="odel">ลบองค์กรนี้</button></div></div></details>`;
   }
   return h + `<p class="note">เพิ่มผลผลิตคูณของที่เมืองทำได้ในประเภทที่องค์กรทำงานด้วย เพิ่มมูลค่าสินค้านับเข้า GDP ของเมืองโดยไม่เปลี่ยนปริมาณ ยกความเป็นอยู่เพิ่มรายได้ของคนในเมืองเป็นสัดส่วนของ GDP ลดค่าขนส่งลดค่าเดินทางของเส้นที่ปลายข้างนั้นมีสาขา ปลายละครึ่งของตัวเลข สำนักงานใหญ่ทำงานได้ ${TU('orgHq')} เท่าของสาขา และสาขาส่งกำไรเข้าสำนักงานใหญ่ร้อยละ ${ecoPc(TU('orgRemit'))} ของ GDP เมืองสาขาคูณกำลังขององค์กร สาขาที่ค้ากันเองข้ามกรอบของรัฐไม่ต้องผ่านศูนย์ของศักดินา เมืองศูนย์กลางของสังคมนิยม คนกลางของคู่อริ หรือกำแพงภาษี โดยจ่ายค่าธรรมเนียมให้องค์กรร้อยละ ${ecoPc(TU('orgFee'))} มูลค่าองค์กรคือทุนตั้งต้นบวกมูลค่าที่สร้างต่อปี ${TU('orgYears')} ปี ตัวเลขสองตัวหลังแก้ได้ที่แท็บตัวเลข</p>`;
 }
@@ -107,7 +113,7 @@ $('ecobody').addEventListener('click', e => {
   if (a === 'gsortc') { const k = b.dataset.k; if (GDPV.k === k) GDPV.d = -GDPV.d; else { GDPV.k = k; GDPV.d = k === 'name' ? 1 : -1; } gdpKeep(); ecoRender(); return; }
   if (!editable || a[0] !== 'o') return;
   const o = b.closest('[data-org]') ? ECO.orgs.find(x => x.id === b.closest('[data-org]').dataset.org) : null;
-  if (a === 'onew') { if (ECO.orgs.length >= 60) return; const z = OKIND.guild, id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); ECO.orgs.push({ id, name: 'องค์กรที่ ' + (ECO.orgs.length + 1), kind: 'guild', color: SCOLS[(ECO.orgs.length * 3 + 3) % SCOLS.length], cat: '', ...z[1], base: 0, seats: [], hq: '' }); orgPick = id; }
+  if (a === 'onew') { if (ECO.orgs.length >= 60) return; const z = OKIND.guild, id = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); ECO.orgs.push({ id, name: 'องค์กรที่ ' + (ECO.orgs.length + 1), kind: 'guild', color: SCOLS[(ECO.orgs.length * 3 + 3) % SCOLS.length], cat: '', ...z[1], base: 0, seats: [], hq: '' }); orgPick = id; GDPV['o:' + id] = 1; }
   else if (a === 'odel' && o) { ECO.orgs = ECO.orgs.filter(x => x !== o); if (orgPick === o.id) orgPick = null; }
   else if (a === 'opick' && o) { orgPick = orgPick === o.id ? null : o.id; ecoRender(); return; }
   else if (a === 'oseat' && o) { o.seats = o.seats.filter(id => id !== b.dataset.c); }
@@ -126,6 +132,8 @@ $('ecobody').addEventListener('change', e => {
   else if (f === 'prod' || f === 'val') o[f] = clamp((num || 0) / 100, 0, 2);
   else if (f === 'well') o.well = clamp((num || 0) / 100, 0, 1);
   else if (f === 'haul') o.haul = clamp((num || 0) / 100, 0, 0.9);
+  else if (f === 'cut') o.cut = clamp((num || 0) / 100, 0, 0.9);
+  else if (f === 'oto') o.to = OCUTTO[el.value] != null ? el.value : '';
   else if (f === 'onet') o.net = el.checked ? 1 : 0;
   else if (f === 'obase') o.base = clamp(num || 0, 0, 1e12);
   else if (f === 'oadd' && o.hq && el.value && !o.seats.includes(el.value) && o.seats.length < 400) o.seats.push(el.value);

@@ -272,6 +272,16 @@ aside .card h2 { position: relative; }
 .mapmodes button { border: 1px solid transparent; background: transparent; color: var(--text); font: 500 .74rem/1.2 var(--body); padding: 3px 7px; border-radius: 4px; cursor: pointer; }
 .mapmodes button:hover, .mapmodes button:focus-visible { border-color: var(--line); outline: none; }
 .mapmodes button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
+.mapmodes select { border: 1px solid transparent; background: transparent; color: var(--text); font: 500 .74rem/1.2 var(--body); padding: 2px 3px; border-radius: 4px; cursor: pointer; max-width: 9.5em; }
+.mapmodes select.on { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
+.mapmodes select option { background: var(--panel, #1c1b19); color: var(--text); }
+.mapmodes .mmleg { flex-basis: 100%; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font: 500 .68rem/1.2 var(--body); color: var(--muted, #9a948a); padding: 1px 4px 0; }
+.mapmodes .mmleg b { color: var(--text); font-weight: 600; }
+.mapmodes .mmramp { display: inline-block; width: 90px; height: 8px; border-radius: 3px; border: 1px solid var(--line); }
+svg.dynchart { width: 100%; max-width: 420px; height: auto; display: block; margin: 4px 0 6px; }
+svg.dynchart .ax { stroke: var(--line, #444); stroke-width: 1; }
+svg.dynchart .ln { fill: none; stroke: var(--brass, #cfa95e); stroke-width: 2; stroke-linejoin: round; }
+svg.dynchart text { fill: var(--muted, #9a948a); font: 9px var(--body, sans-serif); }
 .mapmodes.bytab button[aria-pressed="true"] { border-style: dashed; }
 #mapbox.bare .mapmodes { display: none !important; }
 /* v0.21.0: the keys of the tool in hand, on the map */

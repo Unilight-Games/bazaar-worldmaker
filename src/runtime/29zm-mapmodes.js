@@ -7,7 +7,7 @@
 const mmEl = document.createElement('div'); mmEl.className = 'mapmodes'; mmEl.id = 'mapModes'; mmEl.setAttribute('role', 'group'); mmEl.setAttribute('aria-label', 'มุมมองแผนที่'); $('mapbox').appendChild(mmEl);
 let mmKey = '';
 function mapModeNow() {
-  if (BEL.view === 'cul' || BEL.view === 'rel') return BEL.view;
+  if (BEL.view === 'cul' || BEL.view === 'rel' || /^x:/.test(BEL.view)) return BEL.view;
   if (BEL.view === 'adm') { const t = ADM.vt == null ? ECO.admv.fill : ADM.vt; return t === 3 ? 'st' : 'a' + t; }
   return '';
 }
@@ -18,7 +18,7 @@ function mapModeList() {
     ['cul', 'วัฒนธรรม', 'ระบายสีตามวัฒนธรรมของผู้คน'], ['rel', 'ศาสนา', 'ระบายสีตามศาสนาของผู้คน']];
 }
 function mapModeSet(k, quiet) {
-  if (k === 'cul' || k === 'rel') { BEL.view = k; ADM.vt = null; }
+  if (k === 'cul' || k === 'rel' || /^x:/.test(k)) { BEL.view = k; ADM.vt = null; }   // v0.24.0: x:… is a figure of the communities (29zo)
   else if (k === 'st' || /^a[0-2]$/.test(k)) { BEL.view = 'adm'; ADM.vt = k === 'st' ? 3 : +k[1]; }
   else { BEL.view = ''; ADM.vt = null; }
   admSheetKey = ''; mapModeRender(); requestDraw();
@@ -28,17 +28,21 @@ function mapModeSet(k, quiet) {
   else if (/^a/.test(k) && !ECO.adm.some(u => u.t >= +k[1])) flash('ยังไม่มีหน่วยการปกครองระดับนี้ ตั้งได้ที่ เศรษฐกิจ › การปกครอง');
   else if ((k === 'cul' || k === 'rel') && !belList(k).length) flash(k === 'cul' ? 'ยังไม่มีวัฒนธรรม ตั้งได้ที่ เศรษฐกิจ › วัฒนธรรม' : 'ยังไม่มีศาสนา ตั้งได้ที่ เศรษฐกิจ › ศาสนา');
 }
-function mapModeStep(d) { const L = mapModeList().map(x => x[0]), i = L.indexOf(mapModeNow()); const k = L[(i + d + L.length) % L.length]; mapModeSet(k, true); flash('มุมมอง: ' + mapModeList().find(x => x[0] === k)[1]); }
+const mapModeAll = () => [...mapModeList(), ...DSTAT.map(x => ['x:' + x[0], x[1], 'ระบายสีตาม' + x[1] + 'ของแต่ละชุมชน'])];
+function mapModeStep(d) { const A = mapModeAll(), L = A.map(x => x[0]), i = L.indexOf(mapModeNow()); const k = L[(i + d + L.length) % L.length]; mapModeSet(k, true); flash('มุมมอง: ' + A.find(x => x[0] === k)[1]); }
 function mapModeRender() {
   // a tab that colours the map in its own right (the government, culture, faith) is what the row shows while it is open
   const tab = mode === 'econ' && (ecoTab === 'adm' || ecoTab === 'cul' || ecoTab === 'rel') ? (ecoTab === 'adm' ? (admFillNow() === 3 ? 'st' : 'a' + admFillNow()) : ecoTab) : null;
   // on a narrow map (a phone) the row folds to one button that steps through the modes, as L does
   const L = mapModeList(), now = tab || mapModeNow(), small = box.clientWidth < 560, key = now + '|' + !!tab + '|' + small + '|' + L.map(x => x[1]).join(); if (key === mmKey) return; mmKey = key; mmEl.classList.toggle('bytab', !!tab);
-  if (small) { const c = L.find(x => x[0] === now) || L[0]; mmEl.innerHTML = `<button type="button" data-mmstep="1" aria-pressed="${!!now}" title="กดเพื่อเปลี่ยนมุมมอง (L)">มุมมอง: ${esc(c[1])}</button>`; return; }
+  const st = !tab ? dstatOf(now) : null, leg = st ? dynLegend(st) : '';
+  if (small) { const c = mapModeAll().find(x => x[0] === now) || L[0]; mmEl.innerHTML = `<button type="button" data-mmstep="1" aria-pressed="${!!now}" title="กดเพื่อเปลี่ยนมุมมอง (L)">มุมมอง: ${esc(c[1])}</button>` + leg; return; }
   mmEl.title = tab ? 'แท็บที่เปิดอยู่ระบายสีแผนที่เอง มุมมองที่เลือกจะกลับมาเมื่อออกจากแท็บ' : '';
-  mmEl.innerHTML = `<span class="mmcap">มุมมอง</span>` + L.map(([k, n, t]) => `<button type="button" data-mm="${k}" aria-pressed="${k === now}" title="${esc(t)} (L)">${esc(n)}</button>`).join('');
+  mmEl.innerHTML = `<span class="mmcap">มุมมอง</span>` + L.map(([k, n, t]) => `<button type="button" data-mm="${k}" aria-pressed="${k === now}" title="${esc(t)} (L)">${esc(n)}</button>`).join('')
+    + `<select data-mmx="1" aria-label="ค่าสถานะ" title="ระบายสีตามค่าสถานะของชุมชน (L)"${st ? ' class="on"' : ''}><option value="">ค่าสถานะ…</option>${DSTAT.map(x => `<option value="x:${x[0]}"${'x:' + x[0] === now ? ' selected' : ''}>${esc(x[1])}</option>`).join('')}</select>` + leg;
   const sh = $('admShow'); if (sh) sh.checked = BEL.view === 'adm';
 }
+mmEl.addEventListener('change', e => { const el = e.target.closest('[data-mmx]'); if (!el) return; sfx('tick'); mapModeSet(el.value || ''); });
 mmEl.addEventListener('click', e => { if (e.target.closest('[data-mmstep]')) { sfx('tick'); mapModeStep(1); return; } const b = e.target.closest('[data-mm]'); if (!b) return; sfx('tick'); mapModeSet(b.dataset.mm); });
 // where it stands: just above the small map, or beside its button when it is folded
 function mapModePlace() {

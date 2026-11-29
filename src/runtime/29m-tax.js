@@ -88,6 +88,7 @@ function tollRate(ci, cj) {
 { const lc = ecoLinkCost; ecoLinkCost = function (L, cities) { const c = lc(L, cities), a = cities[L.ia].sto, b = cities[L.ib].sto; if (!a || a !== b) return c; const p = FISC.pub.get(a.id) || 0; return c * (1 - Math.min(0.2, TU('pubRoad') * p)); }; }
 
 // ---- the year (called from socApply, after the trade's books and before well-being) ----
+let taxMul = r => 1, taxFar = (r, s) => 0;        // v0.24.0: riots and revolt keep the tax back; distance lets it leak on the way (29zo)
 function taxApply(rows, book) {
   const E = ECON, per = ECO.central.per; FISC = { st: new Map(), unit: new Map(), pub: FISC.pub };
   for (const r of rows) { r.tax = 0; r.taxC = 0; r.taxL = 0; r.taxLoc = []; r.taxBack = 0; r.taxWell = 0; r.taxWhy = []; r.taxParts = {}; r.stab = null; }
@@ -108,7 +109,7 @@ function taxApply(rows, book) {
     const main = k => { let best = null, n = 0; for (const [x, v] of cnt[k]) if (v > n) { n = v; best = x; } return best; }, mc = main('cul'), mr = main('rel');
     const UT = new Map(), uOf = u => { let U = UT.get(u.id); if (!U) UT.set(u.id, U = { u, st: s.id, got: 0, toll: 0, kept: 0, leak: 0, ppl: 0, stab: 0, inc: 0, gdp: 0, rows: [], bud: { mil: 0, adm: 0, pub: 0, wel: 0 }, tr: 0, rate: 0, base: '' }); return U; };
     g.rows.forEach((r, j) => {
-      const k = g.ks[j], m = ECO.cmul[r.c.id] != null ? ECO.cmul[r.c.id] : 1, made = Math.max(0, r.made || 0), ch = chainOf(r), base0 = Math.max(0, r.inc);
+      const k = g.ks[j], m = (ECO.cmul[r.c.id] != null ? ECO.cmul[r.c.id] : 1) * taxMul(r), made = Math.max(0, r.made || 0), ch = chainOf(r), base0 = Math.max(0, r.inc);
       // the centre's taxes, less where the land is not folded in, or a unit over it rules itself
       const parts = { poll: F.poll * mean * r.people, land: F.land * Math.max(0, r.gdp - made), corp: F.corp * made, vat: F.vat * base0, lic: F.lic * Math.max(0, r.exX || 0), imp: imp[k] };
       let auto = 1; for (const t of [1, 2]) { const u = ch[t]; if (u && AUTON[u.type]) auto *= AUTON[u.type]; }
@@ -143,7 +144,7 @@ function taxApply(rows, book) {
     const capRow = (() => { const k = ECOX.cap.get(s), id = k != null && ECOX.C[k] ? ECOX.C[k].id : s.cap; return seatRow(id) || g.rows.reduce((a, r) => !a || r.people > a.people ? r : a, null); })();
     const corrAt = stab => clamp(F.corr * GF.corr * (1.5 - stab / 100) * (1 - 0.8 * F.bud.adm), 0, 0.6);
     // the centre: what sticks to fingers on the way goes to the capital's men
-    for (const r of g.rows) { const lk = r.taxC * corrAt(r.stab); S.leak += lk; S.reach += r.taxC - lk; if (capRow) { capRow.inc += lk; capRow.taxBack += lk; } }
+    for (const r of g.rows) { const lk = r.taxC * corrAt(r.stab), lf = (r.taxC - lk) * taxFar(r, s); S.leak += lk + lf; S.reach += r.taxC - lk - lf; if (capRow) { capRow.inc += lk; capRow.taxBack += lk; } r.taxFar = lf; if (lf > 0) { r.inc += lf; r.taxBack += lf; } }   // v0.24.0: and what the local men keep of it far from the seat (29zo)
     // each unit spends its own: its seat's court and guard, its roads and alms to its own people by head; the rest is its treasury
     for (const U of UT.values()) {
       U.stab = U.ppl > 0 ? U.stab / U.ppl : 0; const u = U.u, F2 = unitBud(u, F), seat = seatRow(u.seat) || U.rows.reduce((a, r) => !a || r.people > a.people ? r : a, null);
