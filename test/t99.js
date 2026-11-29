@@ -33,6 +33,15 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const kw2 = await T(() => { const t = MME.shell.cur.rt.test, D = t.dynCar(); for (const k of Object.keys(D.kin)) { const w = t.kinWhy(k); if (w && w.length) return w; } return null; });
   console.log('     rulers', JSON.stringify(await T(() => { const t = MME.shell.cur.rt.test; return t.kinRul(t.cityAll()[3].id); })), JSON.stringify(await T(c => MME.shell.cur.rt.test.kin(c), cap)));
   ok(kw2 && kw2.some(([n, P]) => n === 'สอง' && P.some(q => /กดขี่/.test(q[0]))), 'oppressed by rulers who are of the other people', JSON.stringify(kw2));
+  // a later year's choice takes the town from that year on
+  const y0 = (await tl()).from, town = await T(() => MME.shell.cur.rt.test.cityAll()[5].id);
+  await T(y => MME.shell.cur.rt.test.tlGo(y), y0 + 10); await idle();
+  await T(id => { const t = MME.shell.cur.rt.test, d = t.eco(); d.ckin = Object.assign({}, d.ckin, { [id]: 'k2' }); t.ecoSet(d); }, town); await settle(); await idle();
+  const now = await T(id => MME.shell.cur.rt.test.kin(id), town); ok(now.k2 === 1, 'a people chosen in a later year shows at once', JSON.stringify(now));
+  await T(y => MME.shell.cur.rt.test.tlGo(y), y0 + 13); await idle();
+  const later = await T(id => MME.shell.cur.rt.test.kin(id), town); ok(later.k2 > 0.8, 'and the years carry it on', JSON.stringify(later));
+  await T(y => MME.shell.cur.rt.test.tlGo(y), y0 + 5); await idle();
+  const before = await T(id => MME.shell.cur.rt.test.kin(id), town); ok(!(before.k2 > 0.8), 'the years before it are as they were', JSON.stringify(before));
   ok(!errs.length, 'no page errors', errs.slice(0, 3).join(' | '));
   await browser.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

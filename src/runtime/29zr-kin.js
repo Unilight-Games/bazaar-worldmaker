@@ -88,8 +88,11 @@ function kinLead(m, r, s) {
   const cur = m[r] || 0; if (cur >= s) return m; let rest = 0; for (const [k, v] of Object.entries(m)) if (k !== r) rest += v;
   if (!(rest > 0)) return { [r]: 1 }; const out = { [r]: s }; for (const [k, v] of Object.entries(m)) if (k !== r) out[k] = Math.round(v * (1 - s) / rest * 1000) / 1000; return out;
 }
-Object.assign(ETUNE, { kinMain: [0.65, 0.5, 1, 0.05, 'สัดส่วนอย่างน้อยของเผ่าหลักในชุมชน (0.65 คือเกือบสองในสาม)', 'เผ่าพันธุ์'] });
-const kinMix = id => { if (!ECO.kin.length) return {}; const D = dynC(); const m = D && D.kin && D.kin[id]; return m && Object.keys(m).some(kinById) ? m : kinMix0(id); };
+Object.assign(ETUNE, { kinUneven: [1, 0, 3, 0.1, 'แรงของสิ่งที่แต่ละเผ่าเจอไม่เท่ากันในไทม์ไลน์ ทั้งพื้นที่ โรค ความอดอยาก การกดขี่ และการย้ายถิ่น (1 คือปกติ 0 คือปิด)', 'เผ่าพันธุ์'], kinMain: [0.65, 0.5, 1, 0.05, 'สัดส่วนอย่างน้อยของเผ่าหลักในชุมชน (0.65 คือเกือบสองในสาม)', 'เผ่าพันธุ์'] });
+// v0.27.6: what the years carry stands only while the map under it is the same: a people painted again, or a main people chosen,
+// in a later year takes the town afresh from that year (the key is the town's mix as the map alone would give it)
+const kinKey = m => Object.entries(m).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([r, s]) => r + ':' + s).join(',');
+const kinMix = id => { if (!ECO.kin.length) return {}; const D = dynC(); const m = D && D.kin && D.kin[id]; return m && Object.keys(m).some(kinById) && (!D.ks || D.ks[id] == null || D.ks[id] === kinKey(kinMix0(id))) ? m : kinMix0(id); };
 const kinEach = (m, f) => { let t = 0; for (const [r, s] of Object.entries(m)) { const o = kinById(r); if (o && s > 0) { f(o, s); t += s; } } return t; };
 const kinAvg = (m, g, def) => { let a = 0; const t = kinEach(m, (o, s) => { a += s * g(o); }); return t > 0 ? a / t + def * (1 - Math.min(1, t)) : def; };
 
@@ -156,6 +159,8 @@ function kinYear() {
   if (!ECO.kin.length) return;
   for (const [id, x] of DYN.city) {
     const m = kinMix(id), L = Object.entries(m).filter(([r, s]) => kinById(r) && s > 0); if (!L.length) continue; x.kin = m;
+    // v0.27.6: a town's minority counts its peoples as well as its cultures and faiths (the minorities' figure, and the seats they get)
+    { let top = 0, t = 0; for (const [, s] of L) { t += s; top = Math.max(top, s); } if (t > 0) x.mn = Math.max(x.mn || 0, 1 - top / t); }
     const h = kinHexOf(id); let fit = 0; for (const [r, s] of L) fit += s * kinFit(kinById(r), h).f;
     x.birth *= kinAvg(m, o => o.birth * kinTrFx(o).birth, 1) * (1 + 0.06 * fit); x.att += 8 * fit;
     const im = kinImm(id); if (im > 0 && x.dParts.length) {          // those who never age die only by mischance, sickness, hunger or a blade
@@ -204,7 +209,7 @@ const kinWhyNow = id => { if (!ECO.kin.length || !ECON || !dynC()) return []; co
 // ---- the years: the peoples go with the people who move, breed at their own pace, mix where they may (29zo) ----
 function kinStep(C, E, D) {
   if (!ECO.kin.length) return; const cs = E.cities, n = cs.length, X = DYN.city, D0 = C.dyn || {}; D.kin = {};
-  const mix = cs.map(c => { const m = D0.kin && D0.kin[c.id]; return { ...(m && Object.keys(m).some(kinById) ? m : kinMix0(c.id)) }; }), P = cs.map(c => c.people || 0);
+  D.ks = {}; const mix = cs.map(c => { const m0 = kinMix0(c.id), key = kinKey(m0), m = D0.kin && D0.kin[c.id], same = !D0.ks || D0.ks[c.id] == null || D0.ks[c.id] === key; D.ks[c.id] = key; return { ...(m && same && Object.keys(m).some(kinById) ? m : m0) }; }), P = cs.map(c => c.people || 0);
   // v0.27.5 (the owner, 30 Nov 2026): what the land, the sickness, the hunger, the hatred and the rulers do falls on each people
   // by its own nature, where before it fell on the whole town alike
   const F = o => kinTrFx(o), FIT = new Map(), fitOf = (k, r) => { const key = k + '|' + r; let v = FIT.get(key); if (v === undefined) { const o = kinById(r); v = o ? kinFit(o, kinHexOf(cs[k].id)).f : 0; FIT.set(key, v); } return v; };
@@ -212,7 +217,7 @@ function kinStep(C, E, D) {
   // moving: who goes is not a fair slice of the town: the hated and those who live badly there leave first, and each goes where its
   // own people already are and where the land suits it
   const prev = mix.map(m => ({ ...m })), sent = cs.map(() => ({})), recv = cs.map(() => ({})), inn = new Float64Array(n), out = new Float64Array(n);
-  const push = (k, r) => 1 + 2 * hated(prev[k], r) + 0.5 * Math.max(0, -fitOf(k, r)), pull = (j, r) => (0.25 + (prev[j][r] || 0)) * clamp(1 + 0.3 * fitOf(j, r), 0.3, 1.6) * Math.max(0.2, 1 - 0.6 * hated(prev[j], r));
+  const U = TU('kinUneven'), push = (k, r) => 1 + U * (2 * hated(prev[k], r) + 0.5 * Math.max(0, -fitOf(k, r))), pull = (j, r) => (0.25 + (prev[j][r] || 0)) * clamp(1 + 0.3 * U * fitOf(j, r), 0.3, 1.6) * Math.max(0.2, 1 - 0.6 * U * hated(prev[j], r));
   for (const [k, j, q] of DYNMOVE) { if (!(q > 0)) continue; out[k] += q; inn[j] += q; const w = {}; let t = 0;
     for (const [r, s] of Object.entries(prev[k])) { if (!(s > 0) || !kinById(r)) continue; const v = s * push(k, r) * pull(j, r); w[r] = v; t += v; }
     if (!(t > 0)) continue; for (const r of Object.keys(w)) { const a = q * w[r] / t; sent[k][r] = (sent[k][r] || 0) + a; recv[j][r] = (recv[j][r] || 0) + a; } }
@@ -227,7 +232,7 @@ function kinStep(C, E, D) {
       const { ex } = kinUneven(c.id, k, x, m, E, r => fitOf(k, r), RUL);
       let em = 0; for (const r of ids) em += m[r] * ex[r];
       // each breeds at its own pace and dies at its own age, and bears what falls on it more or less than the rest
-      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1) - (ex[r] - em)); }
+      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1) - (ex[r] - em) * TU('kinUneven')); }
       // children of mixed couples: the stronger blood takes them; some pairs have none
       for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
         const A = kinById(ids[a]), Bk = kinById(ids[b]); if (A.nomix.includes(Bk.id) || Bk.nomix.includes(A.id) || F(A).solo || F(Bk).solo) continue;

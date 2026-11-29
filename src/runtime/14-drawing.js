@@ -187,7 +187,7 @@ function draw() {
   const px = 1 / view.s, panning = act && act.k === 'pan';
   if (mode === 'climate') drawClimate(ctx, px);
   if ((mode === 'view' || mode === 'climate') && hot >= 0) { ctx.beginPath(); hexPath(ctx, hot, 1); ctx.lineWidth = 2.2 * px; ctx.strokeStyle = 'rgba(255,240,200,.95)'; ctx.stroke(); }
-  if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null)) {
+  if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null) && !(typeof featPick !== 'undefined' && featPick != null)) {
     const h = hexAt(cursor[0], cursor[1]);
     if (h >= 0) {
       ctx.beginPath(); for (const i of brush(h, bsize)) hexPath(ctx, i, 1);

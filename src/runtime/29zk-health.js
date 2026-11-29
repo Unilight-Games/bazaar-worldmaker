@@ -112,12 +112,12 @@ const PLAGUE = ['ต่ำ', 'ปานกลาง', 'สูง'];
 const hCity = id => { if (!HEALTH.size && ECON) ecoIncome(ecoGdp()); return HEALTH.get(id) || null; };
 const hState = id => { if (!HSTATE.size && ECON) ecoIncome(ecoGdp()); return HSTATE.get(id) || null; };
 { const sc = stateChips; stateChips = function (s, cnt) { const p = hState(s.id); return sc(s, cnt) + (p ? hChip(p.lv) : ''); }; }
-{ const px = peekCityExtra; peekCityExtra = (c, E) => { const H = hCity(c.id); return px(c, E) + (H ? `<div class="m">สุขภาพ: <b style="color:${HLV[H.lv][1]}">${esc(HLV[H.lv][0])}</b> · อายุขัยราว ${H.life} ปี</div>` : ''); }; }
+{ const px = peekCityExtra; peekCityExtra = (c, E) => { const H = hCity(c.id); return px(c, E) + (H ? `<div class="m">สุขภาพ: <b style="color:${HLV[H.lv][1]}">${esc(HLV[H.lv][0])}</b> ${H.imm >= 0.999 ? ' · ไม่มีใครแก่ตาย' : ' · อายุขัยราว ' + H.life + ' ปี'}</div>` : ''); }; }
 {
   const anchor = $('cfPros'); if (anchor && !$('cfHealth')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfHealth'; anchor.insertAdjacentElement('afterend', d); }
   const fill = () => { const box = $('cfHealth'); if (!box) return; const H = sel ? hCity(sel) : null; if (!H) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
     const pos = H.parts.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), neg = H.parts.filter(x => x[1] < 0).sort((a, b) => a[1] - b[1]);
-    box.innerHTML = `<div class="tr"><b>สุขภาพและสุขอนามัย</b> ${hChip(H.lv)} <small>คะแนน ${Math.round(H.score)} จาก 100 · อายุขัยเฉลี่ยราว ${H.life} ปี · เสี่ยงโรคระบาด${PLAGUE[H.plague]}</small></div>` + (typeof kinLivesTxt === 'function' && kinLivesTxt(H) ? `<div class="tr w">${esc(kinLivesTxt(H))}</div>` : '')
+    box.innerHTML = `<div class="tr"><b>สุขภาพและสุขอนามัย</b> ${hChip(H.lv)} <small>คะแนน ${Math.round(H.score)} จาก 100 · อายุขัยเฉลี่ยราว ${H.life} ปี · เสี่ยงโรคระบาด${PLAGUE[H.plague]}</small></div>` + (H.imm >= 0.999 ? `<div class="tr w">ทั้งชุมชนไม่แก่ตาย อายุขัยข้างบนเป็นของคนที่แก่ตายได้ถ้ามีมาอยู่</div>` : typeof kinLivesTxt === 'function' && kinLivesTxt(H) ? `<div class="tr w">${esc(kinLivesTxt(H))}</div>` : '')
       + (pos.length ? `<div class="tr w">ช่วย: ${pos.slice(0, 5).map(([w, v]) => `${esc(w)} +${v}`).join(' · ')}</div>` : '') + (neg.length ? `<div class="tr w">ซ้ำเติม: ${neg.slice(0, 5).map(([w, v]) => `${esc(w)} ${v}`).join(' · ')}</div>` : ''); };
   const rf = refreshForm; refreshForm = function () { rf(); fill(); };
   const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };

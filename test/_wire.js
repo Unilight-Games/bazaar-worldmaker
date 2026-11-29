@@ -16,7 +16,7 @@ const open = require('./_open');
   const L = [
     ['race big body', "d.kin[0].size=2.5"], ['race farmers', "d.kin[0].work={farm:2,herd:2}"], ['race hardy', "d.kin[0].res=2"], ['race undying', "d.kin[0].life=100"],
     ['race hates', "const odd = d.kinc.k1.filter((_, i) => i % 2); d.kinc.k1 = d.kinc.k1.filter((_, i) => !(i % 2)); d.kinc.k2 = d.kinc.k2.concat(odd); d.kin[0].rel={k2:-1}; d.kin[1].rel={k1:-1}"],
-    ['race too hot', "d.kin[0].th=0"], ['academy everywhere', "d.edu={}; for (const c of MME.shell.cur.rt.test.cityAll()) d.edu[c.id]=['academy','town']"],
+    ['race too hot', "d.kin[0].th=0"], ['race long-lived', "d.kin[0].life=3"], ['race frail', "d.kin[0].res=-2"],  ['academy everywhere', "d.edu={}; for (const c of MME.shell.cur.rt.test.cityAll()) d.edu[c.id]=['academy','town']"],
     ['state school policy', "d.states[0].edu='public'"], ['wall+fort', "d.tr={}; for (const c of MME.shell.cur.rt.test.cityAll()) d.tr[c.id]=['wall','fort']"],
     ['hospital+sewer', "d.tr={}; for (const c of MME.shell.cur.rt.test.cityAll()) d.tr[c.id]=['hospital','sewer']"], ['culture feud', "d.cul[0].tr=['bloodfeud']"],
     ['faith healers', "d.rel[0].tr=['healers']"], ['sanitation strict', "d.states[0].san='strict'"], ['beasts deadly', "for (const k in d.wild) d.wild[k].danger=5"],
