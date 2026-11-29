@@ -65,6 +65,7 @@ const dynRulerTr = s => { const id = s && dynCapId(s); return id ? dynTr(id) : [
 // ---- legitimacy (7): the form of rule, whether the ruler shares the people's faith and culture, how long the line has held ----
 const LEGB = { '': 50, absmon: 55, conmon: 62, feudal: 55, elective: 52, mandala: 55, empire: 50, theocracy: 58, republic: 60, merchrep: 55, citystate: 60, federation: 55, confed: 45, tribal: 60, khanate: 50, oligarchy: 40, junta: 30, party: 42, company: 35, commune: 55, magocracy: 50 };
 const LEGC = new Map();
+let legitMore = (s, add) => {};
 function legitOf(s) {
   if (!s || s.sys === 'anar' || !ECON) return null;
   const D = dynC(), key = ECON.ver + '|' + (D ? SIMC.y : '') + '|' + BEL.stamp + '|' + GOVSTAMP + '|' + (s.gov || '');
@@ -81,6 +82,7 @@ function legitOf(s) {
   const rt = rb.rel ? rb.rel.tr : [];
   if (rt.includes('humansac')) add('บูชายัญมนุษย์', th ? 5 : 2); if (rt.includes('deathcult')) add('บูชาความตาย', 2); if (rt.includes('retainer')) add('ฝังคนเป็นตามเจ้านาย', 3);
   if (tot > 0 && rv > 0) add('ชุมชนที่ลุกฮือ', -25 * rv / tot);
+  legitMore(s, add);   // v0.27.0: the ruler and the way they came to rule (29zx)
   L = clamp(L, 0, 100);
   const v = { L, parts, stab: (L - 50) * 0.2, tax: 0.8 + 0.4 * L / 100, corr: 1.3 - 0.6 * L / 100 }; LEGC.set(s.id, { key, v }); return v;
 }
@@ -219,7 +221,7 @@ function dynYear(rows) {
     for (const [t, v] of [['scholarly', 8], ['literate', 12], ['monastic', 6], ['story', 2], ['poet', 2], ['mission', 3], ['priestly', 3], ['witchhunt', -8]]) if (has(t)) ladd((CULT[t] || RELT[t]).name, v);
     for (const [t, v] of [['literacy', 10], ['library', 6], ['censor', -4]]) if (gtr.includes(t)) ladd(GTR[t][0], v);
     if (c.kind === 'monastery') ladd('วัดและอาราม', 15); ladd('เมืองใหญ่มีโรงเรียน', 3 * clamp(Math.log2(Math.max(1, ec.people) / 5000), 0, 3)); if (kn) ladd('ความรู้สะสมของรัฐ', 0.1 * kn);
-    lit = clamp(lit, 0, 95);
+    lit = clamp(lit, 0, 100);
     // plague (4): this year's chance
     const law = H && H.law || 'none', pr = clamp([0.004, 0.015, 0.04][H ? H.plague : 1] * (1 + 0.25 * Math.max(0, Math.log2(Math.max(1, ec.people) / 5000))) * (law === 'strict' ? 0.5 : law === 'basic' ? 0.8 : 1) * (has('flagellant') ? 1.3 : 1) * (has('keepdead') ? 1.3 : 1) * (1 + 0.5 * Math.min(1, (ec.through || 0) / top)) * TU('dynPlague'), 0, 0.5);
     // how good a place it is to move to (2)
@@ -244,6 +246,7 @@ const dynState = id => { if (!DYN.city.size && ECON) ecoIncome(ecoGdp()); return
 // a year's change of the soil and the forest: wear against rest and what is put back
 const dynSoilStep = (s0, it, cr) => -TU('dynSoil') * Math.max(0, it - 1) * cr.dm + (it <= 1.05 ? 0.006 : 0.002) * cr.rm * (1 - s0) + cr.rec * (1 - s0);
 const dynWoodStep = (w0, over, grow, cr) => -(0.015 * over + grow) * cr.lm + 0.008 * (1 - w0) * cr.gm * (over < 0.05 ? 1 : 0.4);
+let DYNMOVE = [];
 function dynAdvance(C, E) {
   const D0 = C.dyn || {}, y = C.y, D = { pm: {}, ag: {}, mix: {}, cv: {}, pl: {}, imm: {}, soil: {}, wood: {}, un: {}, rv: {}, kn: {}, age: {}, mg: {}, sf: {}, sb: {}, ct: {}, lg: {} }, X = DYN.city, cs = E.cities, n = cs.length;
   const pm0 = id => D0.pm && D0.pm[id] != null ? D0.pm[id] : 1, P = cs.map(c => c.people || 0), base = cs.map((c, k) => P[k] / pm0(c.id)), pm = cs.map(c => pm0(c.id));
@@ -267,7 +270,8 @@ function dynAdvance(C, E) {
   });
   // a town takes in at most 4% of its people a year: the rest stay home
   const fac = cs.map((c, j) => inn[j] > 0.04 * P[j] ? 0.04 * P[j] / inn[j] : 1); inn.fill(0);
-  for (const [k, j, q0] of fl) { const q = q0 * fac[j]; out[k] += q; inn[j] += q; for (const kk of ['c', 'r']) for (const [id, sh] of Object.entries(mix[k][kk])) carry[j][kk][id] = (carry[j][kk][id] || 0) + sh * q; }
+  DYNMOVE = [];   // v0.26.0: who moved where this year, for the peoples that go with them (29zr)
+  for (const [k, j, q0] of fl) { const q = q0 * fac[j]; DYNMOVE.push([k, j, q]); out[k] += q; inn[j] += q; for (const kk of ['c', 'r']) for (const [id, sh] of Object.entries(mix[k][kk])) carry[j][kk][id] = (carry[j][kk][id] || 0) + sh * q; }
   cs.forEach((c, k) => {
     if (!base[k]) return; pm[k] += (inn[k] - out[k]) / base[k]; const P1 = Math.max(1, P[k] - out[k]);
     if (inn[k] > 0) for (const kk of ['c', 'r']) { const m = mix[k][kk], tot = P1 + inn[k]; const all = new Set([...Object.keys(m), ...Object.keys(carry[k][kk])]); const nm = {}; for (const id of all) nm[id] = ((m[id] || 0) * P1 + (carry[k][kk][id] || 0)) / tot; mix[k][kk] = nm; }
@@ -405,7 +409,7 @@ const DSTAT = [
   ['grow', 'ประชากรเพิ่มลด', -20, 20, 1, id => { const x = dynCity(id); return x ? 1000 * (x.birth - x.death) + (x.mg || 0) : null; }],
   ['unrest', 'ความไม่สงบ', 0, 100, -1, id => { const x = dynCity(id); return x ? x.u : null; }],
   ['safe', 'ความปลอดภัย', 0, 100, 1, id => { const x = dynCity(id); return x ? x.sf : null; }],
-  ['lit', 'การรู้หนังสือ', 0, 60, 1, id => { const x = dynCity(id); return x ? x.lit : null; }],
+  ['lit', 'การรู้หนังสือ', 0, 100, 1, id => { const x = dynCity(id); return x ? x.lit : null; }],
   ['legit', 'ความชอบธรรม', 0, 100, 1, id => { const s = govState(id), L = s ? legitOf(s) : null; return L ? L.L : null; }],
   ['infl', 'เงินเฟ้อ', -5, 15, -1, id => { const s = govState(id), m = s && dynC() && SIMC.money[s.id]; return m ? 100 * (m.infl || 0) : null; }],
   ['food', 'อาหารพอกิน', 0.4, 1.4, 1, id => { const x = dynCity(id); return x ? x.fr : null; }],

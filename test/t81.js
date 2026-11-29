@@ -93,16 +93,17 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   K = await cnt(k1.id); ok(K.z.A === K.n, 'and one undo gives it all back', JSON.stringify(K));
   await T(() => { document.querySelector('#ecoPaintSeg button[data-p=""]').click(); }); await p.waitForTimeout(200);
   // ---- 3. map modes on the map ----
-  ok(await T(() => document.querySelectorAll('#mapModes button[data-mm]').length === 7), 'seven map modes sit on the map');
+  ok(await T(() => document.querySelectorAll('#mapModes button[data-mm]').length === 0 && !!document.querySelector('#mapModes .mmbtn')), 'the map modes sit on the map as one small button'); await T(() => document.querySelector('#mapModes .mmbtn').click()); await p.waitForTimeout(200);
+  ok(await T(() => document.querySelectorAll('#mapModes .mmpop button[data-mm]:not([data-mm^="x:"])').length === 8), 'pressed, it lists the eight map modes and the figures'); await T(() => document.querySelector('#mapModes .mmbtn').click());
   await p.click('#modes button[data-mode="view"]'); await p.waitForTimeout(400);
   const fill0 = (await mm()).fill, und0 = (await st()).undo;
-  await p.click('#mapModes [data-mm="a1"]'); await p.waitForTimeout(400);
+  await p.click('#mapModes [data-mmopen]'); await p.click('#mapModes [data-mm="a1"]'); await p.waitForTimeout(400);
   m = await mm(); ok(m.view === 'adm' && m.vt === 1 && m.now === 'a1', 'the duchies mode shows the duchies in the plain view', JSON.stringify(m));
   ok(m.fill === fill0 && (await st()).undo === und0, 'a map mode is the viewer\'s own: the map is not changed');
   await p.screenshot({ path: '/tmp/shots/t81-duchy.png' });
-  await p.click('#mapModes [data-mm="st"]'); await p.waitForTimeout(300); ok((await mm()).now === 'st', 'the states mode');
+  await p.click('#mapModes [data-mmopen]'); await p.click('#mapModes [data-mm="st"]'); await p.waitForTimeout(300); ok((await mm()).now === 'st', 'the states mode');
   await p.keyboard.press('KeyL'); await p.waitForTimeout(200); ok((await mm()).now === 'a0', 'L steps to the next mode', (await mm()).now);
-  await p.click('#mapModes [data-mm=""]'); await p.waitForTimeout(200); ok((await mm()).view === '', 'and the plain map again');
+  await p.click('#mapModes [data-mmopen]'); await p.click('#mapModes [data-mm=""]'); await p.waitForTimeout(200); ok((await mm()).view === '', 'and the plain map again');
   // where it stands: above the small map, clear of the timeline
   const place = await T(() => { const a = document.getElementById('mapModes').getBoundingClientRect(), mi = document.querySelector('.minimap').getBoundingClientRect(), tl = document.getElementById('tlbar').getBoundingClientRect(), ov = (x, y) => x.left < y.right && x.right > y.left && x.top < y.bottom && x.bottom > y.top; return { above: a.bottom <= mi.top + 1, rightAligned: Math.abs(a.right - mi.right) < 3, tl: ov(a, tl), mi: ov(a, mi) }; });
   ok(place.above && place.rightAligned && !place.tl && !place.mi, 'the modes sit right above the small map, clear of it and of the timeline', JSON.stringify(place));

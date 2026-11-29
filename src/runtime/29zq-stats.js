@@ -39,7 +39,7 @@ const STAT = {
   stab: { name: 'เสถียรภาพ', lock: 1, lo: 0, hi: 100, tiers: [[0, 'ระส่ำระสาย', 'คำสั่งของรัฐไปไม่ถึง ใครมีกำลังก็ตั้งกฎเอง'], [20, 'ไม่มั่นคง', 'ข่าวลือแพร่เร็ว ขุนนางเริ่มเลือกข้าง'], [40, 'พอประคอง', 'บ้านเมืองเดินไปได้ แต่สะดุดง่าย'], [60, 'มั่นคง', 'กฎหมายศักดิ์สิทธิ์ ผู้คนวางแผนอนาคตได้'], [80, 'แน่นหนา', 'ระเบียบฝังลึกจนแทบไม่มีใครคิดท้าทาย']] },
   unrest: { name: 'ความไม่สงบ', lock: 1, lo: 0, hi: 100, rev: 1, tiers: [[0, 'สงบ', 'ผู้คนพอใจ ไม่มีเหตุวุ่นวาย'], [30, 'ไม่พอใจ', 'บ่นและประท้วงเล็ก ๆ แต่ยังเสียภาษีตามปกติ'], [55, 'จลาจล', 'ปิดถนน เผาโกดัง ภาษีเข้ารัฐได้ราวหกในสิบ'], [75, 'ลุกฮือ', 'ไม่ยอมเสียภาษี ผลผลิตลดหนัก ผู้ปกครองเสียหน้า']] },
   safety: { name: 'ความปลอดภัย', lock: 1, lo: 0, hi: 100, tiers: [[0, 'อันตราย', 'ไม่มีใครเดินคนเดียวหลังตะวันตกดิน'], [25, 'ไม่ปลอดภัย', 'โจรล้วงกระเป๋าและโจรปล้นทางมีให้เห็นบ่อย'], [45, 'ระวังตัว', 'ปลอดภัยในย่านดี แต่ตรอกมืดยังน่ากลัว'], [65, 'ปลอดภัย', 'พ่อค้าเดินทางได้โดยไม่ต้องจ้างองครักษ์'], [80, 'สงบเรียบร้อย', 'ประตูบ้านไม่ต้องลงกลอน']] },
-  lit: { name: 'การรู้หนังสือ', lock: 1, lo: 0, hi: 60, unit: '%', tiers: [[0, 'ไม่รู้หนังสือ', 'ตัวอักษรเป็นของนักบวชและเสมียนไม่กี่คน'], [5, 'อ่านออกน้อย', 'มีคนอ่านป้ายและสัญญาได้ไม่กี่หลังคาเรือน'], [15, 'มีผู้รู้หนังสือ', 'พ่อค้าและช่างจดบัญชีเองได้'], [30, 'อ่านออกทั่วไป', 'ใบประกาศติดกำแพงแล้วมีคนอ่านให้กันฟัง'], [50, 'เมืองปราชญ์', 'หนังสือเป็นของในบ้าน ไม่ใช่ของในวัด']] },
+  lit: { name: 'การรู้หนังสือ', lock: 1, lo: 0, hi: 100, unit: '%', tiers: [[0, 'ไม่รู้หนังสือ', 'ตัวอักษรเป็นของนักบวชและเสมียนไม่กี่คน'], [5, 'อ่านออกน้อย', 'มีคนอ่านป้ายและสัญญาได้ไม่กี่หลังคาเรือน'], [15, 'มีผู้รู้หนังสือ', 'พ่อค้าและช่างจดบัญชีเองได้'], [30, 'อ่านออกทั่วไป', 'ใบประกาศติดกำแพงแล้วมีคนอ่านให้กันฟัง'], [50, 'เมืองปราชญ์', 'หนังสือเป็นของในบ้าน ไม่ใช่ของในวัด'], [75, 'อ่านออกแทบทุกบ้าน', 'เด็กเรียนจนอ่านคล่อง คนส่วนใหญ่เขียนจดหมายเองได้'], [90, 'อ่านออกทั้งเมือง', 'แทบไม่มีใครอ่านไม่ออก ตำราและใบปลิวขายกันทั่วตลาด']] },
   control: { name: 'การควบคุมของรัฐ', lock: 1, lo: 0, hi: 100, tiers: [[0, 'อยู่นอกอำนาจ', 'ชื่อรัฐอยู่บนแผนที่ แต่ในพื้นที่ไม่มีใครฟัง'], [25, 'ควบคุมหลวม', 'ส่วยมาบ้างไม่มาบ้าง ขุนนางท้องถิ่นตัดสินเอง'], [50, 'พอปกครองได้', 'คำสั่งไปถึงแต่ช้าและถูกตีความ'], [70, 'อยู่ในมือ', 'ข้าหลวงทำงานได้ ภาษีมาครบเกือบทั้งหมด'], [90, 'มั่นคงแน่น', 'รัฐอยู่ทุกหัวมุมถนน']] },
   grow: { name: 'ประชากรเพิ่มลด', lo: -15, hi: 15, unit: '‰', tiers: [[-99, 'กำลังร้าง', 'บ้านว่างมากกว่าบ้านมีคน'], [-10, 'หดตัว', 'คนตายและคนย้ายออกมากกว่าคนเกิดและคนย้ายเข้า'], [-2, 'คงที่', 'คนเกิดพอดีกับคนตาย'], [2, 'เติบโต', 'ชุมชนขยายช้า ๆ ทุกปี'], [10, 'ขยายเร็ว', 'บ้านใหม่ขึ้นทุกฤดู ที่ดินเริ่มไม่พอ']] },
   food: { name: 'อาหาร', lo: 0.4, hi: 1.4, tiers: [[0, 'อดอยาก', 'คนล้มตายเพราะหิว'], [0.6, 'ขาดแคลน', 'กินไม่อิ่มเกือบทุกมื้อ'], [0.85, 'พอประทัง', 'พออยู่รอดแต่ไม่มีเหลือเก็บ'], [1, 'อิ่มท้อง', 'กินอิ่มทุกมื้อ'], [1.2, 'เหลือกินเหลือใช้', 'มีของเหลือขายและเก็บไว้ยามยาก']] },
@@ -207,17 +207,17 @@ function factionsHTML(s) {
 }
 
 // ---- (1, 2) how a figure is shown: its tier bar, its line, and where it comes from ----
-function statBar(st, v) {
-  const S = STAT[st], T = S.tiers, lo = S.lo, hi = S.hi, at = clamp((v - lo) / (hi - lo), 0, 1);
+function statBar(st, v, cap) {
+  const S = STAT[st], T = S.tiers, lo = S.lo, hi = S.hi, at = clamp((v - lo) / (hi - lo), 0, 1), cp = cap != null ? clamp((cap - lo) / (hi - lo), 0, 1) : 1;
   const seg = T.map((t, i) => { const a = clamp((Math.max(lo, t[0]) - lo) / (hi - lo), 0, 1), b = i + 1 < T.length ? clamp((T[i + 1][0] - lo) / (hi - lo), 0, 1) : 1; return `<i style="left:${(a * 100).toFixed(1)}%;width:${((b - a) * 100).toFixed(1)}%;background:${tierCol(st, i)}"></i>`; }).join('');
-  return `<span class="tbar">${seg}<b style="left:${(at * 100).toFixed(1)}%"></b></span>`;
+  return `<span class="tbar">${seg}${cp < 1 ? `<u style="left:${(cp * 100).toFixed(1)}%" title="เพดาน"></u>` : ''}<b style="left:${(at * 100).toFixed(1)}%"></b></span>`;   // v0.26.1: past the ceiling the bar is shaded (29zu)
 }
 const statFmt = (st, v) => st === 'food' ? Math.round(v * 100) + '%' : st === 'grow' ? (v > 0 ? '+' : '') + v.toFixed(1) + '‰' : Math.round(v) + (STAT[st].unit === '%' ? '%' : '');
 function statLine(st, id, scope) {
   const o = statGet(st, id); if (!o) return ''; const S = STAT[st], T = S.tiers[o.t], nx = S.tiers[o.t + 1], dis = editable ? '' : ' disabled';
   const parts = o.parts.filter(p => Math.abs(p[1]) >= 0.05 || p[2] === 'lock').sort((a, b) => (a[2] === 'base' ? -1 : 0) - (b[2] === 'base' ? -1 : 0) || Math.abs(b[1]) - Math.abs(a[1]));
   const sum = parts.reduce((a, p) => { const k = p[2]; a[k] = (a[k] || 0) + p[1]; return a; }, {});
-  return `<details class="statrow" data-stat="${st}" data-sid="${esc(id)}"><summary><span class="sname">${esc(S.name)}</span>${statBar(st, o.v)}<b class="sval" style="color:${tierCol(st, o.t)}">${statFmt(st, o.v)}</b> <span class="stier" style="color:${tierCol(st, o.t)}">${esc(T[1])}</span>${o.locked ? ' <span class="slock" title="ผู้สร้างล็อกค่านี้">ล็อก</span>' : ''}</summary>`
+  return `<details class="statrow" data-stat="${st}" data-sid="${esc(id)}"><summary><span class="sname">${esc(S.name)}</span>${statBar(st, o.v, o.cap)}<b class="sval" style="color:${tierCol(st, o.t)}">${statFmt(st, o.v)}</b> <span class="stier" style="color:${tierCol(st, o.t)}">${esc(T[1])}</span>${o.locked ? ' <span class="slock" title="ผู้สร้างล็อกค่านี้">ล็อก</span>' : ''}</summary>`
     + `<div class="sbody"><div class="sdesc">${esc(T[2])}${o.extra ? ' · ' + esc(o.extra) : ''}${nx ? ` <small>ถึงขั้น${esc(nx[1])}ที่ ${statFmt(st, nx[0])}</small>` : ''}</div>`
     + `<div class="ssrc">${Object.entries(sum).filter(([k]) => k !== 'base').map(([k, v]) => `<span>${srcChip(k)}${esc(SRCK[k][0])} ${v > 0 ? '+' : ''}${Math.round(v * 10) / 10}</span>`).join('')}</div>`
     + `<div class="sparts">${parts.map(([w, v, k]) => `<div>${srcChip(k)}<span>${esc(w)}</span><b>${k === 'lock' && !v ? '' : (v > 0 && k !== 'base' ? '+' : '') + (Math.round(v * 10) / 10)}</b></div>`).join('')}</div>`
@@ -316,3 +316,26 @@ document.addEventListener('click', e => { const b = e.target.closest ? e.target.
 { const g = ecoGdpHTML; ecoGdpHTML = function () { return `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-wistart="1"${editable && !WHATIF ? '' : ' disabled'} title="ลองเปลี่ยนรัฐ ความเชื่อ กฎ หรือองค์กร แล้วเทียบผลก่อนตัดสินใจเก็บ">ลองถ้าเกิดว่า</button></div>` + g() + eventsHTML(); }; }
 // the stat map mode for the reach of the state takes the place of the leaking tax
 { const i = DSTAT.findIndex(x => x[0] === 'leak'); if (i >= 0) DSTAT[i] = ['control', 'การควบคุมของรัฐ', 0, 100, 1, id => { const c = ctrlOf(id); return c ? c.v : null; }]; }
+
+// ---- the state under the pointer (the owner, 29 Nov 2026): rest the pointer on a state's ground and its figures come up ----
+// Only while looking at the map, the economy or the places, so the card never pops up in the middle of painting or drawing.
+const PEEKST = new Set(['view', 'econ', 'info']);
+{ const pt = peekTarget; peekTarget = function (mx, my) {
+  const t = pt(mx, my); if (t || !PEEKST.has(mode) || !ECO.states.length) return t;
+  const h = hexAt(mx, my); if (h < 0) return null; const s = ECOX.byKey && ECOX.byKey.get(ECO.cells[h]); return s && s.sys !== 'anar' ? { key: 's:' + s.id, s, h } : null;
+}; }
+{ const ph = peekHTML; peekHTML = function (t) { return t.s ? peekStateHTML(t.s) : ph(t); }; }
+function peekStateHTML(s) {
+  if (!ECON) return `<b>${esc(s.name)}</b>`; ecoIncome(ecoGdp());
+  const o = dynState(s.id), L = legitOf(s), capId = dynCapId(s), cap = capId && visibleCities().find(c => c.id === capId), F = factionsOf(s), ev = evStateAt(s), g = (st, v) => STAT[st].tiers[tierOf(st, v)][1], col = (st, v) => tierCol(st, tierOf(st, v));
+  const n = ECON.cities.filter(c => govState(c.id) === s), ct = n.map(c => ctrlOf(c.id)).filter(Boolean), ctA = ct.length ? ct.reduce((a, c) => a + c.v, 0) / ct.length : null;
+  const row = (st, v, txt) => `<div class="s"><span class="pk">${esc(STAT[st].name)}</span> <b style="color:${col(st, v)}">${txt != null ? txt : Math.round(v)}</b> <span style="color:${col(st, v)}">${esc(g(st, v))}</span></div>`;
+  let h = `<b>${esc(s.name)}</b><div class="m">${esc((GOV[s.gov] || GOV['']).name.replace(/ \(.*\)$/, ''))}${cap ? ' · เมืองหลวง ' + esc(cap.name) : ''} · ${n.length} ชุมชน${o ? ' · ' + socN(o.p) + ' คน' : ''}</div>`;
+  if (L) h += row('legit', L.L) + `<div class="s">ความคาดหวัง ${Math.round(L.exp.v)} · ${Math.abs(L.gap) < 1 ? 'พอดีกับที่คนคาดหวัง' : (L.gap > 0 ? 'เกินความคาดหวัง ' : 'ต่ำกว่าความคาดหวัง ') + Math.abs(Math.round(L.gap))}</div>`;
+  if (o) h += row('unrest', o.u) + row('safety', o.sf) + row('lit', o.lit, Math.round(o.lit) + '%');
+  if (ctA != null) h += row('control', ctA);
+  if (o) h += `<div class="s">สุขภาพเฉลี่ย ${Math.round(o.hs)} · อายุขัยราว ${Math.round(o.life)} ปี · ผลผลิตรวม ${socN(o.gdp)}${o.infl != null ? ' · เงินเฟ้อ ' + (o.infl * 100).toFixed(1) + '%' : ''}</div>`;
+  if (F.length) h += `<div class="s">${F.slice(0, 2).map(f => `${esc(FACK[f.k][0])}${f.who ? 'ของ' + esc(f.who.name) : ''} ${FACLV[f.lv]} (${Math.round(f.share * 100)}%)`).join(' · ')}</div>`;
+  if (ev.list.length) h += `<div class="s">${ev.list.map(([e]) => esc(e.name)).join(' · ')}</div>`;
+  return h;
+}

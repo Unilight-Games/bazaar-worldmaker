@@ -133,10 +133,18 @@ function wildDens(id) {
     });
   };
 }
-Object.assign(ETUNE, { wildDanger: [0.15, 0, 2, 0.01, 'ความเป็นอยู่ที่ลดลงต่อความหนาแน่นของสัตว์อันตรายหนึ่งหน่วยต่อระดับอันตราย', 'สัตว์ป่า'] });
+// v0.26.2: how dangerous the beasts round a community are, 0 and up: each kind's numbers near it times how far its danger
+// is past one; a wall or a fort keeps half of it out. The wiring check of 29 Nov 2026 found the old measure moved nothing.
+function wildRisk(c) {
+  let v = 0, top = null, tv = 0; for (const [s, a] of Object.entries(c.wild || {})) { const kd = WK[s]; if (!kd || !(kd.danger >= 2)) continue; const x = a * (kd.danger - 1); v += x; if (x > tv) { tv = x; top = kd.name; } }
+  const tr = typeof comTr === 'function' ? comTr(c.id) : [], walled = tr.includes('wall') || tr.includes('fort') || c.kind === 'fort' || (typeof growHas === 'function' && growHas(c.id, 'wall'));
+  return { v: v * (walled ? 0.5 : 1) / 4, top, walled };
+}
+Object.assign(ETUNE, { wildDanger: [0.15, 0, 2, 0.01, 'แรงของสัตว์ร้ายต่อความเป็นอยู่ ความปลอดภัย และการตายของชุมชน (0.15 คือปกติ)', 'สัตว์ป่า'] });
+// v0.26.2: the well-being lost to the beasts is scaled so it shows (it hardly did: 29zv)
 { const sa = socApply; socApply = function (rows) {
   sa(rows); if (!ECON) return rows;
-  rows.forEach((r, k) => { const c = ECON.cities[k]; if (!c || !c.wild) return; let pen = 0; for (const [s, a] of Object.entries(c.wild)) { const kd = WK[s]; if (kd && kd.danger >= 2) pen += a * (kd.danger - 1) * TU('wildDanger') / Math.max(1, Math.sqrt(c.pop)); } pen = Math.min(3, pen); if (pen < 0.3) return; r.well = clamp(r.well - pen, 0, 100); if (r.wellWhy) r.wellWhy.push(['สัตว์ร้ายในพื้นที่', -Math.round(pen * 10) / 10]); });
+  rows.forEach((r, k) => { const c = ECON.cities[k]; if (!c || !c.wild) return; const pen = Math.min(4, 2.5 * wildRisk(c).v * TU('wildDanger') / 0.15); if (pen < 0.3) return; r.well = clamp(r.well - pen, 0, 100); if (r.wellWhy) r.wellWhy.push(['สัตว์ร้ายในพื้นที่', -Math.round(pen * 10) / 10]); });
   return rows;
 }; }
 // ---- the meat of the wild on the table ----

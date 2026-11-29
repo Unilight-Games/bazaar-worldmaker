@@ -1,4 +1,5 @@
 00-head.js
+29zz-icons.js
 01-lattice.js
 02-edits.js
 03-render-hexes.js
@@ -67,6 +68,16 @@
 29zp-orgbank.js
 29zq-stats.js
 29zm-mapmodes.js
+29zr-kin.js
+29zrb-kintr.js
+29zs-edu.js
+29zt-grow.js
+29zu-ceil.js
+29zv-links.js
+29zx-rule.js
+29zy-store.js
+29zza-iconuse.js
+29zzb-mmui.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js

@@ -207,7 +207,8 @@ function ecoWays(NT) {
   // a feudal community answers to a seat of its own state: the centre it already sends to, or the nearest market of the state
   ECOX.C.forEach((c, k) => {
     const s = c.sto; if (!s || s.sys !== 'feud' || c.home < 0) return;
-    if (ECOX.C[c.home].sto === s) { ECOX.seat[k] = c.home; return; }
+    const hc = ECOX.C[c.home];   // v0.26.2: the centre a community sends to may be missing from this year's list (the wiring check found it on a long run)
+    if (hc && hc.sto === s) { ECOX.seat[k] = c.home; return; }
     let best = Infinity; ECOX.C.forEach((o, q) => { if (q !== k && o.sto === s && o.rank >= 1 && NT[k][q] < best) { best = NT[k][q]; ECOX.seat[k] = q; } });
   });
 }

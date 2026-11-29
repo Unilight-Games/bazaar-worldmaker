@@ -338,6 +338,48 @@ svg.dynchart text { fill: var(--muted, #9a948a); font: 9px var(--body, sans-seri
 
 #cfDyn.optrow { display: block; }
 #cfDyn .statpanel { width: 100%; }
+.peek .pk { color: var(--muted); }
+
+/* v0.26.0: peoples, schooling, communities that better themselves */
+.kinchip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; border: 1px solid var(--line, #444); border-radius: 9px; font-size: 12px; margin: 1px 2px; white-space: nowrap; }
+.kinchip a { text-decoration: none; opacity: .7; }
+#ecocard .erow.kinnum { display: grid; grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); gap: 4px 12px; }
+#ecocard .erow.kinnum label { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
+.erow.kinnum input[type=number] { width: 4.6em; }
+.erow.kinrel { gap: 6px; font-size: 12px; }
+/* v0.26.1: past a figure's ceiling the bar is shaded */
+.tbar u { position: absolute; top: -1px; bottom: -1px; right: 0; background: repeating-linear-gradient(135deg, rgba(10,10,14,.85) 0 3px, rgba(120,120,130,.5) 3px 5px); border-left: 2px solid #e0e0e8; border-radius: 0 4px 4px 0; text-decoration: none; }
+/* v0.26.2: a people's marks, group by group */
+details.ktrg { border: 1px solid var(--line, #3a3a42); border-radius: 6px; margin: 4px 0; background: rgba(255,255,255,.02); }
+details.ktrg > summary { cursor: pointer; padding: 4px 8px; font-size: 12.5px; font-weight: 600; list-style-position: inside; }
+details.ktrg > summary small { font-weight: 400; opacity: .7; margin-left: 4px; }
+.ktrlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(14em, 1fr)); gap: 4px; padding: 4px 6px 6px; }
+label.ktr { display: flex; gap: 6px; align-items: flex-start; padding: 4px 6px; border-radius: 5px; border: 1px solid transparent; cursor: pointer; font-size: 12px; line-height: 1.35; }
+label.ktr:hover { background: rgba(255,255,255,.04); }
+label.ktr.on { border-color: var(--accent, #d9a24a); background: rgba(217,162,74,.08); }
+label.ktr input { margin-top: 2px; }
+label.ktr span { display: flex; flex-direction: column; }
+label.ktr small { opacity: .75; }
+label.ktr em { font-style: normal; font-size: 11px; color: var(--muted, #a9a39a); }
+label.ktr i { font-style: normal; font-size: 10.5px; color: #c98a6a; }
+/* v0.27.1: icons from the owner's set */
+svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColor; margin-right: 4px; flex: none; opacity: .92; }
+#ecoTab button svg.ico { margin-right: 3px; }
+.statrow .sname svg.ico { opacity: .8; }
+.mapmodes svg.ico { width: 1em; height: 1em; margin-right: 2px; }
+/* v0.27.2: the map modes as one small button with a list that opens upward */
+#mapbox .mapmodes { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; padding: 0; border: 0; background: transparent; box-shadow: none; flex-wrap: nowrap; max-width: none !important; }
+.mapmodes .mmbtn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 14px; background: rgba(20, 19, 17, .82); color: var(--text); font: 600 .74rem/1.2 var(--body); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+.mapmodes .mmbtn i { font-style: normal; opacity: .6; font-size: .7em; }
+.mapmodes .mmbtn:hover, .mapmodes.open .mmbtn { border-color: var(--brass); color: var(--brass); }
+.mapmodes.bytab .mmbtn { border-style: dashed; }
+.mapmodes .mmpop { position: absolute; right: 0; bottom: calc(100% + 6px); width: 15.5em; max-height: min(62vh, 520px); overflow: auto; padding: 6px; border: 1px solid var(--line); border-radius: 8px; background: rgba(24, 23, 21, .97); box-shadow: 0 6px 22px rgba(0, 0, 0, .5); }
+.mapmodes .mmg + .mmg { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+.mapmodes .mmgt { font: 600 .66rem/1.2 var(--body); color: var(--muted, #9a948a); padding: 2px 6px 4px; letter-spacing: .03em; }
+.mapmodes .mmpop button { display: flex; width: 100%; align-items: center; gap: 6px; text-align: left; padding: 4px 8px; border-radius: 5px; font: 500 .76rem/1.25 var(--body); }
+.mapmodes .mmpop button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
+.mapmodes .mmhint { font: 500 .64rem/1.2 var(--body); color: var(--muted, #9a948a); padding: 6px 6px 2px; }
+.mapmodes .mmleg { flex-basis: auto; padding: 3px 8px; border-radius: 10px; background: rgba(20, 19, 17, .82); border: 1px solid var(--line); }
 
 /* ---------- Bazaar Worldmaker: the menu, the library and the room, in the map's own ink and brass ---------- */
 :root { --good: #7cc47f; --warn: #e2748a; --panel2: #262a33; }
@@ -1343,18 +1385,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.25.0"></script>
-<script src="engine-en/gen.js?v=0.25.0"></script>
-<script src="engine-en/store.js?v=0.25.0"></script>
-<script src="engine-en/backup.js?v=0.25.0"></script>
-<script src="engine-en/net.js?v=0.25.0"></script>
-<script src="engine-en/fire.js?v=0.25.0"></script>
-<script src="engine-en/defaults.js?v=0.25.0"></script>
-<script src="engine-en/runtime.js?v=0.25.0"></script>
-<script src="engine-en/shell.js?v=0.25.0"></script>
-<script src="engine-en/hub.js?v=0.25.0"></script>
-<script src="engine-en/policy.js?v=0.25.0"></script>
-<script src="engine-en/tutor-lines.js?v=0.25.0"></script>
-<script src="engine-en/tutor.js?v=0.25.0"></script>
+<script src="firebase-config.js?v=0.27.3"></script>
+<script src="engine-en/gen.js?v=0.27.3"></script>
+<script src="engine-en/store.js?v=0.27.3"></script>
+<script src="engine-en/backup.js?v=0.27.3"></script>
+<script src="engine-en/net.js?v=0.27.3"></script>
+<script src="engine-en/fire.js?v=0.27.3"></script>
+<script src="engine-en/defaults.js?v=0.27.3"></script>
+<script src="engine-en/runtime.js?v=0.27.3"></script>
+<script src="engine-en/shell.js?v=0.27.3"></script>
+<script src="engine-en/hub.js?v=0.27.3"></script>
+<script src="engine-en/policy.js?v=0.27.3"></script>
+<script src="engine-en/tutor-lines.js?v=0.27.3"></script>
+<script src="engine-en/tutor.js?v=0.27.3"></script>
 </body>
 </html>

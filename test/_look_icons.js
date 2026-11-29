@@ -1,0 +1,14 @@
+const fs = require('fs'); const { chromium } = require('playwright');
+(async () => { const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] }); const p = await (await browser.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message)); const T = (f, a) => p.evaluate(f, a), sl = ms => p.waitForTimeout(ms);
+  await p.goto('http://localhost:8765/index.html'); await p.waitForSelector('#newBtn');
+  await T(async f => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; const m = await MME.store.importMap(JSON.parse(f), false); await MME.shell.openMap(m.id); }, fs.readFileSync('test/shots/testmap.mapmaker.json', 'utf8'));
+  await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().econ, null, { timeout: 180000 }); await sl(9000);
+  await p.click('#modes button[data-mode="econ"]'); await sl(300); await p.click('#ecoTab button[data-t="states"]'); await sl(1500);
+  await T(() => { const d = document.querySelector('#ecobody details[data-fold="stA"]'); if (d) { d.open = true; const s = d.querySelector('[data-f="slead"]'); if (s) s.scrollIntoView(); } }); await sl(800);
+  await p.screenshot({ path: 'test/shots/icons-state.png' });
+  await p.click('#ecoTab button[data-t="kin"]'); await sl(1000); await T(() => { const d = document.querySelector('#ecobody details[data-kid]'); d.open = true; d.querySelectorAll('details.ktrg')[1].open = true; d.querySelector('details.ktrg').scrollIntoView(); }); await sl(500);
+  await p.screenshot({ path: 'test/shots/icons-kin.png' });
+  const id = await T(() => MME.shell.cur.rt.test.cityAll()[5].id); await T(id => MME.shell.cur.rt.test.pickCity(id), id); await sl(1800);
+  await T(() => { const b = document.getElementById('cfKin'); b.scrollIntoView(); }); await sl(400);
+  await p.screenshot({ path: 'test/shots/icons-city.png' });
+  console.log(errs.join(' | ') || 'no errors'); await browser.close(); })();

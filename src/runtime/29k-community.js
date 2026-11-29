@@ -21,7 +21,7 @@
 // about 20 religious with lay servants, a typical abbey about 100 souls in all, so about a fifth; a camp of herders a quarter and
 // a way station's keepers, grooms and guards a sixteenth are Claude's own guesses. They were 0.4, 0.5, 0.7 and 0.35.
 const COMK = {
-  hamlet: { pop: 0.15 },
+  hamlet: { pop: 0.15, reach: -1 },   // v0.27.3: works one hex less ground than a village (the owner, 29 Nov 2026)
   monastery: { pop: 0.2, holy: 2, att: 0.15, books: 0.4, well: 2 },
   camp: { pop: 0.25, reach: 1, ind: 0.5 },
   waystation: { pop: 0.06, rankMin: 1, att: 0.1 },
@@ -35,17 +35,20 @@ const COMT = {
   slum: { name: 'มีย่านแออัด', pop: 1.25, well: -6, lab: 0.04, why: 'คนเพิ่ม 25% ค่าแรงถูกลง ความเป็นอยู่แย่ลง คนจนมากขึ้น' },
 };
 const COMKWHY = {
-  hamlet: 'คนราวหนึ่งในเจ็ดของหมู่บ้าน',
+  hamlet: 'คนราวหนึ่งในเจ็ดของหมู่บ้าน ทำที่ดินแคบกว่าหมู่บ้านหนึ่งช่อง',
+  fort: 'นับว่ามีป้อมปราการเสมอ ผลิตอาวุธมากขึ้นครึ่งเท่า สัตว์ร้ายเข้ามาได้แค่ครึ่งเดียว และปลดเพดานความปลอดภัยถึง 100',
   monastery: 'คนราวหนึ่งในห้าของหมู่บ้าน ศักดิ์สิทธิ์ มีคนมาแสวงบุญและเที่ยวชม คัดลอกหนังสือ และช่วยให้คนรอบ ๆ อยู่ดีขึ้นเล็กน้อย',
   camp: 'คนราวหนึ่งในสี่ของหมู่บ้าน เลี้ยงสัตว์ไปไกลกว่าหมู่บ้านหนึ่งช่อง แต่งานช่างน้อยกว่าครึ่ง',
   waystation: 'มีแค่คนดูแลที่พัก คนเลี้ยงสัตว์ และยาม ราวหนึ่งในสิบหกของหมู่บ้าน แต่เป็นจุดพักของเส้นการค้าเสมอ และมีคนผ่านมาเที่ยวชม',
 };
 ECO.tr = {};
 const comTr = id => (ECO.tr[id] || []).filter(k => COMT[k]);
+// v0.27.3: the marks that work on a community: a fort by kind counts as carrying the mark of a fortress, once
+const comTrX = (id, kind) => { const a = comTr(id); if (kind === 'fort' && !a.includes('fort')) a.push('fort'); return a; };
 function comFx(id, kind) {                          // everything a community's kind and marks do to it, summed
   const f = { pop: 1, rank3: 0, portRank: 0, rankMin: 0, holy: 0, att: 0, well: 0, ind: 1, arms: 1, books: 0, reach: 0, lab: 0, mid: 0 };
   const add = o => { if (!o) return; for (const k of Object.keys(o)) { if (!(k in f)) continue; if (k === 'pop' || k === 'ind' || k === 'arms') f[k] *= o[k]; else if (k === 'rankMin') f[k] = Math.max(f[k], o[k]); else f[k] += o[k]; } };
-  add(COMK[kind]); for (const k of comTr(id)) add(COMT[k]);
+  add(COMK[kind]); for (const k of comTrX(id, kind)) add(COMT[k]);
   return f;
 }
 const comPop = (id, kind) => ECO.pop[id] > 0 ? 1 : comFx(id, kind).pop;   // a head count the owner typed stands as typed
@@ -70,8 +73,8 @@ function comForm() {
   const box = $('cfTraits'); if (!box) return;
   if (!sel) { box.innerHTML = ''; return; }
   const v = visibleCities().find(c => c.id === sel); if (!v) { box.innerHTML = ''; return; }
-  const on = new Set(comTr(sel)), ro = editable ? '' : ' disabled';
-  box.innerHTML = `<span class="lbl">คุณลักษณะ</span>` + Object.entries(COMT).map(([k, t]) => `<label class="trait" title="${esc(t.why)}"><input type="checkbox" data-tr="${k}"${on.has(k) ? ' checked' : ''}${ro}> ${esc(t.name)}</label>`).join('');
+  const on = new Set(comTrX(sel, v.kind)), ro = editable ? '' : ' disabled', byKind = k => k === 'fort' && v.kind === 'fort';
+  box.innerHTML = `<span class="lbl">คุณลักษณะ</span>` + Object.entries(COMT).map(([k, t]) => `<label class="trait" title="${esc(byKind(k) ? 'ป้อมปราการมีป้อมอยู่แล้วตามชนิด' : t.why)}"><input type="checkbox" data-tr="${k}"${on.has(k) ? ' checked' : ''}${byKind(k) ? ' disabled' : ro}> ${esc(t.name)}</label>`).join('');
   const why = comWhy(sel, v.kind); $('cfFx').hidden = !why.length; $('cfFx').textContent = why.join(' · ');
 }
 __on(document, 'change', e => {

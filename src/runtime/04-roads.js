@@ -10,7 +10,7 @@ const RDC = {
   // cities lays roads, never rails. It keeps to gentle ground, so it bridges and tunnels where a road would wind.
   rail: { name: 'ทางรถไฟ', w: 1.1, px: 1.7, line: '#f2ece0', edge: 'rgba(22,18,16,.95)', rail: true },
 };
-const CIMP = { capital: 3, city: 3, fort: 2, town: 2, village: 1 };
+const CIMP = { capital: 3, city: 3, fort: 2, town: 2, waystation: 2, village: 1, hamlet: 1, monastery: 1, camp: 1 };   // v0.27.3: the four later kinds
 const autoCls = (ka, kb) => { const m = Math.min(CIMP[ka] || 2, CIMP[kb] || 2); return m >= 3 ? 'royal' : m >= 2 ? 'laterite' : 'cart'; };
 const showR = { royal: true, laterite: true, cart: true, rail: true, water: true, caravan: true, pax: true };
 const shown = r => !!showR[r.cls];

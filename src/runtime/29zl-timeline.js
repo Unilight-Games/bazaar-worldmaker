@@ -133,6 +133,7 @@ Object.assign(ETUNE, {
   simSpecie: [0.3, 0, 1, 0.05, 'ส่วนของดุลการค้าที่ไหลเข้าออกเป็นเหรียญ', 'หลายปี'],
   simPrint: [1, 0, 2, 0.05, 'รัฐที่พิมพ์เงินพิมพ์เท่านี้ของเงินที่คลังขาด', 'หลายปี'],
 });
+let storeCap = (c, cat, need) => 2 * need + 0.5, storeKeep = (c, cat, k) => k;
 const SIMKEEP = { grain: 0.8, protein: 0.35, salt: 0.95, herbs: 0.7, livestock: 0.8, food: 0.75, drink: 0.85, feed: 0.7, fert: 0.9 };
 const SIMLAND = new Set(['grain', 'protein', 'livestock']);
 const EPRINT = { auto: ['ตามระบอบ', null], never: ['ไม่พิมพ์', 0], deficit: ['พิมพ์เมื่อขาดดุล', 1] };
@@ -168,7 +169,7 @@ function simAdvance(C, E) {
       // the store: what was held back, and what did not sell, less what spoiled
       const held = (st0[cat] || 0) * (1 - (rf0[cat] != null ? rf0[cat] : 0.5));
       let unsold = 0; for (const [gid, x] of E.left[k]) if (x > 0 && catOf(gid) === cat) unsold += x;
-      const s = Math.min(2 * (mk[1] || 0) + 0.5, (held + unsold) * (SIMKEEP[cat] != null ? SIMKEEP[cat] : 0.9));
+      const s = Math.min(storeCap(c, cat, mk[1] || 0), (held + unsold) * storeKeep(c, cat, SIMKEEP[cat] != null ? SIMKEEP[cat] : 0.9));   // v0.27.0: what the town's stores hold and keep (29zy)
       if (s > 0.02) { stock[cat] = simRound(s); const p0 = lp0[cat] || p; rf[cat] = simRound(clamp(0.5 - TU('simHoard') * (p - p0) / Math.max(0.5, p0), 0.1, 0.9)); }
     }
     if (Object.keys(cap).length) N.cap[id] = cap; if (Object.keys(capM).length) N.capM[id] = capM; if (Object.keys(stock).length) { N.stock[id] = stock; N.rf[id] = rf; } N.lp[id] = lp;

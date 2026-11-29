@@ -9,7 +9,8 @@ module.exports = async function open(opts = {}) {
     await p.waitForSelector('#newBtn'); await p.evaluate(() => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; });
     await p.click('#newBtn'); await p.waitForTimeout(400);
     await p.evaluate(o => { const r = document.getElementById('nmSize-' + (o.size || 's')); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
-      const s = document.getElementById('nmSeed'); s.value = o.seed || 12; s.dispatchEvent(new Event('input')); document.getElementById('nmTitle').value = o.title || 'ทดสอบ'; }, opts);
+      const s = document.getElementById('nmSeed'); s.value = o.seed || 12; s.dispatchEvent(new Event('input')); document.getElementById('nmTitle').value = o.title || 'ทดสอบ';
+      for (const [k, v] of [['nmLand', o.land], ['nmKm', o.km]]) { const e = document.getElementById(k); if (e && v != null) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } } }, opts);
     await p.waitForTimeout(500); await p.evaluate(() => document.getElementById('nmCreate').click());
   } else {
     await p.waitForSelector('.mapcard[data-id="gresland"]', { timeout: 60000 }); await p.click('.mapcard[data-id="gresland"] [data-act="open"]');

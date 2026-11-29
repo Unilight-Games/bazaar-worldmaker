@@ -29,11 +29,11 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(ch.length > 10, 'blood feud kills more and makes towns less safe', ch.length);
   await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(); d.cul[1].tr = []; t.ecoSet(d); }); await settle();
   // the stat map modes
-  ok(await T(() => !!document.querySelector('#mapModes select[data-mmx]')), 'the map modes have a menu of figures');
-  await T(() => { const s = document.querySelector('#mapModes select[data-mmx]'); s.value = 'x:unrest'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(800);
+  await T(() => { document.querySelector('#mapModes [data-mmopen]') && !document.querySelector('#mapModes .mmpop') && document.querySelector('#mapModes [data-mmopen]').click(); }); await sl(200); ok(await T(() => !!document.querySelector('#mapModes [data-mm="x:unrest"]')), 'the map mode list has the figures');
+  await T(() => document.querySelector('#mapModes [data-mm="x:unrest"]').click()); await sl(800);
   ok(await T(() => MME.shell.cur.rt.test.view() === 'x:unrest' && !!document.querySelector('#mapModes .mmleg')), 'choosing one washes the map and shows its key');
-  await T(() => { const s = document.querySelector('#mapModes select[data-mmx]'); s.value = 'x:lit'; s.dispatchEvent(new Event('change', { bubbles: true })); }); await sl(600);
-  await T(() => document.querySelector('#mapModes [data-mm=""]').click()); await sl(300);
+  await T(() => { document.querySelector('#mapModes [data-mmopen]') && !document.querySelector('#mapModes .mmpop') && document.querySelector('#mapModes [data-mmopen]').click(); }); await sl(200); await T(() => document.querySelector('#mapModes [data-mm="x:lit"]').click()); await sl(600);
+  await T(() => { document.querySelector('#mapModes [data-mmopen]') && !document.querySelector('#mapModes .mmpop') && document.querySelector('#mapModes [data-mmopen]').click(); }); await sl(200); await T(() => document.querySelector('#mapModes [data-mm=""]').click()); await sl(300);
   ok(await T(() => MME.shell.cur.rt.test.view() === '' && !document.querySelector('#mapModes .mmleg')), 'and the plain map takes it off');
   // the years
   await T(() => document.querySelector('#tlbar [data-tl="on"]').click()); await sl(2500);
@@ -42,7 +42,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(r.cur === y0 + 30 && !r.run, 'thirty years worked out', JSON.stringify({ cur: r.cur }));
   const D = await T(() => MME.shell.cur.rt.test.dynCar());
   ok(D && Object.keys(D.pm).length > 20 && Object.keys(D.ag).length > 50, 'people were born and died: the towns grew or shrank, and their ages shifted', D && Object.keys(D.pm).length);
-  ok(D && D.age.A === 60, 'the rulers have held thirty more years', D && D.age.A);
+  ok(D && (D.rh && D.rh.A && D.rh.A.length ? D.age.A >= 0 && D.age.A < 30 : D.age.A === 60), 'the rulers have held thirty more years, or the years since the last change of ruler (v0.27.0)', D && JSON.stringify([D.age.A, D.rh && D.rh.A && D.rh.A.length]));
   ok(D && D.kn.A > 0 && D.kn.B > 0, 'the states have built up knowledge', JSON.stringify(D && D.kn));
   ok(D && Object.keys(D.mix).length > 0, 'people moved and mixed: some towns hold another culture too', D && Object.keys(D.mix).length);
   ok(D && Object.keys(D.mg).length > 0, 'and some moved this last year', D && Object.keys(D.mg).length);

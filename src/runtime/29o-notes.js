@@ -37,7 +37,7 @@ function noteFromPoint(h, name, note) {
   const ld = ecoLoad, sr = ecoSerial;
   ecoLoad = function (b) {
     ld(b); b = b || {};
-    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfae]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
+    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfaek]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
     const w = b.world && typeof b.world === 'object' ? b.world : {};
     ECO.world = { name: ecoStr(w.name, 80), year: ecoStr(w.year, 40), era: ecoStr(w.era, 80) };
     noteHooks();

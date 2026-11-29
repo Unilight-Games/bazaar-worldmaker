@@ -34,7 +34,7 @@ function harvEst(c, rent, made) {                    // before trade: the classe
 }
 function harvApply(cities, prod, own, dist) {         // the hands spread over the city's home ground: the hexes it harvests within the reach of its kind of city, so the
   const n = cities.length, cnt = new Int32Array(n), ref = TU('effRef');   // measure holds whatever the level of people (fields laid out farther for a populous level feed their own share, v0.14.2)
-  for (let i = 0; i < N; i++) { const k = own[i]; if (k >= 0 && k < n && dist[i] <= EREACH[cities[k].ki]) cnt[k]++; }
+  for (let i = 0; i < N; i++) { const k = own[i]; if (k >= 0 && k < n && dist[i] <= Math.max(1, EREACH[cities[k].ki] + (cities[k].fx ? cities[k].fx.reach : 0))) cnt[k]++; }
   cities.forEach((c, k) => {
     const P = prod[k], hexes = Math.max(1, cnt[k]), made = c.pop * EIND[c.ki] * (c.fx ? c.fx.ind : 1) * 0.5 * (c.work || 1);
     let rent0 = 0; for (const [id, v] of P) { const cat = catOf(id); if (ECAT[cat]) rent0 += v * ECAT[cat].v * pvOf(id); }
