@@ -117,7 +117,7 @@ const hState = id => { if (!HSTATE.size && ECON) ecoIncome(ecoGdp()); return HST
   const anchor = $('cfPros'); if (anchor && !$('cfHealth')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfHealth'; anchor.insertAdjacentElement('afterend', d); }
   const fill = () => { const box = $('cfHealth'); if (!box) return; const H = sel ? hCity(sel) : null; if (!H) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
     const pos = H.parts.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), neg = H.parts.filter(x => x[1] < 0).sort((a, b) => a[1] - b[1]);
-    box.innerHTML = `<div class="tr"><b>สุขภาพและสุขอนามัย</b> ${hChip(H.lv)} <small>คะแนน ${Math.round(H.score)} จาก 100 · อายุขัยเฉลี่ยราว ${H.life} ปี · เสี่ยงโรคระบาด${PLAGUE[H.plague]}</small></div>`
+    box.innerHTML = `<div class="tr"><b>สุขภาพและสุขอนามัย</b> ${hChip(H.lv)} <small>คะแนน ${Math.round(H.score)} จาก 100 · อายุขัยเฉลี่ยราว ${H.life} ปี · เสี่ยงโรคระบาด${PLAGUE[H.plague]}</small></div>` + (typeof kinLivesTxt === 'function' && kinLivesTxt(H) ? `<div class="tr w">${esc(kinLivesTxt(H))}</div>` : '')
       + (pos.length ? `<div class="tr w">ช่วย: ${pos.slice(0, 5).map(([w, v]) => `${esc(w)} +${v}`).join(' · ')}</div>` : '') + (neg.length ? `<div class="tr w">ซ้ำเติม: ${neg.slice(0, 5).map(([w, v]) => `${esc(w)} ${v}`).join(' · ')}</div>` : ''); };
   const rf = refreshForm; refreshForm = function () { rf(); fill(); };
   const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };

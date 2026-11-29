@@ -75,8 +75,20 @@ function kinMix0(id) {
   if (o === '-') m = {}; else if (o && kinById(o)) m = { [o]: 1 };
   else { const v = visibleCities().find(x => x.id === id), h = v ? (v.h != null ? v.h : hexAt(v.x, v.y)) : -1;
     if (h >= 0) { let t = 0; for (const i of brush(h, 2)) { const L = kinCell(ECO.kinc[i]); if (!L.length) continue; const w = i === h ? 3 : 1; for (const r of L) m[r] = (m[r] || 0) + w / L.length; t += w; } for (const r of Object.keys(m)) m[r] = Math.round(m[r] / t * 1000) / 1000; } }
+  // v0.27.4: one people leads: the one the owner chose ('m:' and its id) or, left to the map, the one painted on the town's own hex,
+  // holds at least the share set in the numbers tab; the others keep their proportions in the rest (the owner, 29 Nov 2026:
+  // without it the towns came out a jumble)
+  const lead = o && o.startsWith('m:') && kinById(o.slice(2)) ? o.slice(2) : !o ? kinTop(ECO.kinc[kinHexOf(id)] || '') : '';
+  if (lead) m = kinLead(m, lead, TU('kinMain'));
   KIN.city.set(id, { stamp: KIN.stamp, m }); return m;
 }
+// the people that leads a hex: the only one, or the one with more parts than any other (a hex painted half and half leads with none)
+const kinTop = v => { const L = kinCell(v); if (L.length < 2) return L[0] || ''; const n = {}; for (const r of L) n[r] = (n[r] || 0) + 1; const s = Object.entries(n).sort((a, b) => b[1] - a[1]); return s.length > 1 && s[0][1] === s[1][1] ? '' : s[0][0]; };
+function kinLead(m, r, s) {
+  const cur = m[r] || 0; if (cur >= s) return m; let rest = 0; for (const [k, v] of Object.entries(m)) if (k !== r) rest += v;
+  if (!(rest > 0)) return { [r]: 1 }; const out = { [r]: s }; for (const [k, v] of Object.entries(m)) if (k !== r) out[k] = Math.round(v * (1 - s) / rest * 1000) / 1000; return out;
+}
+Object.assign(ETUNE, { kinMain: [0.65, 0.5, 1, 0.05, 'สัดส่วนอย่างน้อยของเผ่าหลักในชุมชน (0.65 คือเกือบสองในสาม)', 'เผ่าพันธุ์'] });
 const kinMix = id => { if (!ECO.kin.length) return {}; const D = dynC(); const m = D && D.kin && D.kin[id]; return m && Object.keys(m).some(kinById) ? m : kinMix0(id); };
 const kinEach = (m, f) => { let t = 0; for (const [r, s] of Object.entries(m)) { const o = kinById(r); if (o && s > 0) { f(o, s); t += s; } } return t; };
 const kinAvg = (m, g, def) => { let a = 0; const t = kinEach(m, (o, s) => { a += s * g(o); }); return t > 0 ? a / t + def * (1 - Math.min(1, t)) : def; };
@@ -125,9 +137,14 @@ let kinWork = (id, cat) => { const w = KWCAT[cat]; if (!w || !ECO.kin.length) re
 // health: how well they live where they are, how well they stand sickness; how long they live
 // v0.26.2: the undying count for nothing in a town's lifespan: it is the lifespan of those who do die of age
 const kinMortal = m => { const o = {}; for (const [r, v] of Object.entries(m)) { const k = kinById(r); if (k && !kinIsImm(k)) o[r] = v; } return o; };
-const kinLife = id => { if (!ECO.kin.length) return 1; const m = kinMortal(kinMix(id)); return Object.keys(m).length ? kinAvg(m, o => o.life * kinTrFx(o).life, 1) : 1; };
+// v0.27.4: the town's lifespan is that of its deaths: the rates of its peoples summed by share (a harmonic mean), so elves among
+// men do not lengthen the lives of the men; the undying, left out here, no longer stretch the rest either (kinAvg filled their
+// share with an ordinary lifespan)
+const kinLife = id => { if (!ECO.kin.length) return 1; const m = kinMortal(kinMix(id)); let t = 0, r = 0; kinEach(m, (o, s) => { t += s; r += s / Math.max(0.05, o.life * kinTrFx(o).life); }); return t > 0 && r > 0 ? t / r : 1; };
+const kinLives = (id, base) => { const out = []; kinEach(kinMix(id), (o, s) => out.push([o.name, kinIsImm(o) ? null : Math.max(5, Math.round(base * o.life * kinTrFx(o).life)), s])); return out.sort((a, b) => b[2] - a[2]); };
+const kinLivesTxt = H => H && H.kl && H.kl.length > 1 ? 'อายุขัยแต่ละเผ่า (ปี): ' + H.kl.map(([n, y]) => n + ' ' + (y == null ? 'ไม่แก่ตาย' : y)).join(' · ') : '';
 const kinImm = id => { if (!ECO.kin.length) return 0; let s = 0, t = 0; kinEach(kinMix(id), (o, v) => { t += v; if (kinIsImm(o)) s += v; }); return t > 0 ? s / t : 0; };
-function hRedo(H, id) { H.score = clamp(H.score, 0, 100); H.lv = H.score < 35 ? 0 : H.score < 50 ? 1 : H.score < 65 ? 2 : H.score < 80 ? 3 : 4; H.plague = H.score < 40 ? 2 : H.score < 62 ? 1 : 0; H.life = Math.max(5, Math.round(hLife(H.score) * kinLife(id))); H.imm = kinImm(id); return H; }
+function hRedo(H, id) { H.score = clamp(H.score, 0, 100); H.lv = H.score < 35 ? 0 : H.score < 50 ? 1 : H.score < 65 ? 2 : H.score < 80 ? 3 : 4; H.plague = H.score < 40 ? 2 : H.score < 62 ? 1 : 0; H.life = Math.max(5, Math.round(hLife(H.score) * kinLife(id))); H.imm = kinImm(id); H.kl = kinLives(id, hLife(H.score)); return H; }
 { const ho = healthOf; healthOf = function (r, k) {
   const H = ho(r, k); if (!ECO.kin.length) return H; const id = r.c.id, m = kinMix(id); if (!Object.keys(m).length) return H;
   const h = kinHexOf(id), add = (t, v) => { if (Math.abs(v) >= 0.5) { H.parts.push([t, Math.round(v * 10) / 10]); H.score += v; } };
@@ -157,20 +174,60 @@ function kinYear() {
 }
 { const dy = dynYear; dynYear = function (rows) { dy(rows); try { kinYear(); } catch (err) { console.error('kin', err); } }; }
 
+// v0.27.5: what falls on each people of a town more or less than on the rest this year: the land, the plague, the hunger, the
+// rulers' hatred; the year's step (kinStep) and the community card (the reasons) both read it
+const kinRulers = (s, memo) => { if (!s || s.sys === 'anar') return null; let o = memo ? memo.get(s.id) : undefined; if (o !== undefined) return o; o = null;
+  try { const cap = typeof dynCapId === 'function' ? dynCapId(s) : s.cap, m = cap ? kinMix(cap) : null, top = m ? Object.entries(m).sort((a, b) => b[1] - a[1])[0] : null, M = typeof leadOf === 'function' ? leadOf(s) : null; if (top) o = { r: top[0], minor: M && M.p ? M.p.minor || 0 : 0 }; } catch (err) { o = null; }
+  if (memo) memo.set(s.id, o); return o; };
+const kinHated = (m, r) => { const o = kinById(r); if (!o) return 0; let v = 0; for (const [q, s] of Object.entries(m)) { if (q === r || !(s > 0)) continue; const Q = kinById(q); if (Q && Q.rel[r] === -1) v += s * Math.sqrt(kinTrFx(Q).hate * kinTrFx(o).hate); } return v; };
+function kinUneven(id, k, x, m, E, fit, memo) {
+  const F = o => kinTrFx(o), ids = Object.keys(m).filter(r => kinById(r) && m[r] > 0), ex = {}, why = {};
+  const part = re => { let v = 0; for (const p of x.dParts || []) if (re.test(p[0])) v += p[1]; return v; };
+  const plD = part(/^โรคระบาด/), faD = part(/^ความอดอยาก/), MK = E && E.MK && E.MK[k], have = cat => { const b = MK && MK[cat]; return b && b[1] > 0 ? clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5) : 1; };
+  const sg = Math.max(0, 1 - have('grain')), sp = Math.max(0, 1 - have('protein')), R = kinRulers(govState(id), memo);
+  const plW = o => clamp(1 - 0.3 * o.res, 0.3, 1.9) * F(o).plague, faW = o => { const d = KDIET[o.diet] || KDIET.all; return F(o).famine * (0.4 + (d[1] * sg + d[2] * sp) / Math.max(0.1, d[1] + d[2])); };
+  let plM = 0, faM = 0; for (const r of ids) { const o = kinById(r); plM += m[r] * plW(o); faM += m[r] * faW(o); }
+  for (const r of ids) {
+    const o = kinById(r), f = fit(r), parts = [];
+    const eh = clamp(-0.006 * f, -0.006, 0.02); if (Math.abs(eh) > 1e-4) parts.push([eh > 0 ? 'อยู่ในพื้นที่ที่ไม่เหมาะกับตัว' : 'อยู่ในพื้นที่ที่เหมาะกับตัว', eh]);
+    const ep = plD > 0 && plM > 0 ? plD * (plW(o) / plM - 1) : 0; if (Math.abs(ep) > 1e-4) parts.push([ep > 0 ? 'ป่วยหนักกว่าคนอื่นในโรคระบาด' : 'ทนโรคระบาดได้ดีกว่า', ep]);
+    const ef = faD > 0 && faM > 0 ? faD * (faW(o) / faM - 1) : 0; if (Math.abs(ef) > 1e-4) parts.push([ef > 0 ? 'อดหนักกว่าเพราะของที่กินขาด' : 'อดน้อยกว่าเพราะกินของที่ยังมี', ef]);
+    let es = 0; if (R && R.r !== r && kinById(R.r) && kinById(R.r).rel[r] === -1) { es = 0.006 * Math.sqrt(F(kinById(R.r)).hate * F(o).hate) * (R.minor > 0 ? 1.5 : R.minor < 0 ? 0.5 : 1); parts.push(['ถูกกดขี่โดยผู้ปกครองที่เป็น' + kinById(R.r).name, es]); }
+    if (kinHated(m, r) > 0.02) parts.push(['ถูกเกลียดจึงย้ายออกมากกว่าเผ่าอื่น', 0]);
+    ex[r] = eh + ep + ef + es; why[r] = parts;
+  }
+  return { ex, why, ids };
+}
+// the reasons, for the community card, while the years run
+const kinWhyNow = id => { if (!ECO.kin.length || !ECON || !dynC()) return []; const k = ECON.cities.findIndex(c => c.id === id), x = typeof dynCity === 'function' ? dynCity(id) : null; if (k < 0 || !x) return [];
+  const m = kinMix(id), h = kinHexOf(id), U = kinUneven(id, k, x, m, ECON, r => kinFit(kinById(r), h).f, null); if (U.ids.length < 2) return []; return U.ids.map(r => [kinById(r).name, U.why[r]]).filter(e => e[1].length); };
 // ---- the years: the peoples go with the people who move, breed at their own pace, mix where they may (29zo) ----
 function kinStep(C, E, D) {
   if (!ECO.kin.length) return; const cs = E.cities, n = cs.length, X = DYN.city, D0 = C.dyn || {}; D.kin = {};
   const mix = cs.map(c => { const m = D0.kin && D0.kin[c.id]; return { ...(m && Object.keys(m).some(kinById) ? m : kinMix0(c.id)) }; }), P = cs.map(c => c.people || 0);
-  // moving: what each town sent carries its peoples
-  const add = cs.map(() => ({})), inn = new Float64Array(n), out = new Float64Array(n);
-  for (const [k, j, q] of DYNMOVE) { if (!(q > 0)) continue; out[k] += q; inn[j] += q; for (const [r, s] of Object.entries(mix[k])) add[j][r] = (add[j][r] || 0) + s * q; }
-  cs.forEach((c, k) => { if (!inn[k]) return; const P1 = Math.max(1, P[k] - out[k]), tot = P1 + inn[k], m = mix[k], nm = {}; for (const r of new Set([...Object.keys(m), ...Object.keys(add[k])])) nm[r] = ((m[r] || 0) * P1 + (add[k][r] || 0)) / tot; mix[k] = nm; });
+  // v0.27.5 (the owner, 30 Nov 2026): what the land, the sickness, the hunger, the hatred and the rulers do falls on each people
+  // by its own nature, where before it fell on the whole town alike
+  const F = o => kinTrFx(o), FIT = new Map(), fitOf = (k, r) => { const key = k + '|' + r; let v = FIT.get(key); if (v === undefined) { const o = kinById(r); v = o ? kinFit(o, kinHexOf(cs[k].id)).f : 0; FIT.set(key, v); } return v; };
+  const hated = kinHated;
+  // moving: who goes is not a fair slice of the town: the hated and those who live badly there leave first, and each goes where its
+  // own people already are and where the land suits it
+  const prev = mix.map(m => ({ ...m })), sent = cs.map(() => ({})), recv = cs.map(() => ({})), inn = new Float64Array(n), out = new Float64Array(n);
+  const push = (k, r) => 1 + 2 * hated(prev[k], r) + 0.5 * Math.max(0, -fitOf(k, r)), pull = (j, r) => (0.25 + (prev[j][r] || 0)) * clamp(1 + 0.3 * fitOf(j, r), 0.3, 1.6) * Math.max(0.2, 1 - 0.6 * hated(prev[j], r));
+  for (const [k, j, q] of DYNMOVE) { if (!(q > 0)) continue; out[k] += q; inn[j] += q; const w = {}; let t = 0;
+    for (const [r, s] of Object.entries(prev[k])) { if (!(s > 0) || !kinById(r)) continue; const v = s * push(k, r) * pull(j, r); w[r] = v; t += v; }
+    if (!(t > 0)) continue; for (const r of Object.keys(w)) { const a = q * w[r] / t; sent[k][r] = (sent[k][r] || 0) + a; recv[j][r] = (recv[j][r] || 0) + a; } }
+  cs.forEach((c, k) => { if (!inn[k] && !out[k]) return; const m = prev[k], nm = {}; let t = 0;
+    for (const r of new Set([...Object.keys(m), ...Object.keys(recv[k])])) { const v = Math.max(0, (m[r] || 0) * P[k] - (sent[k][r] || 0)) + (recv[k][r] || 0); if (v > 0) { nm[r] = v; t += v; } }
+    if (t > 0) { for (const r of Object.keys(nm)) nm[r] /= t; mix[k] = nm; } });
+  const RUL = new Map();
   cs.forEach((c, k) => {
     const x = X.get(c.id), m = mix[k], ids = Object.keys(m).filter(r => kinById(r) && m[r] > 0);
     if (x && ids.length > 1) {
-      const B = x.birth || 0.03, Dd = x.death || 0.02, F = o => kinTrFx(o), bb = kinAvg(m, o => o.birth * o.breed * F(o).birth * F(o).breed, 1), il = kinAvg(m, o => 1 / (o.life * F(o).life), 1), nm = {};
-      // each breeds at its own pace and dies at its own age
-      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1)); }
+      const B = x.birth || 0.03, Dd = x.death || 0.02, bb = kinAvg(m, o => o.birth * o.breed * F(o).birth * F(o).breed, 1), il = kinAvg(m, o => 1 / (o.life * F(o).life), 1), nm = {};
+      const { ex } = kinUneven(c.id, k, x, m, E, r => fitOf(k, r), RUL);
+      let em = 0; for (const r of ids) em += m[r] * ex[r];
+      // each breeds at its own pace and dies at its own age, and bears what falls on it more or less than the rest
+      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1) - (ex[r] - em)); }
       // children of mixed couples: the stronger blood takes them; some pairs have none
       for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
         const A = kinById(ids[a]), Bk = kinById(ids[b]); if (A.nomix.includes(Bk.id) || Bk.nomix.includes(A.id) || F(A).solo || F(Bk).solo) continue;
@@ -197,7 +254,7 @@ function kinStep(C, E, D) {
     for (const o of raw) ids.add(o.id); const seen = new Set(); ECO.kin = []; raw.forEach((o, i) => { if (seen.has(o.id)) return; seen.add(o.id); ECO.kin.push(kinClean(o, i, ids)); });
     ECO.kinc = new Array(N).fill(''); if (b.kinc && typeof b.kinc === 'object') for (const [id, l] of Object.entries(b.kinc)) { if (!kinById(id) || !Array.isArray(l)) continue; for (const i of l.slice(0, N)) if (Number.isInteger(i) && i >= 0 && i < N) ECO.kinc[i] = id; }
     if (b.kinm && typeof b.kinm === 'object') for (const [k, v] of Object.entries(b.kinm).slice(0, N)) { const i = +k; if (!(Number.isInteger(i) && i >= 0 && i < N) || typeof v !== 'string') continue; const L = kinCell(v).slice(0, 4); if (L.length) ECO.kinc[i] = L.join(','); }
-    ECO.ckin = {}; for (const [id, v] of Object.entries(b.ckin || {}).slice(0, 4000)) if (typeof v === 'string' && (v === '-' || kinById(v))) ECO.ckin[ecoStr(id, 120)] = v;
+    ECO.ckin = {}; for (const [id, v] of Object.entries(b.ckin || {}).slice(0, 4000)) if (typeof v === 'string' && (v === '-' || kinById(v) || (v.startsWith('m:') && kinById(v.slice(2))))) ECO.ckin[ecoStr(id, 120)] = v;
     KIN.stamp++; KIN.city.clear(); KIN.food.clear(); kinSheetKey = ''; KIN.dirty = null; if (KIN.pick && !kinById(KIN.pick)) KIN.pick = null;
   };
   ecoSerial = function () {
@@ -325,7 +382,7 @@ $('ecobody').addEventListener('click', e => {
   else if (a === 'fill' && o) kinFill(o.id);
   else if (a === 'del' && o) {
     const ch = []; ECO.kinc.forEach((v, i) => { const L = kinCell(v); if (L.includes(o.id)) ch.push([i, v, L.filter(r => r !== o.id).join(',')]); }); for (const [i, , y] of ch) ECO.kinc[i] = y; ECO.kin.splice(ECO.kin.indexOf(o), 1);
-    for (const x of ECO.kin) { delete x.rel[o.id]; x.nomix = x.nomix.filter(q => q !== o.id); } for (const [c, v] of Object.entries(ECO.ckin)) if (v === o.id) delete ECO.ckin[c];
+    for (const x of ECO.kin) { delete x.rel[o.id]; x.nomix = x.nomix.filter(q => q !== o.id); } for (const [c, v] of Object.entries(ECO.ckin)) if (v === o.id || v === 'm:' + o.id) delete ECO.ckin[c];
     if (KIN.pick === o.id) KIN.pick = null; if (ch.length) pushOp({ k: 'kin', ch }); kinChanged(true);
   }
 });
@@ -354,8 +411,8 @@ const kinBar = m => { const L = Object.entries(m).filter(([r, s]) => kinById(r) 
     const dis = editable ? '' : ' disabled', cur = ECO.ckin[sel] || '', m = kinMix(sel), h = kinHexOf(sel), lines = [];
     kinEach(m, (o, s) => { const F = kinFit(o, h); lines.push(o.name + ': ' + (F.why.length ? F.why.map(w => w[0]).join(' ') : 'อยู่ได้ตามปกติ')); });
     const f = kinFood(sel);
-    box.innerHTML = `<label>${ico('dna2')}เผ่าพันธุ์ <select data-ck="1"${dis}><option value="">ตามพื้นที่</option><option value="-"${cur === '-' ? ' selected' : ''}>ไม่มี</option>${ECO.kin.map(o => `<option value="${o.id}"${o.id === cur ? ' selected' : ''}>${esc(o.name)} ทั้งชุมชน</option>`).join('')}</select></label>`
-      + (Object.keys(m).length ? `<div class="tr">${kinBar(m)}</div><div class="tr w">${esc(lines.join(' · '))} · กินธัญพืช ×${Math.round(f.g * 100) / 100} เนื้อ ×${Math.round(f.p * 100) / 100} · ${kinImm(sel) >= 0.999 ? 'ไม่แก่ตาย' : 'อายุขัย ×' + Math.round(kinLife(sel) * 100) / 100 + (kinImm(sel) > 0.005 ? ' (ผู้ไม่แก่ตาย ' + Math.round(kinImm(sel) * 100) + '%)' : '')}${dynC() ? ' · สัดส่วนนี้เป็นของปีที่แสดง' : ''}</div>` : '<div class="tr w">ไม่มีเผ่าพันธุ์ในช่องที่ตั้ง</div>');
+    box.innerHTML = `<label>${ico('dna2')}เผ่าพันธุ์ <select data-ck="1"${dis}><option value="">ตามพื้นที่ (เผ่าในช่องที่ตั้งเป็นเผ่าหลัก)</option><option value="-"${cur === '-' ? ' selected' : ''}>ไม่มี</option><optgroup label="เผ่าหลัก ที่เหลือตามพื้นที่">${ECO.kin.map(o => `<option value="m:${o.id}"${'m:' + o.id === cur ? ' selected' : ''}>${esc(o.name)} เป็นเผ่าหลัก</option>`).join('')}</optgroup><optgroup label="เผ่าเดียว">${ECO.kin.map(o => `<option value="${o.id}"${o.id === cur ? ' selected' : ''}>${esc(o.name)} ทั้งชุมชน</option>`).join('')}</optgroup></select></label>`
+      + (Object.keys(m).length ? `<div class="tr">${kinBar(m)}</div><div class="tr w">${esc(lines.join(' · '))} · กินธัญพืช ×${Math.round(f.g * 100) / 100} เนื้อ ×${Math.round(f.p * 100) / 100} · ${(() => { const H = typeof hCity === 'function' ? hCity(sel) : null, t = kinLivesTxt(H); if (kinImm(sel) >= 0.999) return 'ไม่แก่ตาย'; if (H && t) return t + ' · อายุขัยของทั้งชุมชน (ปี): ' + H.life + (kinImm(sel) > 0.005 ? ' · ผู้ไม่แก่ตายไม่ถูกนับ ' + Math.round(kinImm(sel) * 100) + '%' : ''); return H ? 'อายุขัย (ปี): ' + H.life : 'อายุขัย ×' + Math.round(kinLife(sel) * 100) / 100; })()}${dynC() ? ' · สัดส่วนนี้เป็นของปีที่แสดง' : ''}</div>${(() => { const W = kinWhyNow(sel); return W.length ? `<div class="tr w">ปีนี้แต่ละเผ่าเจอไม่เท่ากัน: ${esc(W.map(([n, P]) => n + ' ' + P.map(q => q[0]).join(' ')).join(' · '))}</div>` : ''; })()}` : '<div class="tr w">ไม่มีเผ่าพันธุ์ในช่องที่ตั้ง</div>');
   };
   const rf = refreshForm; refreshForm = function () { rf(); fill(); };
   __on(document, 'change', e => { const el = e.target; if (!el.dataset || !el.dataset.ck || !sel || !editable) return; if (el.value) ECO.ckin[sel] = el.value; else delete ECO.ckin[sel]; kinChanged(false); });
