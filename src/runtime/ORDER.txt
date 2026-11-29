@@ -65,6 +65,7 @@
 29zl-timeline.js
 29zo-dyn.js
 29zp-orgbank.js
+29zq-stats.js
 29zm-mapmodes.js
 29y-typing.js
 29yb-hints.js

@@ -38,7 +38,7 @@ function tlFold(y, before) {                       // the map as it stood in yea
 }
 // ---- keeping the record ----
 // keys travel as ks, one entry per year and document ('1010|economy'), so a room sends again only the piece that changed
-const tlSerial = () => { const ks = {}; for (const [y, p] of Object.entries(TL.keys)) for (const [k, d] of Object.entries(p)) ks[y + '|' + k] = d; return { v: 2, on: TL.on, from: TL.from, to: TL.to, cur: TL.cur, base: TL.base, ks }; };
+const tlSerial = () => { const ks = {}; for (const [y, p] of Object.entries(TL.keys)) for (const [k, d] of Object.entries(p)) ks[y + '|' + k] = d; return { v: 2, on: TL.on, from: TL.from, to: TL.to, cur: TL.cur, base: TL.base, ks, ...(TL.events && TL.events.length ? { ev: TL.events } : {}) }; };   // v0.25.0: the owner's events (29zq)
 function tlLoad(b) {
   b = b && typeof b === 'object' ? b : {};
   const yr = (v, d) => Number.isFinite(+v) ? Math.round(clamp(+v, -99999, 99999)) : d;

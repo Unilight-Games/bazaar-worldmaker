@@ -18,7 +18,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(['cannibal', 'headhunt', 'bloodfeud', 'berserk', 'grimlaw', 'bonehouse'].every(k => tr.cul.includes(k)) && ['humansac', 'flowerwar', 'witchhunt', 'deathcult', 'flagellant', 'endocannibal', 'retainer', 'keepdead'].every(k => tr.rel.includes(k)), 'the frightening marks are there to choose');
   let all0 = await T(() => MME.shell.cur.rt.test.dynAll());
   ok(all0.length > 50 && all0.every(x => x.b > 0 && x.d > 0 && x.u >= 0 && x.u <= 100 && x.sf >= 0 && x.sf <= 100 && x.lit >= 0 && x.lit <= 95), 'every community has births, deaths, unrest, safety and reading in range', all0.length);
-  ok(all0.some(x => x.leak > 0.01), 'far from the seat some of the centre\'s tax leaks away', Math.max(...all0.map(x => x.leak)).toFixed(3));
+  const cts = await T(ids => ids.map(id => MME.shell.cur.rt.test.ctrl(id)).filter(Boolean).map(c => c.v), all0.map(x => x.id)); ok(cts.some(v => v < 90), 'far from the seat the state\'s reach is looser and the centre\'s tax leaks (v0.25.0: as the state\'s reach)', Math.min(...cts).toFixed(1));
   const L = await T(() => MME.shell.cur.rt.test.legit('A'));
   ok(L && L.L > 0 && L.parts.length >= 3, 'a state has a legitimacy, with its reasons', JSON.stringify(L && L.parts));
   ok(await T(() => MME.shell.cur.rt.test.dynSt().length === 2), 'and each state its averages');

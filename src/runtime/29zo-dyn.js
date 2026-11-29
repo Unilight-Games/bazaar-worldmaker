@@ -103,12 +103,39 @@ taxFar = (r, s) => {
 taxMul = r => { const u = dynGet('un', r.c.id, 0), p = dynGet('pl', r.c.id, null); return (u >= 75 ? 0 : u >= 55 ? 0.6 : 1) * (p ? 0.8 : 1); };
 
 // ---- what the year makes: soil, forest, hands, knowledge, plague and riots ----
+// ---- what slows the wearing of soil and forest, and what brings them back (the owner, 29 Nov 2026) ----
+const ELAND = { '': ['ไม่มีนโยบาย', 'ชาวบ้านทำนาและตัดไม้ตามใจ'], rotate: ['บังคับปลูกพืชหมุนเวียน', 'ดินเสื่อมช้าลง 40% ธัญพืชลด 2%'], forest: ['ป่าสงวนและปลูกป่าทดแทน', 'ป่าหมดช้าลงครึ่งหนึ่ง งอกคืนเร็วขึ้นครึ่งหนึ่ง ไม้และเชื้อเพลิงลด 8%'], both: ['ทั้งสองอย่าง', 'ดินเสื่อมช้าลง 40% ป่าหมดช้าลงครึ่งหนึ่ง ธัญพืชลด 2% ไม้และเชื้อเพลิงลด 8%'] };
+Object.assign(CULT, {
+  rotation: { name: 'ปลูกพืชหมุนเวียน', why: 'สลับถั่วกับธัญพืชและปล่อยแปลงพัก ดินเสื่อมช้าลงครึ่งหนึ่ง ฟื้นเร็วขึ้นครึ่งหนึ่ง', fav: ['beans'] },
+  forester: { name: 'ปลูกป่าทดแทน', why: 'ตัดหนึ่งต้นปลูกคืนหนึ่งต้น ป่าหมดช้าลงครึ่งหนึ่ง งอกคืนเร็วเป็นสองเท่า' },
+});
+Object.assign(RELT, {
+  sacredgrove: { name: 'ป่าศักดิ์สิทธิ์', why: 'ป่าบางผืนเป็นที่สถิตของเทพ ห้ามตัด ป่าหมดช้าลงหกในสิบ ไม้และเชื้อเพลิงลด 10% เสถียรภาพ +1', fx: { stab: 1 } },
+  fallowyear: { name: 'ปีพักดิน', why: 'ทุกเจ็ดปีปล่อยนาพักหนึ่งปี ดินเสื่อมช้าลง 40% ฟื้นเร็วเป็นสองเท่า ธัญพืชลด 4%' },
+});
+function landCare(id, k, s) {
+  const E = ECON, tr = dynTr(id), has = t => tr.includes(t), pol = s && ELAND[s.land] ? s.land : '', c = E && E.cities[k];
+  const o = { dm: 1, rm: 1, rec: 0, lm: 1, gm: 1, grain: 1, wood: 1, soil: [], forest: [] };
+  const put = (L, n) => { if (!L.includes(n)) L.push(n); }, sd = (n, m) => { o.dm *= m; put(o.soil, n); }, sr = (n, m) => { o.rm *= m; put(o.soil, n); }, fl = (n, m) => { o.lm *= m; put(o.forest, n); }, fg = (n, m) => { o.gm *= m; put(o.forest, n); };
+  if (has('agrarian')) sd(CULT.agrarian.name, 0.7); if (has('rotation')) { sd(CULT.rotation.name, 0.5); sr(CULT.rotation.name, 1.5); } if (has('gardener')) sr(CULT.gardener.name + ' (ปุ๋ยหมัก)', 1.2);
+  if (has('fallowyear')) { sd(RELT.fallowyear.name, 0.6); sr(RELT.fallowyear.name, 2); o.grain *= 0.96; }
+  if (pol === 'rotate' || pol === 'both') { sd(ELAND.rotate[0], 0.6); o.grain *= 0.98; }
+  if (c && c.land && c.land.terrace > 0) sd('นาขั้นบันไดกันดินพัง', 0.8);
+  const have = cat => { const m = E && E.MK && E.MK[k] && E.MK[k][cat]; return m && m[1] > 0 ? clamp((m[0] - m[3] + m[2]) / m[1], 0, 1) : 0; };
+  const fz = have('fert'), mn = have('livestock'); if (fz > 0.05) { o.rec += 0.012 * fz; o.soil.push('ปุ๋ย'); } if (mn > 0.05) { o.rec += 0.004 * mn; o.soil.push('มูลสัตว์'); }
+  if (has('woodland')) { fl(CULT.woodland.name, 0.8); fg(CULT.woodland.name, 1.5); } if (has('forester')) { fl(CULT.forester.name, 0.5); fg(CULT.forester.name, 2); }
+  if (has('sacredgrove')) { fl(RELT.sacredgrove.name, 0.4); o.wood *= 0.9; }
+  if (pol === 'forest' || pol === 'both') { fl(ELAND.forest[0], 0.5); fg(ELAND.forest[0], 1.5); o.wood *= 0.92; }
+  return o;
+}
 function dynProdMul(id, cat, made) {
   const D = dynC(); if (!D) return 1; let f = 1;
   const ag = D.ag && D.ag[id]; if (ag) f *= clamp(ag[1] / 0.58, 0.7, 1.25);
   if (!made) { if (cat === 'grain' || cat === 'livestock') f *= D.soil && D.soil[id] != null ? D.soil[id] : 1; if (cat === 'timber' || cat === 'fuel') f *= D.wood && D.wood[id] != null ? D.wood[id] : 1; }
+  if (!made && (cat === 'grain' || cat === 'timber' || cat === 'fuel') && ECON) { const k = ECON.cities.findIndex(c => c.id === id); if (k >= 0) { const o = landCare(id, k, typeof govState === 'function' ? govState(id) : null); f *= cat === 'grain' ? o.grain : o.wood; } }
   const s = typeof govState === 'function' ? govState(id) : null, kn = s && D.kn ? D.kn[s.id] || 0 : 0; if (kn) f *= 1 + (made ? 0.15 : 0.05) * kn / 50;
   const p = D.pl && D.pl[id]; if (p) f *= Math.max(0.6, 1 - 1.5 * p.s);
+  if (TL.events && TL.events.length && typeof evAt === 'function') { const ev = evAt(id, typeof govState === 'function' ? govState(id) : null); if (ev.prod) f *= Math.max(0.3, 1 + ev.prod); if (ev.grain && cat === 'grain') f *= Math.max(0.2, 1 + ev.grain); }
   const u = D.un && D.un[id] || 0; if (u >= 75) f *= 0.8; else if (u >= 55) f *= 0.92;
   return f;
 }
@@ -129,7 +156,7 @@ function dynProdMul(id, cat, made) {
 
 // ---- the year in numbers (1, 2, 4, 6, 8, 9, 11): worked out after the year's incomes ----
 let DYN = { city: new Map(), state: new Map(), stamp: 0 };
-const DUN = [['สงบ', '#6cc07a', 'ผู้คนพอใจ ไม่มีเหตุวุ่นวาย'], ['ไม่พอใจ', '#d8c25a', 'บ่นและประท้วงเล็ก ๆ แต่ยังเสียภาษีตามปกติ'], ['จลาจล', '#e08a3c', 'ปิดถนนและเผาโกดัง ผลผลิตลด 8% ภาษีเข้ารัฐได้ราว 60% ในปีถัดไป'], ['ลุกฮือ', '#d0443c', 'ไม่ยอมเสียภาษี ผลผลิตลด 20% ความชอบธรรมของผู้ปกครองตก ลุกฮือนานสามปีขึ้นไปถือว่าแยกตัว']];
+const DUN = [['สงบ', '#6cc07a', 'ผู้คนพอใจ ไม่มีเหตุวุ่นวาย'], ['ไม่พอใจ', '#d8c25a', 'บ่นและประท้วงเล็ก ๆ แต่ยังเสียภาษีตามปกติ'], ['จลาจล', '#e08a3c', 'ปิดถนนและเผาโกดัง ผลผลิตลด 8% ภาษีเข้ารัฐได้ราว 60% ในปีถัดไป'], ['ลุกฮือ', '#d0443c', 'ไม่ยอมเสียภาษี ผลผลิตลด 20% ความชอบธรรมของผู้ปกครองตก']];
 const dunLv = u => u < 30 ? 0 : u < 55 ? 1 : u < 75 ? 2 : 3;
 function dynYear(rows) {
   const E = ECON, city = new Map(), state = new Map(); DYN = { city, state, stamp: DYN.stamp + 1 }; if (!E || !rows || !rows.length) return;
@@ -154,6 +181,7 @@ function dynYear(rows) {
     if (viol) dParts.push(['การฆ่าและพิธีกรรม', viol]);
     if (pm > 1.05) dParts.push(['คนแน่นกว่าที่เคย', 0.012 * (pm - 1)]);
     if (un0 >= 75) dParts.push(['การปราบการลุกฮือ', 0.008]);
+    const EVX = typeof evAt === 'function' ? evAt(id, r.s) : null; if (EVX) for (const [e, f] of EVX.list) { const d0 = (EVK[e.k][1].death || 0) * f; if (d0) dParts.push([evLabel(e, f), d0]); }
     if (r.raid) dParts.push(['การปล้นสะดม', 0.02 * r.raid.share]);
     const death = dParts.reduce((a, x) => a + x[1], 0), ag = D && D.ag && D.ag[id] || agInit(life);
     // the classes: how far apart the rich and the poor are
@@ -171,6 +199,7 @@ function dynYear(rows) {
     if (fam > 0.01) uadd('ความอดอยาก', 35 * fam * scape); if (pl) uadd('โรคระบาด', 18 * scape);
     if (mn > 0.02) uadd('ชนกลุ่มน้อยในเมือง ' + Math.round(mn * 100) + '%', 14 * mn * (has('xeno') ? 1.5 : 1));
     if (D && D.rv && D.rv[id] > 0) uadd('ลุกฮือมาแล้ว ' + D.rv[id] + ' ปี', 8);
+    if (EVX) for (const [e, f] of EVX.list) { const v0 = (EVK[e.k][1].unrest || 0) * f; if (v0) uadd(evLabel(e, f), v0); }
     for (const [t, v] of [['bloodfeud', 5], ['berserk', 3], ['headhunt', 2], ['flowerwar', 2], ['grimlaw', -12]]) if (has(t)) uadd((CULT[t] || RELT[t]).name, v);
     u = clamp(u, 0, 100);
     // safety (9)
@@ -199,7 +228,8 @@ function dynYear(rows) {
     const x = { id, life, birth, death, dParts, ag, fam, fr, months, pl, pr, u, uParts, sf, sParts, lit, lParts, gap, mn, att, k, people: ec.people,
       refuge: (0.25 * (r.raid ? r.raid.share : 0) + 0.07 * fam + (pl ? 0.05 : 0) + (un0 >= 75 ? 0.04 : 0)) * stay, mg: D && D.mg ? D.mg[id] || 0 : 0,
       soil: D && D.soil && D.soil[id] != null ? D.soil[id] : 1, wood: D && D.wood && D.wood[id] != null ? D.wood[id] : 1, rv: D && D.rv ? D.rv[id] || 0 : 0,
-      leak: fl ? fl.leak : 0, km: fl ? fl.km : 0, taxFar: r.taxFar || 0, hs };
+      leak: fl ? fl.leak : 0, km: fl ? fl.km : 0, taxFar: r.taxFar || 0, hs, care: landCare(id, k, s), stab: r.stab };
+    { const s0 = x.soil, w0 = x.wood, cap = C && C.cap[id] || {}, over = Math.max(0, ((cap.timber || 1) + (cap.fuel || 1)) / 2 - 1); x.dSoil = dynSoilStep(s0, ec.land && ec.land.intens || 1, x.care); x.dWood = dynWoodStep(w0, over, 0, x.care); }
     city.set(id, x);
     if (s && s.sys !== 'anar') { const o = state.get(s.id) || { s, p: 0, gdp: 0, u: 0, sf: 0, lit: 0, hs: 0, life: 0, b: 0, d: 0, pl: 0, fam: 0, rv: 0, n: 0 }; const p = ec.people; o.p += p; o.gdp += r.gdp || 0; o.u += u * p; o.sf += sf * p; o.lit += lit * p; o.hs += hs * p; o.life += life * p; o.b += birth * p; o.d += death * p; o.n++; if (pl) o.pl++; if (fam > 0.3) o.fam++; if (u >= 75) o.rv++; state.set(s.id, o); }
   });
@@ -211,8 +241,11 @@ const dynCity = id => { if (!DYN.city.size && ECON) ecoIncome(ecoGdp()); return 
 const dynState = id => { if (!DYN.city.size && ECON) ecoIncome(ecoGdp()); return DYN.state.get(id) || null; };
 
 // ---- the year turns: people born and dying, moving, mixing; plague, soil, forest, riots, knowledge (carried) ----
+// a year's change of the soil and the forest: wear against rest and what is put back
+const dynSoilStep = (s0, it, cr) => -TU('dynSoil') * Math.max(0, it - 1) * cr.dm + (it <= 1.05 ? 0.006 : 0.002) * cr.rm * (1 - s0) + cr.rec * (1 - s0);
+const dynWoodStep = (w0, over, grow, cr) => -(0.015 * over + grow) * cr.lm + 0.008 * (1 - w0) * cr.gm * (over < 0.05 ? 1 : 0.4);
 function dynAdvance(C, E) {
-  const D0 = C.dyn || {}, y = C.y, D = { pm: {}, ag: {}, mix: {}, cv: {}, pl: {}, imm: {}, soil: {}, wood: {}, un: {}, rv: {}, kn: {}, age: {}, mg: {} }, X = DYN.city, cs = E.cities, n = cs.length;
+  const D0 = C.dyn || {}, y = C.y, D = { pm: {}, ag: {}, mix: {}, cv: {}, pl: {}, imm: {}, soil: {}, wood: {}, un: {}, rv: {}, kn: {}, age: {}, mg: {}, sf: {}, sb: {}, ct: {}, lg: {} }, X = DYN.city, cs = E.cities, n = cs.length;
   const pm0 = id => D0.pm && D0.pm[id] != null ? D0.pm[id] : 1, P = cs.map(c => c.people || 0), base = cs.map((c, k) => P[k] / pm0(c.id)), pm = cs.map(c => pm0(c.id));
   // 1. births, deaths, ageing
   cs.forEach((c, k) => {
@@ -263,24 +296,24 @@ function dynAdvance(C, E) {
   cs.forEach((c, k) => {
     const id = c.id, p0 = D0.pl && D0.pl[id], x = X.get(id); if (!x) return;
     if (p0) { if (p0.t > 1) D.pl[id] = { t: p0.t - 1, s: simRound(p0.s * 0.6) }; else D.imm[id] = y + 9; return; }
-    if (D.imm[id] > y) return;
+    if (D.imm[id] > y || ECO.plague === 'manual') return;
     let risk = x.pr + (ftot[k] > 0 ? 0.25 * inf[k] / ftot[k] : 0); for (const [j, d] of nb[k]) if (d <= 5 && sick.has(j)) risk += 0.06; risk = Math.min(0.6, risk);
     if (dynRnd(y, id + ':pl') < risk) { const tr = dynTr(id); D.pl[id] = { t: dynRnd(y, id + ':pt') < 0.35 ? 2 : 1, s: simRound(clamp(0.03 + 0.15 * (1 - x.hs / 100), 0.03, 0.2) * (tr.includes('cleanly') ? 0.8 : 1)) }; }
   });
   // 5. soil worn by hard farming, rested otherwise; forest cut faster than it grows
   cs.forEach((c, k) => {
     const id = c.id, s0 = D0.soil && D0.soil[id] != null ? D0.soil[id] : 1, w0 = D0.wood && D0.wood[id] != null ? D0.wood[id] : 1, it = c.land && c.land.intens || 1, tr = dynTr(id);
-    const fm = E.MK && E.MK[k] && E.MK[k].fert, fert = fm && fm[1] > 0 ? clamp((fm[0] - fm[3] + fm[2]) / fm[1], 0, 1) : 0;
-    const s1 = clamp(s0 - TU('dynSoil') * (it - 1) * (tr.includes('agrarian') ? 0.7 : 1) + (it <= 1.05 ? 0.006 * (1 - s0) : 0) + 0.008 * fert * (1 - s0), 0.4, 1); if (Math.abs(s1 - 1) > 0.002) D.soil[id] = simRound(s1);
+    const cr = landCare(id, k, govState(id)), sw = dynSoilStep(s0, it, cr);
+    const s1 = clamp(s0 + sw, 0.4, 1); if (Math.abs(s1 - 1) > 0.002) D.soil[id] = simRound(s1);
     const cap = C.cap[id] || {}, over = Math.max(0, ((cap.timber || 1) + (cap.fuel || 1)) / 2 - 1), grow = pm[k] > pm0(id) ? 0.003 : 0;
-    const w1 = clamp(w0 - 0.015 * over - grow + (over < 0.05 ? 0.008 * (1 - w0) * (tr.includes('woodland') ? 1.5 : 1) : 0), 0.15, 1); if (Math.abs(w1 - 1) > 0.002) D.wood[id] = simRound(w1);
+    const w1 = clamp(w0 + dynWoodStep(w0, over, grow, cr), 0.15, 1); if (Math.abs(w1 - 1) > 0.002) D.wood[id] = simRound(w1);
   });
   // 6. unrest, and how long a town has been in revolt
-  for (const [id, x] of X) { if (x.u >= 1) D.un[id] = Math.round(x.u); if (x.u >= 75) D.rv[id] = (D0.rv && D0.rv[id] || 0) + 1; }
+  for (const [id, x] of X) { if (x.u >= 1) D.un[id] = Math.round(x.u); if (x.u >= 75) D.rv[id] = (D0.rv && D0.rv[id] || 0) + 1; D.sf[id] = Math.round(x.sf); if (x.stab != null) D.sb[id] = simRound(x.stab); const ct = typeof ctrlOf === 'function' ? ctrlOf(id) : null; if (ct) D.ct[id] = Math.round(ct.v); }   // v0.25.0: safety, stability and the state's reach carried (29zq)
   // 7, 8. how long each ruler has held, and what each state has learnt
   for (const s of ECO.states) {
     D.age[s.id] = (D0.age && D0.age[s.id] != null ? D0.age[s.id] : 30) + 1;
-    const o = DYN.state.get(s.id); if (!o) { if (D0.kn && D0.kn[s.id]) D.kn[s.id] = D0.kn[s.id]; continue; }
+    const o = DYN.state.get(s.id); if (o && o.L != null) D.lg[s.id] = simRound(o.L); if (!o) { if (D0.kn && D0.kn[s.id]) D.kn[s.id] = D0.kn[s.id]; continue; }
     const k0 = D0.kn && D0.kn[s.id] || 0, slow = dynRulerTr(s).includes('witchhunt') ? 0.5 : 1, k1 = k0 + (0.6 * o.lit - k0) * 0.05 * slow; if (k1 > 0.05) D.kn[s.id] = simRound(k1);
   }
   cs.forEach((c, k) => { const v = clamp(pm[k], 0.15, 5); if (Math.abs(v - 1) > 0.0005) D.pm[c.id] = simRound(v); });
@@ -331,23 +364,27 @@ const topParts = (L, n) => L.filter(x => x[0] !== 'พื้นฐาน').sort(
   const anchor = $('cfHealth') || $('cfPros'); if (anchor && !$('cfDyn')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfDyn'; anchor.insertAdjacentElement('afterend', d); }
   const fill = () => {
     const box = $('cfDyn'); if (!box) return; const x = sel ? dynCity(sel) : null; if (!x) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false; const on = !!dynC(), L = [];
-    L.push(`<div class="tr"><b>ชีวิตของชุมชน</b> ${dunChip(x.u)} <small>เกิด ${perK(x.birth)} ตาย ${perK(x.death)} ต่อพันคนต่อปี (${x.birth >= x.death ? 'เพิ่ม' : 'ลด'} ${Math.abs((x.birth - x.death) * 100).toFixed(1)}%)</small></div>`);
-    L.push(`<div class="tr w">เด็ก ${dPct(x.ag[0])} · วัยทำงาน ${dPct(x.ag[1])} · คนชรา ${dPct(x.ag[2])}${x.mg ? ` · ${x.mg > 0 ? 'คนย้ายเข้า' : 'คนย้ายออก'} ${Math.abs(x.mg)} ต่อพันเมื่อปีก่อน` : ''} · ตายเพราะ ${x.dParts.map(([w, v]) => `${esc(w)} ${perK(v)}`).join(' · ')}</div>`);
-    L.push(`<div class="tr w">ความไม่สงบ ${Math.round(x.u)} จาก 100: ${topParts(x.uParts, 4) || 'ไม่มีเหตุ'}${x.rv ? ` · ลุกฮือมาแล้ว ${x.rv} ปี${x.rv >= 3 ? ' (ถือว่าแยกตัว)' : ''}` : ''}</div>`);
-    L.push(`<div class="tr w">ความปลอดภัย ${Math.round(x.sf)} จาก 100: ${topParts(x.sParts, 4)}</div>`);
-    L.push(`<div class="tr w">อ่านออกเขียนได้ราว ${Math.round(x.lit)}% (${topParts(x.lParts, 3)})${x.leak > 0.005 ? ` · ภาษีส่วนกลางรั่วระหว่างทาง ${dPct(x.leak)} (ห่างที่ตั้งราว ${x.km} กม.)` : ''}</div>`);
+    // v0.25.0: every figure as one row with its tier, its line and where it comes from (29zq)
+    L.push(`<div class="tr"><b>ค่าสถานะของชุมชน</b> <small>กดแต่ละแถวเพื่อดูที่มาและล็อกค่า</small></div>` + statPanel(sel));
+    L.push(`<div class="tr w">เด็ก ${dPct(x.ag[0])} · วัยทำงาน ${dPct(x.ag[1])} · คนชรา ${dPct(x.ag[2])} · เกิด ${perK(x.birth)} ตาย ${perK(x.death)} ต่อพันคนต่อปี${x.rv ? ` · ลุกฮือมาแล้ว ${x.rv} ปี` : ''}</div>`);
     const b = belCity(sel), mx = on && SIMC.dyn.mix && SIMC.dyn.mix[sel], minor = kk => mx && mx[kk] ? Object.entries(mx[kk]).filter(([id]) => !(kk === 'c' ? b.cul && b.cul.id === id : b.rel && b.rel.id === id)).map(([id, v]) => { const o = belById(kk === 'c' ? 'cul' : 'rel', id); return o ? `${esc(o.name)} ${dPct(v)}` : ''; }).filter(Boolean) : [];
     const mi = [...minor('c'), ...minor('r')]; if (mi.length) L.push(`<div class="tr w">คนกลุ่มอื่นในเมือง: ${mi.join(' · ')}</div>`);
-    L.push(`<div class="tr w">${x.months != null ? `อาหารสำรอง ${x.months.toFixed(1)} เดือน · ` : ''}อาหารพอ ${dPct(Math.min(1.5, x.fr))} ของที่กิน${x.fam > 0.01 ? ` · อดอยากระดับ ${dPct(x.fam)}` : ''}${on ? ` · ดินอุดม ${dPct(x.soil)} · ป่าเหลือ ${dPct(x.wood)}` : ''} · ${x.pl ? `<b style="color:#d0443c">โรคระบาดกำลังระบาด</b> (อีก ${x.pl.t} ปี)` : `โอกาสเกิดโรคระบาดปีนี้ ${(x.pr * 100).toFixed(1)}%`}</div>`);
+    const tr = (v, up, dn) => Math.abs(v) < 0.0005 ? 'คงที่' : (v > 0 ? up : dn) + ' ' + (Math.abs(v) * 100).toFixed(1) + '%';
+    L.push(`<div class="tr w">ดินอุดม ${dPct(x.soil)} (${tr(x.dSoil, 'ฟื้นปีละ', 'เสื่อมปีละ')})${x.care.soil.length ? ' ช่วยโดย ' + x.care.soil.map(esc).join(' · ') : ''} · ป่าเหลือ ${dPct(x.wood)} (${tr(x.dWood, 'งอกคืนปีละ', 'หมดปีละ')})${x.care.forest.length ? ' ช่วยโดย ' + x.care.forest.map(esc).join(' · ') : ''} · ${x.pl ? `<b style="color:#d0443c">โรคระบาดกำลังระบาด</b> (อีก ${x.pl.t} ปี)` : `โอกาสเกิดโรคระบาดปีนี้ ${(x.pr * 100).toFixed(1)}%`}</div>`);
     if (!on) L.push(`<p class="note">ตัวเลขเหล่านี้คิดจากปีที่แสดง เปิดไทม์ไลน์แล้วเลื่อนปี คนจะเกิด ตาย ย้ายถิ่น กลืนวัฒนธรรม ดินและป่าจะเปลี่ยน และโรคระบาดกับการลุกฮือจะเกิดขึ้นจริง</p>`);
+    L.push(profileBox(profileCity(sel)));
     box.innerHTML = L.join('');
   };
   const rf = refreshForm; refreshForm = function () { rf(); fill(); };
   const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
 }
 { const rs = raidStateHTML; raidStateHTML = function (s) { const L = legitOf(s), o = dynState(s.id); if (!L) return rs(s);
-  return rs(s) + `<div class="tr w"><b>ความชอบธรรมของผู้ปกครอง ${Math.round(L.L)}</b> จาก 100: ${L.parts.map(([w, v], i) => i === 0 ? `${esc(w)} ${v}` : `${esc(w)} ${v > 0 ? '+' : ''}${v}`).join(' · ')} · เสถียรภาพ ${L.stab >= 0 ? '+' : ''}${L.stab.toFixed(1)} เก็บภาษีได้ ×${L.tax.toFixed(2)}</div>`
+  const dis = editable ? '' : ' disabled', cur = ELAND[s.land] ? s.land : '';
+  return rs(s) + `<label class="ef"><span>รักษาดินและป่า</span><select data-f="sland"${dis}>${Object.entries(ELAND).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label><div class="tr w">${esc(ELAND[cur][1])}</div>`
+    + `<div class="tr w"><b>ความชอบธรรมของผู้ปกครอง ${Math.round(L.L)}</b> จาก 100: ${L.parts.map(([w, v], i) => i === 0 ? `${esc(w)} ${v}` : `${esc(w)} ${v > 0 ? '+' : ''}${v}`).join(' · ')} · เสถียรภาพ ${L.stab >= 0 ? '+' : ''}${L.stab.toFixed(1)} เก็บภาษีได้ ×${L.tax.toFixed(2)}</div>`
     + (o ? `<div class="tr w">ความไม่สงบเฉลี่ย ${Math.round(o.u)} · ความปลอดภัย ${Math.round(o.sf)} · อ่านออกเขียนได้ ${Math.round(o.lit)}%${o.kn ? ` · ความรู้สะสม ${o.kn.toFixed(1)}` : ''}${o.rv ? ` · ลุกฮือ ${o.rv} ชุมชน` : ''}</div>` : ''); }; }
+$('ecobody').addEventListener('change', e => { const el = e.target; if (!editable || el.dataset.f !== 'sland') return; const box0 = el.closest('[data-s]'), s = box0 && ECO.states.find(x => x.id === box0.dataset.s); if (!s || !ELAND[el.value]) return; if (!el.value) delete s.land; else s.land = el.value; ecoChanged(false); ecoRender(); });
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x])); for (const s of ECO.states) { const r = raw.get(s.id); if (r && ELAND[r.land] && r.land) s.land = r.land; } }; }
 { const sc = stateChips; stateChips = function (s, cnt) { const L = legitOf(s); return sc(s, cnt) + (L ? `<span class="chip0" title="ความชอบธรรมของผู้ปกครอง">ชอบธรรม ${Math.round(L.L)}</span>` : ''); }; }
 { const g = ecoGdpHTML; ecoGdpHTML = function () { return g() + dynGdpHTML(); }; }
 function dynGdpHTML() {

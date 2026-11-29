@@ -305,6 +305,39 @@ svg.dynchart text { fill: var(--muted, #9a948a); font: 9px var(--body, sans-seri
 .polset.gtr { justify-content: flex-start; }
 .polset.gtr { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 2px 10px; }
 .eform select { max-width: 100%; }
+/* v0.25.0: the figures as rows: a tier bar, the value, the tier's name; open for its line, its sources and the lock (29zq) */
+.statpanel { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px; }
+.statrow { border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, .02); }
+.statrow > summary { display: flex; align-items: center; gap: 8px; padding: 4px 8px; cursor: pointer; list-style: none; font-size: .82rem; }
+.statrow > summary::-webkit-details-marker { display: none; }
+.statrow .sname { flex: 0 0 9.5em; color: var(--text); }
+.statrow .sval { flex: 0 0 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.statrow .stier { font-size: .76rem; white-space: nowrap; }
+.statrow .slock { font-size: .68rem; border: 1px solid #e07ab0; color: #e07ab0; border-radius: 3px; padding: 0 4px; }
+.tbar { position: relative; flex: 1 1 80px; min-width: 60px; height: 7px; border-radius: 4px; overflow: visible; background: rgba(255, 255, 255, .06); }
+.tbar i { position: absolute; top: 0; bottom: 0; opacity: .55; }
+.tbar i:first-child { border-radius: 4px 0 0 4px; } .tbar i:last-of-type { border-radius: 0 4px 4px 0; }
+.tbar b { position: absolute; top: -3px; width: 3px; height: 13px; margin-left: -1px; background: #fff; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.statrow .sbody { padding: 4px 10px 8px; font-size: .78rem; }
+.statrow .sdesc { color: var(--text); font-style: italic; margin-bottom: 4px; }
+.statrow .sdesc small { font-style: normal; color: var(--muted); }
+.statrow .ssrc { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 4px; color: var(--muted); }
+.statrow .sparts div { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.statrow .sparts span { flex: 1; } .statrow .sparts b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.srcdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; flex: 0 0 8px; }
+.slockrow { margin-top: 6px; gap: 6px; }
+.profilebox textarea { font: inherit; font-size: .8rem; background: rgba(0, 0, 0, .2); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px; }
+.evrow { margin-bottom: 6px; }
+/* trying changes without keeping them: a bar across the top of the map */
+.whatif { position: absolute; z-index: 7; left: 50%; transform: translateX(-50%); top: calc(var(--uitop, 54px) + 8px); width: min(92%, 760px); background: #1c1b26; border: 1px solid #8a6ad0; border-radius: 8px; padding: 6px 10px; box-shadow: 0 8px 30px rgba(0, 0, 0, .55); font-size: .8rem; }
+.whatif[hidden] { display: none; }
+.whatif .wihead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .whatif .gap { flex: 1; }
+.whatif .witab { width: 100%; border-collapse: collapse; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.whatif .witab th, .whatif .witab td { text-align: right; padding: 2px 6px; border-top: 1px solid rgba(255, 255, 255, .06); } .whatif .witab td:first-child, .whatif .witab th:first-child { text-align: left; }
+.whatif .up { color: #6cc07a; } .whatif .dn { color: #e0705c; }
+
+#cfDyn.optrow { display: block; }
+#cfDyn .statpanel { width: 100%; }
 
 /* ---------- Bazaar Worldmaker: the menu, the library and the room, in the map's own ink and brass ---------- */
 :root { --good: #7cc47f; --warn: #e2748a; --panel2: #262a33; }
@@ -1310,18 +1343,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.24.0"></script>
-<script src="engine-en/gen.js?v=0.24.0"></script>
-<script src="engine-en/store.js?v=0.24.0"></script>
-<script src="engine-en/backup.js?v=0.24.0"></script>
-<script src="engine-en/net.js?v=0.24.0"></script>
-<script src="engine-en/fire.js?v=0.24.0"></script>
-<script src="engine-en/defaults.js?v=0.24.0"></script>
-<script src="engine-en/runtime.js?v=0.24.0"></script>
-<script src="engine-en/shell.js?v=0.24.0"></script>
-<script src="engine-en/hub.js?v=0.24.0"></script>
-<script src="engine-en/policy.js?v=0.24.0"></script>
-<script src="engine-en/tutor-lines.js?v=0.24.0"></script>
-<script src="engine-en/tutor.js?v=0.24.0"></script>
+<script src="firebase-config.js?v=0.25.0"></script>
+<script src="engine-en/gen.js?v=0.25.0"></script>
+<script src="engine-en/store.js?v=0.25.0"></script>
+<script src="engine-en/backup.js?v=0.25.0"></script>
+<script src="engine-en/net.js?v=0.25.0"></script>
+<script src="engine-en/fire.js?v=0.25.0"></script>
+<script src="engine-en/defaults.js?v=0.25.0"></script>
+<script src="engine-en/runtime.js?v=0.25.0"></script>
+<script src="engine-en/shell.js?v=0.25.0"></script>
+<script src="engine-en/hub.js?v=0.25.0"></script>
+<script src="engine-en/policy.js?v=0.25.0"></script>
+<script src="engine-en/tutor-lines.js?v=0.25.0"></script>
+<script src="engine-en/tutor.js?v=0.25.0"></script>
 </body>
 </html>
