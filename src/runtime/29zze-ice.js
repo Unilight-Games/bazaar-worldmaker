@@ -90,6 +90,7 @@ function iceRivSheet() {
   }
   c.globalAlpha = 1; iceRivAny = n > 0; return iceRivAny ? iceRivCv : null;
 }
-// laid after the boats' lanes are drawn along the rivers (a frozen stretch carries no boat that season), under the borders and names
-{ const un = drawUnderNames; drawUnderNames = function () { if (mode !== 'river' && mode !== 'terrain') { const s = iceRivSheet(); if (s) { ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); ctx.globalAlpha = 1; ctx.drawImage(s, 0, 0, G.w, G.h); } } if (un) un(); }; }
+// laid on the ground with the season's snow, so the roads and their bridges run over the ice (v0.31.4, the owner, 30 Nov
+// 2026: the roads above the water and the ice); since v0.31.3 no boat is drawn on a frozen stretch in any case
+{ const og = drawOverGround; drawOverGround = function (c, w, h, live) { if (og) og(c, w, h, live); if (mode !== 'river' && mode !== 'terrain') { const s = iceRivSheet(); if (s) { c.globalAlpha = 1; c.drawImage(s, 0, 0, w, h); } } }; }
 { const sc = setClSeas; setClSeas = function (id) { iceRivKey = ''; sc(id); }; }
