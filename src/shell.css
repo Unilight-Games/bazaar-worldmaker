@@ -164,6 +164,7 @@ input[type=range] { accent-color: var(--brass); width: 100%; }
 #ecocard .etable.g5 .eth > span:first-child, #ecocard .etable.g5 .etr > span:first-child { grid-column: 1 / -1; }
 #ecocard .etable.g5 .etr { padding: 3px 0; border-bottom: 1px solid var(--line); }
 #ecocard .etable.g5.g7 .eth, #ecocard .etable.g5.g7 .etr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#ecocard .etable.g5.g5f .eth, #ecocard .etable.g5.g5f .etr { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* v0.28.0: income after food */
 #ecocard .etable.g5.g7 .eth span:not(:first-child) { font-size: .92em; }
 #ecocard .tr.w, #ecocard .note { color: var(--muted); font-size: .8rem; }
 .mapbox.ecopaint canvas { cursor: crosshair; }

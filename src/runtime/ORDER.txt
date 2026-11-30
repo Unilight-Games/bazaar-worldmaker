@@ -79,6 +79,11 @@
 29zza-iconuse.js
 29zzb-mmui.js
 29zzc-reach.js
+29zzd-surface.js
+29zze-ice.js
+29zzf-warmth.js
+29zzfb-herds.js
+29zzg-pop.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js

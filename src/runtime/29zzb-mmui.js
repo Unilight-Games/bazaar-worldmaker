@@ -12,7 +12,7 @@ mapModeRender = function () {
   mmEl.classList.toggle('bytab', !!tab); mmEl.classList.toggle('open', mmOpen);
   const icon = k => ico(/^x:/.test(k) ? ICMMX[k.slice(2)] || 'gears' : ICMM[k] || 'mountains');
   const item = ([k, n, t]) => `<button type="button" data-mm="${k}" aria-pressed="${k === now}" title="${esc(t)}">${icon(k)}<span>${esc(n)}</span></button>`;
-  const groups = [['แผนที่', L.filter(x => x[0] === '')], ['การปกครอง', L.filter(x => x[0] === 'st' || /^a[0-2]$/.test(x[0]))], ['ผู้คน', L.filter(x => x[0] === 'cul' || x[0] === 'rel' || x[0] === 'kin')], ['ค่าสถานะของชุมชน', A.filter(x => /^x:/.test(x[0]))]];
+  const groups = [['แผนที่', L.filter(x => x[0] === '')], ['การปกครอง', L.filter(x => x[0] === 'st' || /^a[0-2]$/.test(x[0]))], ['ผู้คน', L.filter(x => x[0] === 'cul' || x[0] === 'rel' || x[0] === 'kin' || x[0] === 'move')], ['ค่าสถานะของชุมชน', A.filter(x => /^x:/.test(x[0]))]];
   mmEl.innerHTML = (mmOpen ? `<div class="mmpop" role="menu">${groups.filter(g => g[1].length).map(([gn, xs]) => `<div class="mmg"><div class="mmgt">${esc(gn)}</div>${xs.map(item).join('')}</div>`).join('')}<div class="mmhint">กด L เพื่อเปลี่ยนมุมมองทีละแบบ</div></div>` : '')
     + `<button type="button" class="mmbtn" data-mmopen="1" aria-expanded="${mmOpen}" title="${tab ? 'แท็บที่เปิดอยู่ระบายสีแผนที่เอง มุมมองที่เลือกจะกลับมาเมื่อออกจากแท็บ' : 'เลือกมุมมองแผนที่ (L)'}">${icon(now)}<span>${esc(cur[1])}</span><i>▾</i></button>`
     + (st ? dynLegend(st) : '');

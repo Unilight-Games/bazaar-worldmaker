@@ -49,7 +49,10 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const hs = await T(() => MME.shell.cur.rt.test.dynHist());
   ok(hs.length >= 25, 'each year is kept for the charts', hs.length);
   const pm = Object.values(D.pm), mx = Math.max(...pm), mn = Math.min(...pm);
-  const fl = pm.filter(v => v <= 0.2).length; ok(mx < 2.5 && fl <= 2, 'no town runs away, and hardly any empties out, in thirty years', JSON.stringify({ mn, mx, fl }));
+  // v0.31.2: a town that has almost no fuel in a cold land now loses its people to warm towns near by; those are left out
+  const frozen = new Set((await T(() => MME.shell.cur.rt.test.moveDiag().towns)).filter(x => x.ratio != null && x.ratio < 0.15 && x.cw > 0.5).map(x => x.id));
+  const emptied = Object.entries(D.pm).filter(([id, v]) => v <= 0.2), fl = emptied.filter(([id]) => !frozen.has(id)).length;
+  ok(mx < 2.5 && fl <= 2, 'no town runs away, and hardly any empties out, in thirty years (but those freezing with no fuel)', JSON.stringify({ mn, mx, fl, frozenEmptied: emptied.length - fl }));
   console.log('     world over the years:', JSON.stringify(hs.filter((h, i) => i % 10 === 0 || i === hs.length - 1).map(([y, w]) => [y, Math.round(w.p), +w.g.toFixed(1), +w.u.toFixed(1), +w.lit.toFixed(1), w.pl, w.fam, w.rv])));
   await p.click('#modes button[data-mode="econ"]'); await sl(300); await p.click('#ecoTab button[data-t="gdp"]').catch(() => {}); await sl(1200);
   ok(await T(() => !!document.querySelector('#ecobody svg.dynchart')), 'the overview draws the chart');

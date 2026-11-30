@@ -12,18 +12,18 @@ Object.assign(ETUNE, {
 const FEAT_BASE = {
   a: { name: 'โอเอซิส', col: '#4f9a8a', on: 'land', y: { grain: 1, protein: 0.3 }, farm: 1, water: 1, well: 2, tour: 0.5, g: 'oasis' },
   b: { name: 'ป่าชายเลน', col: '#3f6b4a', on: 'coast', y: { protein: 0.8, timber: 0.4, fuel: 0.3 }, farm: 0, water: 0, well: 0, tour: 0, g: 'mangrove' },
-  c: { name: 'ดินภูเขาไฟ', col: '#8a5040', on: 'land', y: { grain: 0.6, stone: 0.4, ore: 0.2 }, farm: 1, water: 0, well: 0, tour: 0.2, g: 'volcanic' },
-  d: { name: 'บ่อน้ำร้อน', col: '#8cc4d4', on: 'land', y: { herbs: 0.3 }, farm: 0, water: 0, well: 4, tour: 1, g: 'spring' },
+  c: { name: 'ดินภูเขาไฟ', col: '#8a5040', on: 'land', y: { grain: 0.6, stone: 0.4, ore: 0.2 }, farm: 1, water: 0, well: 0, tour: 0.2, warm: 0.15, g: 'volcanic' },
+  d: { name: 'บ่อน้ำร้อน', col: '#8cc4d4', on: 'land', y: { herbs: 0.3 }, farm: 0, water: 0, well: 4, tour: 1, warm: 0.4, g: 'spring' },
   e: { name: 'แหล่งเกลือ', col: '#ece6d6', on: 'land', y: { salt: 1.2 }, farm: 0, water: 0, well: 0, tour: 0, g: 'salt' },
   f: { name: 'บึงพรุ', col: '#6a5640', on: 'land', y: { fuel: 1 }, farm: 0, water: 0, well: 0, tour: 0, g: 'peat' },
   g: { name: 'ทุ่งหญ้าชั้นดี', col: '#a6cc70', on: 'land', y: { protein: 0.8, cloth: 0.4 }, farm: 0, water: 0, well: 0, tour: 0, g: 'pasture' },
   h: { name: 'แนวปะการัง', col: '#e48a98', on: 'sea', y: { protein: 0.6, luxury: 0.2 }, farm: 0, water: 0, well: 0, tour: 0.5, g: 'reef' },
-  i: { name: 'ถ้ำ', col: '#55505c', on: 'land', y: { stone: 0.3, ore: 0.3 }, farm: 0, water: 0, well: 0, tour: 0.5, g: 'cave' },
+  i: { name: 'ถ้ำ', col: '#55505c', on: 'land', y: { stone: 0.3, ore: 0.3 }, farm: 0, water: 0, well: 0, tour: 0.5, warm: 0.1, g: 'cave' },
   // asked for next (v0.16.0): canyons, atolls, lagoons, volcanic islands, floodplains, and their like
   j: { name: 'หุบผาชัน', col: '#a5583c', on: 'land', y: { stone: 0.4, ore: 0.2 }, farm: 0, water: 0, well: 0, tour: 1, cross: 1, g: 'canyon' },
   k: { name: 'เกาะปะการังวงแหวน', col: '#7fd0c8', on: 'sea', y: { protein: 0.6, luxury: 0.15 }, farm: 0, water: 0, well: 0, tour: 0.6, g: 'atoll' },
   l: { name: 'ลากูน', col: '#5cc0c8', on: 'sea', y: { protein: 0.7, salt: 0.3 }, farm: 0, water: 0, well: 1, tour: 0.4, cross: -0.25, g: 'lagoon' },
-  m: { name: 'เกาะภูเขาไฟ', col: '#6e4a40', on: 'sea', y: { grain: 0.3, stone: 0.3, ore: 0.2 }, farm: 0, water: 0, well: 0, tour: 0.8, g: 'vislet' },
+  m: { name: 'เกาะภูเขาไฟ', col: '#6e4a40', on: 'sea', y: { grain: 0.3, stone: 0.3, ore: 0.2, fuel: 0.3 }, farm: 0, water: 0, well: 0, tour: 0.8, warm: 0.3, g: 'vislet' },
   n: { name: 'ที่ราบลุ่มน้ำ', col: '#8ab86a', on: 'land', y: { grain: 0.8, protein: 0.2 }, farm: 1, water: 1, well: 0, tour: 0, g: 'flood' },
   o: { name: 'สามเหลี่ยมปากแม่น้ำ', col: '#9cc07a', on: 'coast', y: { grain: 0.6, protein: 0.5 }, farm: 1, water: 1, well: 0, tour: 0, g: 'delta' },
   p: { name: 'ฟยอร์ด', col: '#4a6a84', on: 'coast', y: { protein: 0.4, timber: 0.2 }, farm: 0, water: 0, well: 0, tour: 0.8, cross: -0.2, g: 'fjord' },
@@ -144,7 +144,7 @@ const featFarmAt = u => { const k = featAt(u); return !!(k && k.farm); };
       if (typeof o.pk === 'string' && D.pointKinds[o.pk]) z.pk = o.pk;
       if (o.y && typeof o.y === 'object') { z.y = {}; for (const [cat, r] of Object.entries(o.y).slice(0, 30)) if (typeof cat === 'string' && cat.length <= 40 && +r > 0) z.y[cat] = Math.min(20, +r); }
       for (const f of ['farm', 'water']) if (o[f] != null) z[f] = o[f] ? 1 : 0;
-      if (o.well != null) z.well = ecoNum(o.well, -20, 20, 0); if (o.tour != null) z.tour = ecoNum(o.tour, 0, 3, 0); if (o.cross != null) z.cross = ecoNum(o.cross, -0.9, 3, 0);
+      if (o.well != null) z.well = ecoNum(o.well, -20, 20, 0); if (o.tour != null) z.tour = ecoNum(o.tour, 0, 3, 0); if (o.cross != null) z.cross = ecoNum(o.cross, -0.9, 3, 0); if (o.warm != null) z.warm = ecoNum(o.warm, 0, 0.8, 0);   // v0.29.0: the warmth it gives
       ECO.fkinds[c] = z;
     }
     if (b.feat && typeof b.feat === 'object') for (const [c, list] of Object.entries(b.feat)) { if (!okCode(c) || !Array.isArray(list)) continue; for (const i of list.slice(0, N)) if (Number.isInteger(i) && i >= 0 && i < N) ECO.feat[i] = c; }
@@ -198,7 +198,7 @@ function featPalette() {
   for (const s of p.querySelectorAll('.sw')) s.onclick = () => { featPick = s.dataset.f; featSel = featPick !== 'x' ? featPick : featSel; featPalSync(); featCard(); };
   featPalSync();
 }
-const featSum = k => [Object.entries(k.y).filter(([c, r]) => ECAT[c] && r > 0).map(([c, r]) => `${ECAT[c].name} ${r}`).join(' · ') || 'ไม่ให้ผลผลิต', k.farm ? 'ตั้งไร่ได้' : '', k.water ? 'จุดพักน้ำคาราวาน' : '', k.well ? `ความเป็นอยู่ ${k.well > 0 ? '+' : ''}${k.well}` : '', k.tour ? `ดึงนักท่องเที่ยว ${k.tour}` : '', k.cross ? `ทางที่ผ่าน${k.cross > 0 ? 'ช้าลง' : 'เร็วขึ้น'} ${Math.round(Math.abs(k.cross) * 100)}%` : ''].filter(Boolean).join(' · ');
+const featSum = k => [Object.entries(k.y).filter(([c, r]) => ECAT[c] && r > 0).map(([c, r]) => `${ECAT[c].name} ${r}`).join(' · ') || 'ไม่ให้ผลผลิต', k.farm ? 'ตั้งไร่ได้' : '', k.water ? 'จุดพักน้ำคาราวาน' : '', k.well ? `ความเป็นอยู่ ${k.well > 0 ? '+' : ''}${k.well}` : '', k.tour ? `ดึงนักท่องเที่ยว ${k.tour}` : '', k.warm ? `ลดเชื้อเพลิง ${Math.round(k.warm * 100)}%` : '', k.cross ? `ทางที่ผ่าน${k.cross > 0 ? 'ช้าลง' : 'เร็วขึ้น'} ${Math.round(Math.abs(k.cross) * 100)}%` : ''].filter(Boolean).join(' · ');
 
 // ---- on the map ----
 function featHex(c, i, col) { c.beginPath(); for (let a = 0; a < 6; a++) { const t = a * Math.PI / 3, x = CX[i] + R * 0.94 * Math.cos(t), y = CY[i] + R * 0.94 * Math.sin(t); if (a) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); c.fillStyle = col; c.fill(); }
@@ -298,6 +298,7 @@ function featCard() {
       + `<div class="erow"><label>วางได้ <select data-ff="on"${dis}>${Object.entries(FEAT_ON).map(([v, t]) => `<option value="${v}"${v === k.on ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label>หน้าตา <select data-ff="look"${dis}>${Object.entries(FEAT_LOOK).map(([v, t]) => `<option value="${v}"${v === (k.look || 'mark') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label><input type="checkbox" data-ff="farm"${k.farm ? ' checked' : ''}${dis}> ตั้งไร่ได้</label><label><input type="checkbox" data-ff="water"${k.water ? ' checked' : ''}${dis}> จุดพักน้ำของคาราวาน</label></div>`
       + `<div class="erow"><label>ความเป็นอยู่ <input type="number" data-ff="well" min="-20" max="20" step="1" value="${k.well || 0}"${dis}> แต้ม</label><label>ดึงนักท่องเที่ยว <input type="number" data-ff="tour" min="0" max="3" step="0.1" value="${k.tour || 0}"${dis}></label></div>`
+      + `<div class="erow"><label title="ความร้อนจากใต้ดิน น้ำพุร้อน หรือที่กำบัง ลดเชื้อเพลิงที่ชุมชนรอบ ๆ ต้องใช้ และดึงผู้อพยพหนีหนาวมาอยู่ในหน้าหนาว">ความอบอุ่น <input type="number" data-ff="warm" min="0" max="80" step="5" value="${Math.round((k.warm || 0) * 100)}"${dis}> % ของเชื้อเพลิงที่ประหยัดได้</label></div>`
       + `<div class="erow"><label title="บวกคือเส้นทางที่ผ่านช่องนี้ช้าลง ลบคือเร็วขึ้น เช่น หุบผาชันต้องอ้อม ลากูนน้ำนิ่ง">เส้นทางผ่านช่องนี้ <input type="number" data-ff="cross" min="-90" max="300" step="5" value="${Math.round((k.cross || 0) * 100)}"${dis}> %</label></div>`
       + `<div class="tr"><b>ผลผลิตต่อช่อง</b> <span class="w">หน่วยต่อปี ก่อนคูณประสิทธิภาพการเก็บเกี่ยว</span></div>`
       + Object.entries(k.y).filter(([cat]) => ECAT[cat]).map(([cat, r]) => `<div class="erow"><span class="lbl">${esc(ECAT[cat].name)}</span><input type="number" data-fy="${cat}" min="0" max="20" step="0.05" value="${r}"${dis}><button type="button" class="btn warn" data-fa="ydel" data-cat="${cat}"${dis}>เอาออก</button></div>`).join('')
@@ -312,7 +313,7 @@ function featCard() {
 const featEdit = (c, f) => { const o = ECO.fkinds[c] || (ECO.fkinds[c] = {}); f(o, FK[c]); featChanged(true); };
 $('featbody') && $('featbody').addEventListener('change', e => {
   if (!editable) return; const el = e.target, d = el.closest('[data-fk]'); if (!d) return; const c = d.dataset.fk; featSel = c;
-  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'desc' ? el.value.slice(0, 600) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
+  if (el.dataset.ff) { const f = el.dataset.ff; featEdit(c, o => { o[f] = f === 'farm' || f === 'water' ? (el.checked ? 1 : 0) : f === 'well' ? ecoNum(el.value, -20, 20, 0) : f === 'warm' ? ecoNum(+el.value / 100, 0, 0.8, 0) : f === 'tour' ? ecoNum(el.value, 0, 3, 0) : f === 'cross' ? ecoNum(+el.value / 100, -0.9, 3, 0) : f === 'name' ? (el.value.trim() || FK[c].name).slice(0, 40) : f === 'desc' ? el.value.slice(0, 600) : f === 'on' ? (FEAT_ON[el.value] ? el.value : 'land') : f === 'look' ? (el.value === 'ground' ? 'ground' : 'mark') : /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : FK[c].col; }); }
   else if (el.dataset.fy) featEdit(c, (o, k) => { o.y = { ...k.y, [el.dataset.fy]: ecoNum(el.value, 0, 20, 0) }; if (!(o.y[el.dataset.fy] > 0)) delete o.y[el.dataset.fy]; });
   else if (el.dataset.fa === 'yadd' && el.value) featEdit(c, (o, k) => { o.y = { ...k.y, [el.value]: 0.3 }; });
 });

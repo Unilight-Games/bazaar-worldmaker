@@ -44,3 +44,11 @@ __on(window, 'keydown', e => {
   const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   brushStep(e.code === 'BracketRight' ? 1 : -1); e.preventDefault(); e.stopImmediatePropagation();
 }, true);
+
+// ---------- income after food (v0.28.0) ----------
+// The owner (30 Nov 2026), choice ก: a town's income per head shows beside it what is left once its staple food is paid for. Dear
+// grain lifts the farmers' money while the town goes hungry; the second figure shows the hunger the first one hides.
+const FOODK = ['grain', 'protein'];
+// what the people eat (not what the workshops brew or bake from), at the town's own price
+function foodCostOf(E, k) { const c = E.cities[k]; if (!c) return 0; let v = 0; const per = ECO.central.per; for (const cat of FOODK) { if (!ECAT[cat] || !ENEED[cat]) continue; const q = ENEED[cat][c.ki] * c.pop * socNeed(c, cat); v += Math.max(0, q) * ((E.P1[k] && E.P1[k][cat]) || 1) * ECAT[cat].v; } return v * per; }
+{ const sa = socApply; socApply = function (rows) { const out = sa(rows), E = ECON; if (E && Array.isArray(out)) out.forEach((r, k) => { if (!r || !(r.people > 0)) return; r.foodC = foodCostOf(E, k); r.incF = r.inc - r.foodC; }); return out; }; }

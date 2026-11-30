@@ -9,7 +9,7 @@
 // SIMC.dyn, so with the timeline off the map shows each figure and what it would do, and nothing piles up.
 // The levers and their numbers are Claude's, for the owner to change (the tuning panel, group 'ชีวิตของชุมชนตามปี').
 Object.assign(ETUNE, {
-  dynBirth: [0.038, 0.01, 0.08, 0.001, 'อัตราเกิดพื้นฐานต่อคนต่อปี (ลดลงเมื่ออายุขัยยืนขึ้น)', 'ชีวิตของชุมชนตามปี'],
+  dynBirth: [0.05, 0.01, 0.08, 0.001, 'อัตราเกิดพื้นฐานต่อคนต่อปี (ลดลงเมื่ออายุขัยยืนขึ้น)', 'ชีวิตของชุมชนตามปี'],
   dynDeath: [1.3, 0.5, 2, 0.05, 'อัตราตาย: หารด้วยอายุขัย (1 คือคนตายปีละหนึ่งส่วนอายุขัย)', 'ชีวิตของชุมชนตามปี'],
   dynMove: [0.012, 0, 0.05, 0.001, 'คนย้ายจากที่แย่ไปที่ดีกว่าปีละเท่านี้ของประชากร (ไม่นับผู้ลี้ภัย)', 'ชีวิตของชุมชนตามปี'],
   dynMix: [1, 0, 3, 0.1, 'ความเร็วที่วัฒนธรรมและศาสนากลืนกัน (1 คือปกติ)', 'ชีวิตของชุมชนตามปี'],
@@ -252,7 +252,10 @@ function dynAdvance(C, E) {
   const pm0 = id => D0.pm && D0.pm[id] != null ? D0.pm[id] : 1, P = cs.map(c => c.people || 0), base = cs.map((c, k) => P[k] / pm0(c.id)), pm = cs.map(c => pm0(c.id));
   // 1. births, deaths, ageing
   cs.forEach((c, k) => {
-    const x = X.get(c.id); if (!x) return; const [a0, w0, o0] = x.ag, L = x.life, cs1 = clamp(0.6 - 0.5 * (L - 22) / 78, 0.1, 0.6), os = clamp(0.25 + 0.45 * (L - 22) / 78, 0.25, 0.7), d = x.death;
+    const x = X.get(c.id); if (!x) return;
+    // v0.30.0: where the map has peoples, each is counted by its own ages (29zzg)
+    if (typeof popTown === 'function') { const R = popTown(c, k, x, D0, D); if (R) { D.ag[c.id] = R.ag; pm[k] *= R.T; return; } }
+    const [a0, w0, o0] = x.ag, L = x.life, cs1 = clamp(0.6 - 0.5 * (L - 22) / 78, 0.1, 0.6), os = clamp(0.25 + 0.45 * (L - 22) / 78, 0.25, 0.7), d = x.death;
     const dk = Math.min(a0 * 0.9, d * cs1), dO = Math.min(o0 * 0.9, d * os), dw = Math.max(0, d - dk - dO);
     const a1 = a0 + x.birth - a0 / 15 - dk, w1 = w0 + a0 / 15 - w0 / 45 - dw, o1 = o0 + w0 / 45 - dO, T = Math.max(0.05, a1 + w1 + o1);
     D.ag[c.id] = [a1, w1, o1].map(v => simRound(Math.max(0.01, v) / T)); pm[k] *= T;
@@ -263,9 +266,12 @@ function dynAdvance(C, E) {
   const mix = cs.map(c => mix0(c.id)), inn = new Float64Array(n), out = new Float64Array(n), carry = cs.map(() => ({ c: {}, r: {} }));
   let aw = 0, ap = 0; cs.forEach((c, k) => { const x = X.get(c.id); if (x) { aw += x.att * P[k]; ap += P[k]; } }); const meanA = ap > 0 ? aw / ap : 50;
   const fl = [];
-  cs.forEach((c, k) => {
+  // v0.31.2: where the map has the movers' rule (29zzfb), it chooses for everyone at once, so a full town sends the rest on
+  if (typeof moveYearFlows === 'function') { for (const f of moveYearFlows(cs, X, P, meanA, D0)) { fl.push(f); inn[f[1]] += f[2]; } }
+  else cs.forEach((c, k) => {
+    // v0.31.1: a town that would freeze them looks worse to those choosing it (coldS, 29zzf)
     const x = X.get(c.id); if (!x || !P[k]) return; const go = P[k] * clamp(TU('dynMove') * clamp((meanA - x.att) / 35, 0, 1) + x.refuge, 0, 0.08); if (go < 1) return;
-    const to = nb[k].map(([j, d]) => { const z = X.get(cs[j].id); return z && z.att > x.att + 3 ? [j, (z.att - x.att) * Math.sqrt(P[j] + 1) / Math.pow(1 + d / 10, 2)] : null; }).filter(Boolean); const W = to.reduce((a, t) => a + t[1], 0); if (!(W > 0)) return;
+    const to = nb[k].map(([j, d]) => { const z = X.get(cs[j].id); if (!z) return null; const za = z.att - (z.coldS ? 25 * Math.min(1.5, z.coldS) : 0); return za > x.att + 3 ? [j, (za - x.att) * Math.sqrt(P[j] + 1) / Math.pow(1 + d / 10, 2) * (typeof popChain === 'function' ? popChain(D0, c.id, cs[j].id) : 1)] : null; }).filter(Boolean); const W = to.reduce((a, t) => a + t[1], 0); if (!(W > 0)) return;
     for (const [j, w] of to) { const q = go * w / W; fl.push([k, j, q]); inn[j] += q; }
   });
   // a town takes in at most 4% of its people a year: the rest stay home
@@ -328,7 +334,7 @@ function dynAdvance(C, E) {
 
 // ---- the years in charts (13): one line a year for the world and each state ----
 TL.hist = new Map();
-const DYNM = [['p', 'ประชากร', v => dynN(v)], ['gdp', 'ผลผลิตรวม', v => dynN(v)], ['g', 'การเติบโตของประชากร (ต่อพันต่อปี)', v => v.toFixed(1)], ['life', 'อายุขัยเฉลี่ย (ปี)', v => v.toFixed(0)], ['hs', 'สุขภาพเฉลี่ย', v => v.toFixed(0)],
+const DYNM = [['p', 'ประชากร', v => dynN(v)], ['gdp', 'ผลผลิตรวม', v => dynN(v)], ['g', 'การเติบโตของประชากร (ต่อพันต่อปี)', v => v.toFixed(1)], ['b', 'อัตราเกิด (ต่อพันต่อปี)', v => v.toFixed(1)], ['d', 'อัตราตาย (ต่อพันต่อปี)', v => v.toFixed(1)], ['kd', 'เด็กตาย (ต่อพันเด็กต่อปี)', v => v.toFixed(1)], ['life', 'อายุขัยเฉลี่ย (ปี)', v => v.toFixed(0)], ['hs', 'สุขภาพเฉลี่ย', v => v.toFixed(0)],
   ['u', 'ความไม่สงบเฉลี่ย', v => v.toFixed(0)], ['sf', 'ความปลอดภัยเฉลี่ย', v => v.toFixed(0)], ['lit', 'การรู้หนังสือ (%)', v => v.toFixed(0)], ['L', 'ความชอบธรรมของผู้ปกครอง', v => v.toFixed(0)], ['infl', 'เงินเฟ้อ (% ต่อปี)', v => v.toFixed(1)], ['kn', 'ความรู้สะสม', v => v.toFixed(1)], ['pl', 'ชุมชนที่มีโรคระบาด', v => v.toFixed(0)], ['fam', 'ชุมชนที่อดอยาก', v => v.toFixed(0)], ['rv', 'ชุมชนที่ลุกฮือ', v => v.toFixed(0)]];
 const dynN = v => v >= 1e6 ? (v / 1e6).toFixed(2) + ' ล้าน' : v >= 1e4 ? Math.round(v / 1000) + ' พัน' : String(Math.round(v));
 function dynRecord(y) {
@@ -438,4 +444,4 @@ function dynSheet(st) {
   return dynCv;
 }
 { const dg = drawOverGround; drawOverGround = function (c, w, h, live) { if (dg) dg(c, w, h, live); if (!live || !ECON) return; const st = dstatOf(BEL.view); if (!st || (mode === 'econ' && (ecoTab === 'adm' || ecoTab === 'cul' || ecoTab === 'rel'))) return; ecoIncome(ecoGdp()); const s = dynSheet(st); c.save(); c.globalAlpha = 0.5; c.drawImage(s, 0, 0, s.width * 3 * SHK, s.height * 3 * SHK); c.restore(); }; }
-const dynLegend = st => `<div class="mmleg"><b>${esc(st[1])}</b><span class="mmramp" style="background:linear-gradient(90deg,${[0, 0.25, 0.5, 0.75, 1].map(t => dynRamp(st[4] > 0 ? t : 1 - t)).join(',')})"></span><small>${st[4] > 0 ? 'น้อย → มาก (ดี)' : 'น้อย (ดี) → มาก'}</small></div>`;
+const dynLegend = st => `<div class="mmleg"><b>${esc(st[1])}</b><span class="mmramp" style="background:linear-gradient(90deg,${[0, 0.25, 0.5, 0.75, 1].map(t => dynRamp(st[4] > 0 ? t : 1 - t)).join(',')})"></span><small>${st[4] > 0 ? 'น้อย → มาก (ดี)' : 'น้อย (ดี) → มาก'}${st[6] ? ' · ' + esc(st[6]) : ''}</small></div>`;

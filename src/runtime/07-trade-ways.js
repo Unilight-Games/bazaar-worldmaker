@@ -9,6 +9,7 @@ const NAVW = 2.2;
 // times a ship's river: small loads, slow going. Both numbers are Claude's.
 const NAVBIG = 3.3, ESMALL = 3.5;
 const WATR = new Uint8Array(N), NAVR = new Uint8Array(N), RIVM = new Uint8Array(N), PORTZ = new Uint8Array(N);
+const ICEF = new Float32Array(N), ICEX = new Float32Array(N).fill(1);   // v0.28.1: the share of the year a hex lies frozen, and what that does to a boat's step (29zze)
 const NPX = new Float32Array(N), NPY = new Float32Array(N), NPC = new Uint16Array(N);
 function eLink(u, v) { const k = nbIndex(u, v); if (k < 0) return; RIVM[u] |= 1 << k; RIVM[v] |= 1 << REVK[k]; }
 function eRiverRun(xs, ys, runs, cls) {           // one navigable stretch: the hexes it passes, linked in order; cls 2 ships, 1 small boats
@@ -123,7 +124,7 @@ function caravanStep(u, k, v) {
   if (RAILE.has(u * 6 + k)) return RAIL_STEP;     // a train: cheaper than the best road (v0.17.0)
   if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95; }
   const b = eff(v); let c = (b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3;
-  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) + EDGEC[u * 6 + k];   // v0.23.0: a wall in the way
+  return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) * (1 - Math.min(ICEF[u], ICEF[v])) + EDGEC[u * 6 + k];   // v0.28.1: a frozen river is crossed on the ice   // v0.23.0: a wall in the way
 }
 const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
@@ -177,8 +178,8 @@ function eNext(t, mode, near, f) {
     const wet = WATR[h];
     for (let k = 0; k < 6; k++) {
       const v = NB[h * 6 + k]; if (v < 0) continue;
-      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]]);
-      else if (RIVM[h] >> k & 1) f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL : 1));   // v0.18.5: small boats only
+      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v]);
+      else if (RIVM[h] >> k & 1) f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL : 1) * ICEX[v]);   // v0.18.5: small boats only
     }
     if (!wet) f(h * 2, PORTZ[h] ? EQUAY : EBANK);
     else for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && !WATR[v]) f(v * 2, PORTZ[v] ? EQUAY : EBANK); }

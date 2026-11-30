@@ -547,6 +547,7 @@ input[type=range] { accent-color: var(--brass); width: 100%; }
 #ecocard .etable.g5 .eth > span:first-child, #ecocard .etable.g5 .etr > span:first-child { grid-column: 1 / -1; }
 #ecocard .etable.g5 .etr { padding: 3px 0; border-bottom: 1px solid var(--line); }
 #ecocard .etable.g5.g7 .eth, #ecocard .etable.g5.g7 .etr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#ecocard .etable.g5.g5f .eth, #ecocard .etable.g5.g5f .etr { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* v0.28.0: income after food */
 #ecocard .etable.g5.g7 .eth span:not(:first-child) { font-size: .92em; }
 #ecocard .tr.w, #ecocard .note { color: var(--muted); font-size: .8rem; }
 .mapbox.ecopaint canvas { cursor: crosshair; }
@@ -1349,7 +1350,7 @@ b.warn { color: var(--warn); font-weight: 600; }
     <div class="mapbox" id="mapbox" data-mode="view">
       <canvas id="map" aria-label="Terrain map of the Gresland continent"></canvas>
       <canvas id="fx" aria-hidden="true"></canvas>
-      <div class="ctl"><button id="names" type="button" aria-pressed="true">Place names</button><button id="cnames" type="button" aria-pressed="true">City names</button><button id="seasonBtn" type="button" aria-pressed="false">Season: whole year</button><button id="landBtn" type="button" aria-pressed="true" title="Farms, cleared forest, logged forest and mines that the cities' people need">City land</button><label class="tierpick" title="People on the whole map; city sizes, GDP and the land cities use follow it"><span>Total population of the map</span><select id="tierSel" aria-label="Total population of the map"></select><input id="tierNum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" hidden aria-label="Your own population for the whole map" title="Type the number of people on the whole map, e.g. 250,000,000 or 250 million or 2.5 billion"><span id="tierUnit" class="tu">people</span></label><div class="setpick" role="group" aria-label="World settings" title="Set the map's states, goods, goods classes, currency and organizations; opens in the side panel on the right"><span>Settings</span><button type="button" data-eco="states" aria-pressed="false">States</button><button type="button" data-eco="goods" aria-pressed="false">Goods</button><button type="button" data-eco="cats" aria-pressed="false">Goods classes</button><button type="button" data-eco="gdp" aria-pressed="false">Currency</button><button type="button" data-eco="orgs" aria-pressed="false">Organizations</button></div><button id="layersBtn" type="button" aria-expanded="false" aria-controls="layers">Routes</button><button id="nsizeBtn" type="button" aria-expanded="false" aria-controls="nsize">Name size</button></div>
+      <div class="ctl"><button id="names" type="button" aria-pressed="true">Place names</button><button id="cnames" type="button" aria-pressed="true">City names</button><button id="seasonBtn" type="button" aria-pressed="false">Season: whole year</button><button id="surfBtn" type="button" aria-pressed="true">Snow·Dry</button><button id="landBtn" type="button" aria-pressed="true" title="Farms, cleared forest, logged forest and mines that the cities' people need">City land</button><label class="tierpick" title="People on the whole map; city sizes, GDP and the land cities use follow it"><span>Total population of the map</span><select id="tierSel" aria-label="Total population of the map"></select><input id="tierNum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" hidden aria-label="Your own population for the whole map" title="Type the number of people on the whole map, e.g. 250,000,000 or 250 million or 2.5 billion"><span id="tierUnit" class="tu">people</span></label><div class="setpick" role="group" aria-label="World settings" title="Set the map's states, goods, goods classes, currency and organizations; opens in the side panel on the right"><span>Settings</span><button type="button" data-eco="states" aria-pressed="false">States</button><button type="button" data-eco="goods" aria-pressed="false">Goods</button><button type="button" data-eco="cats" aria-pressed="false">Goods classes</button><button type="button" data-eco="gdp" aria-pressed="false">Currency</button><button type="button" data-eco="orgs" aria-pressed="false">Organizations</button></div><button id="layersBtn" type="button" aria-expanded="false" aria-controls="layers">Routes</button><button id="nsizeBtn" type="button" aria-expanded="false" aria-controls="nsize">Name size</button></div>
       <div class="layers" id="layers" hidden></div>
       <div class="layers nsize" id="nsize" hidden></div>
       <div class="zoom"><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Show the whole continent" aria-label="Show the whole continent">⤢</button></div>
@@ -1385,18 +1386,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.27.6"></script>
-<script src="engine-en/gen.js?v=0.27.6"></script>
-<script src="engine-en/store.js?v=0.27.6"></script>
-<script src="engine-en/backup.js?v=0.27.6"></script>
-<script src="engine-en/net.js?v=0.27.6"></script>
-<script src="engine-en/fire.js?v=0.27.6"></script>
-<script src="engine-en/defaults.js?v=0.27.6"></script>
-<script src="engine-en/runtime.js?v=0.27.6"></script>
-<script src="engine-en/shell.js?v=0.27.6"></script>
-<script src="engine-en/hub.js?v=0.27.6"></script>
-<script src="engine-en/policy.js?v=0.27.6"></script>
-<script src="engine-en/tutor-lines.js?v=0.27.6"></script>
-<script src="engine-en/tutor.js?v=0.27.6"></script>
+<script src="firebase-config.js?v=0.31.2"></script>
+<script src="engine-en/gen.js?v=0.31.2"></script>
+<script src="engine-en/store.js?v=0.31.2"></script>
+<script src="engine-en/backup.js?v=0.31.2"></script>
+<script src="engine-en/net.js?v=0.31.2"></script>
+<script src="engine-en/fire.js?v=0.31.2"></script>
+<script src="engine-en/defaults.js?v=0.31.2"></script>
+<script src="engine-en/runtime.js?v=0.31.2"></script>
+<script src="engine-en/shell.js?v=0.31.2"></script>
+<script src="engine-en/hub.js?v=0.31.2"></script>
+<script src="engine-en/policy.js?v=0.31.2"></script>
+<script src="engine-en/tutor-lines.js?v=0.31.2"></script>
+<script src="engine-en/tutor.js?v=0.31.2"></script>
 </body>
 </html>

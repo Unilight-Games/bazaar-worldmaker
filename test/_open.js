@@ -5,7 +5,12 @@ module.exports = async function open(opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: opts.w || 1536, height: opts.h || 900 } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto('http://localhost:8765/' + (opts.page || 'index.html'));
-  if (opts.random) {
+  if (opts.testmap) {
+    // v0.29.0 (the owner, 30 Nov 2026): new tests run on the system test map, made for this, and not on Gresland
+    await p.waitForSelector('#newBtn', { timeout: 60000 });
+    const file = require('fs').readFileSync(process.env.TESTMAP || require('path').join(__dirname, 'shots/testmap.mapmaker.json'), 'utf8');
+    await p.evaluate(async f => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; const m = await MME.store.importMap(JSON.parse(f), false); await MME.shell.openMap(m.id); }, file);
+  } else if (opts.random) {
     await p.waitForSelector('#newBtn'); await p.evaluate(() => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; });
     await p.click('#newBtn'); await p.waitForTimeout(400);
     await p.evaluate(o => { const r = document.getElementById('nmSize-' + (o.size || 's')); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }

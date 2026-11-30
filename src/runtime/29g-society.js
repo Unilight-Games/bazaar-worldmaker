@@ -29,7 +29,7 @@ Object.assign(ETUNE, {
   regCareCost: [0.1, 0, 0.8, 0.01, 'โรงงานสองกะมีสวัสดิการ: ต้นทุนค่าแรงที่เพิ่ม เป็นส่วนของมูลค่าสินค้าโรงงานที่หักจากรายได้ของเมือง', 'ระเบียบงาน'],
   regWell: [5, 0, 50, 1, 'งานช่างตามบ้านและโรงงานมีสวัสดิการ: ความเป็นอยู่ที่เพิ่มขึ้น (แต้มจาก 100)', 'ระเบียบงาน'],
   migMove: [0.5, 0, 1, 0.05, 'ส่วนของคนที่พร้อมย้ายซึ่งย้ายออกจริงในเมืองที่แย่ที่สุดของรัฐ', 'ย้ายถิ่นและท่องเที่ยว'],
-  migWorld: [0.2, 0, 1, 0.05, 'ส่วนของคนย้ายออกที่ไปตั้งถิ่นนอกรัฐของตัวเอง', 'ย้ายถิ่นและท่องเที่ยว'],
+  migWorld: [0.2, 0, 1, 0.05, 'คนย้ายยอมข้ามพรมแดนรัฐแค่ไหน (0 คือไม่ค่อยข้าม 1 คือข้ามง่ายเท่าในรัฐ)', 'ย้ายถิ่นและท่องเที่ยว'],
   seasSpan: [20, 2, 80, 1, 'ย้ายถิ่นตามฤดู: เมืองที่หน้าหนาวเย็นกว่าเมืองที่อุ่นที่สุดของรัฐเท่านี้องศา คนที่พร้อมย้ายครึ่งหนึ่งออกไปอยู่เมืองที่อุ่นกว่าครึ่งปี', 'ย้ายถิ่นและท่องเที่ยว'],
   tourRate: [0.02, 0, 1, 0.005, 'จำนวนครั้งที่คนหนึ่งคนออกไปเที่ยวเมืองอื่นต่อปี ในเมืองที่รายได้และความเป็นอยู่เท่าค่าเฉลี่ย', 'ย้ายถิ่นและท่องเที่ยว'],
   tourSpend: [0.03, 0, 1, 0.005, 'เงินที่นักท่องเที่ยวหนึ่งคนใช้ในเมืองที่ไปเที่ยว เป็นส่วนของรายได้ต่อหัวเฉลี่ยของแผนที่', 'ย้ายถิ่นและท่องเที่ยว'],
@@ -219,23 +219,30 @@ function socApply(rows) {
     r.sur = b && b.net > 0 && b.out > 0 ? b.net * r.exX / b.out : 0;                                 // the city's part of its state's surplus
   });
   // people on the move
-  const A = rows.map(r => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.reg === 'sweat' ? 0.85 : r.c.reg === 'care' ? 1.15 : 1)));
+  // v0.31.1 (the owner, 30 Nov 2026: why do people still move to towns with no fuel?): a town that freezes for want of fuel draws
+  // few, however rich (29zzf moveWarmth)
+  const A = rows.map((r, k) => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.reg === 'sweat' ? 0.85 : r.c.reg === 'care' ? 1.15 : 1) * (typeof moveWarmth === 'function' ? moveWarmth(r.c, k) : 1)));
   const groups = new Map(); rows.forEach((r, k) => { const key = r.s || null; (groups.get(key) || groups.set(key, []).get(key)).push(k); });
   const mIn = new Float64Array(n), mOut = new Float64Array(n), sIn = new Float64Array(n), sOut = new Float64Array(n), mobile = rows.map((r, k) => { const d = socDemo(r.c.id); return base[k] * Math.min(0.6, (1 - d.nat) * d.mob); });
   const CLM = climEnsure(), tw = rows.map(r => CLM && CLM.tw ? CLM.tw[r.c.h] : 0), harsh = new Float64Array(n), move = TU('migMove'), abroad = TU('migWorld');
+  if (typeof SOCPAIRS !== 'undefined') SOCPAIRS = [];   // v0.29.0: who moves where, for the map of movement (29zzf)
   for (const [s, ks] of groups) {
     let pw = 0, aw = 0; for (const k of ks) { pw += base[k]; aw += A[k] * base[k]; } const abar = pw > 0 ? aw / pw : 1;
     let pool = 0; for (const k of ks) { const o = mobile[k] * move * clamp((abar - A[k]) / abar + 0.25, 0.05, 1) * (rows[k].c.reg === 'sweat' ? 1.3 : 1) * (rows[k].stable ? 1 - TU('balStay') : 1); mOut[k] = o; pool += o; }
     const outs = []; let ws = 0; for (let j = 0; j < n; j++) { const o = rows[j].s || null; if (o === s || ecoRival(s, o)) continue; const w = A[j] * base[j]; outs.push([j, w]); ws += w; }
     const away = ws > 0 ? pool * abroad : 0, home = pool - away, mode = s && ESPREAD[s.spread] ? s.spread : 'nat';
     const wt = k => mode === 'clump' ? Math.pow(A[k] * base[k], 1.8) : mode === 'even' ? A[k] : A[k] * base[k];
-    let hs = 0; for (const k of ks) hs += wt(k); if (hs > 0) for (const k of ks) mIn[k] += home * wt(k) / hs;
+    // v0.31.2 (the owner, 30 Nov 2026): each town's movers choose for themselves, among the near towns that have fuel enough and
+    // live better, three at most (29zzfb movePick); a town takes in only so many, and the rest go on to the next or stay
+    if (typeof movePick === 'function') { movePick(rows, A, base, ks, s, mode, mOut, mIn); }
+    else { let hs = 0; for (const k of ks) hs += wt(k); if (hs > 0) for (const k of ks) mIn[k] += home * wt(k) / hs;
     for (const [j, w] of outs) mIn[j] += away * w / ws;
+    if (typeof SOCPAIRS !== 'undefined' && pool > 0) for (const k of ks) { if (!(mOut[k] > 0)) continue; const fr = mOut[k] / pool; if (hs > 0) for (const j of ks) { if (j === k) continue; const q = home * fr * wt(j) / hs; if (q >= 1) SOCPAIRS.push([k, j, q, 'move']); } if (ws > 0) for (const [j, w] of outs) { const q = away * fr * w / ws; if (q >= 1) SOCPAIRS.push([k, j, q, 'move']); } } }
     if (mode === 'season') {                           // out of the hard winters for half the year, to the milder cities of the same state
       let warm = -Infinity; for (const k of ks) warm = Math.max(warm, tw[k]);
       for (const k of ks) harsh[k] = clamp((warm - tw[k]) / TU('seasSpan'), 0, 1);   // how much colder a city's winter is than the mildest of its state's
       let ms = 0; for (const k of ks) ms += base[k] * (1 - harsh[k]); if (!(ms > 0)) continue;
-      for (const k of ks) { const o = mobile[k] * 0.5 * harsh[k]; if (!(o > 0)) continue; sOut[k] = o; for (const j of ks) if (j !== k) sIn[j] += o * base[j] * (1 - harsh[j]) / Math.max(1e-9, ms - base[k] * (1 - harsh[k])); }
+      for (const k of ks) { const o = mobile[k] * 0.5 * harsh[k]; if (!(o > 0)) continue; sOut[k] = o; for (const j of ks) if (j !== k) { const q = o * base[j] * (1 - harsh[j]) / Math.max(1e-9, ms - base[k] * (1 - harsh[k])); sIn[j] += q; if (typeof SOCPAIRS !== 'undefined' && q >= 1) SOCPAIRS.push([k, j, q, 'seas']); } }
     }
   }
   const T = { native: 0, moved: 0, season: 0, tour: 0 };
@@ -657,7 +664,7 @@ function socFold(html, tag, keys, first) {
 {
   const t = tradeCityHTML; tradeCityHTML = function (k) {
     const h = t(k), rows = ECON ? ecoIncome(ecoGdp()) : [], r = rows[k];
-    const chips = r ? `<div class="schips tr"><span class="chip0">${socN(r.people)} คน</span><span class="chip0" title="ความเป็นอยู่ 0 ถึง 100">อยู่ดี ${Math.round(r.well)}</span><span class="chip0" title="GDP ต่อปี">${ecoNumF(r.gdp)} ${esc(ECO.central.name)}</span><span class="chip0" title="รายได้ต่อหัว">ต่อหัว ${ecoNumF(r.inc / r.people)}</span>${r.s ? `<span class="chip0 link" data-sopen="${r.s.id}" title="เปิดการ์ดตั้งค่าของรัฐ"><i class="sdot" style="background:${r.s.color}"></i>${esc(r.s.name)}</span>` : ''}</div>` : '';
+    const chips = r ? `<div class="schips tr"><span class="chip0">${socN(r.people)} คน</span><span class="chip0" title="ความเป็นอยู่ 0 ถึง 100">อยู่ดี ${Math.round(r.well)}</span><span class="chip0" title="GDP ต่อปี">${ecoNumF(r.gdp)} ${esc(ECO.central.name)}</span><span class="chip0" title="รายได้ต่อหัว">ต่อหัว ${ecoNumF(r.inc / r.people)}</span>${r.incF != null ? `<span class="chip0" title="รายได้ต่อหัวที่เหลือหลังจ่ายค่าธัญพืชกับเนื้อที่ชุมชนต้องกินตามราคาในชุมชน">${r.incF < 0 ? 'ค่าอาหารเกินรายได้ ' + ecoNumF(-r.incF / r.people) : 'หลังค่าอาหาร ' + ecoNumF(r.incF / r.people)}</span>` : ''}${r.s ? `<span class="chip0 link" data-sopen="${r.s.id}" title="เปิดการ์ดตั้งค่าของรัฐ"><i class="sdot" style="background:${r.s.color}"></i>${esc(r.s.name)}</span>` : ''}</div>` : '';
     const at = h.indexOf('</h3>'), h2 = at >= 0 ? h.slice(0, at + 5) + chips + h.slice(at + 5) : chips + h;
     return socFold(h2, 'H3', { 'ประชากรและความเป็นอยู่': ['people', 1], 'ชนชั้นในเมือง': ['cls', 0], 'ส่งออก': ['exp', 0], 'นำเข้า': ['imp', 0], 'ยังขาด': ['short', 1], 'ขายไม่หมด': ['spare', 0], 'แรงงานทาส': ['slv', 0] }, ['rank', 'ศูนย์การค้าและการส่งต่อ']);
   };

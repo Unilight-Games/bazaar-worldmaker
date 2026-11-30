@@ -22,12 +22,12 @@ const open = require('./_open');
     ['faith healers', "d.rel[0].tr=['healers']"], ['sanitation strict', "d.states[0].san='strict'"], ['beasts deadly', "for (const k in d.wild) d.wild[k].danger=5"],
     ['heavy land tax', "d.states[0].fisc={land:0.35}"],
   ];
-  const keys = ['well', 'stab', 'inc', 'hs', 'life', 'b', 'd', 'u', 'sf', 'lit', 'fr', 'att', 'ctrl', 'pros'];
+  const keys = ['well', 'stab', 'inc', 'incf', 'hs', 'life', 'b', 'd', 'u', 'sf', 'lit', 'fr', 'att', 'ctrl', 'pros'];
   const rows = [];
   for (const [n, f] of L) {
     const A = await run(f), bm = new Map(B.map(x => [x.id, x])), out = {};
-    for (const k of keys) { let s = 0, m = 0; for (const a of A) { const b = bm.get(a.id); if (!b || a[k] == null || b[k] == null) continue; const dlt = a[k] - b[k], sc = Math.max(1e-6, Math.abs(b[k]) + (k === 'inc' ? 0 : 1)); s += k === 'inc' ? dlt / sc : dlt; m++; } out[k] = m ? s / m : 0; }
-    rows.push([n, out]); console.log(n.padEnd(20), keys.map(k => (k + ' ' + (k === 'inc' ? (100 * out[k]).toFixed(1) + '%' : out[k].toFixed(k === 'b' || k === 'd' || k === 'fr' ? 3 : 1))).padEnd(13)).join(''));
+    for (const k of keys) { let s = 0, m = 0; for (const a of A) { const b = bm.get(a.id); if (!b || a[k] == null || b[k] == null) continue; const dlt = a[k] - b[k], sc = k === 'incf' ? Math.max(1e-6, Math.abs(b.inc)) : Math.max(1e-6, Math.abs(b[k]) + (k === 'inc' ? 0 : 1)); s += k === 'inc' || k === 'incf' ? dlt / sc : dlt; m++; } out[k] = m ? s / m : 0; }
+    rows.push([n, out]); console.log(n.padEnd(20), keys.map(k => (k + ' ' + (k === 'inc' || k === 'incf' ? (100 * out[k]).toFixed(1) + '%' : out[k].toFixed(k === 'b' || k === 'd' || k === 'fr' ? 3 : 1))).padEnd(13)).join(''));
   }
   require('fs').writeFileSync('test/shots/wire.json', JSON.stringify(rows));
   console.log(errs.join(' | ') || 'no errors'); await browser.close();

@@ -20,7 +20,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const r0 = await run(15); console.log('     run', JSON.stringify({ cur: r0.cur, from: r0.from })); const c0 = await share(); console.log('     sample', JSON.stringify(Object.entries((await T(() => MME.shell.cur.rt.test.dynCar())).kin).slice(0, 3))); console.log('     console', cerr.slice(0, 3).join(' | ')); ok(c0.n > 20 && Math.abs(c0.k2 - 0.5) < 0.05, 'two peoples alike stay near half and half', JSON.stringify(c0));
   // a people that the land does not suit
   await setup({ o: { aff: { grass: -2, forest: -2, wet: -2, dry: -2, cold: -2, hill: -2 } } }, null);
-  const r1 = await run(15); console.log('     run', JSON.stringify({ cur: r1.cur })); const c1 = await share(); console.log('     sample', JSON.stringify(Object.entries((await T(() => MME.shell.cur.rt.test.dynCar())).kin).slice(0, 3))); ok(c1.k2 < c0.k2 - 0.015, 'a people the land does not suit thins out over the years', JSON.stringify({ alike: c0.k2, unfit: c1.k2 }));
+  const r1 = await run(15); console.log('     run', JSON.stringify({ cur: r1.cur })); const c1 = await share(); console.log('     sample', JSON.stringify(Object.entries((await T(() => MME.shell.cur.rt.test.dynCar())).kin).slice(0, 3))); ok(c1.k2 <= 0.375, 'a people the land does not suit loses at least a quarter of its share in fifteen years', JSON.stringify({ alike: c0.k2, unfit: c1.k2 }));
   const id = await T(() => { const D = MME.shell.cur.rt.test.dynCar(); return Object.keys(D.kin).find(k => Object.keys(D.kin[k]).length > 1); });
   const kw = await T(id => MME.shell.cur.rt.test.kinWhy(id), id);
   ok(kw && kw.some(([n, P]) => n === 'สอง' && P.some(q => /ไม่เหมาะ/.test(q[0]))), 'the year says why', JSON.stringify(kw));
@@ -29,7 +29,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   // a people hated by the rulers' own
   const cap = await T(() => MME.shell.cur.rt.test.cityAll()[0].id);
   await setup({ o: {}, hate: 1 }, cap);
-  await run(15); const c2 = await share(); ok(c2.k2 < c0.k2 - 0.015, 'a people the rulers hate dwindles', JSON.stringify({ alike: c0.k2, hated: c2.k2 }));
+  await run(15); const c2 = await share(); ok(c2.k2 <= 0.375, 'a people the rulers hate loses at least a quarter of its share in fifteen years', JSON.stringify({ alike: c0.k2, hated: c2.k2 }));
   const kw2 = await T(() => { const t = MME.shell.cur.rt.test, D = t.dynCar(); for (const k of Object.keys(D.kin)) { const w = t.kinWhy(k); if (w && w.length) return w; } return null; });
   console.log('     rulers', JSON.stringify(await T(() => { const t = MME.shell.cur.rt.test; return t.kinRul(t.cityAll()[3].id); })), JSON.stringify(await T(c => MME.shell.cur.rt.test.kin(c), cap)));
   ok(kw2 && kw2.some(([n, P]) => n === 'สอง' && P.some(q => /กดขี่/.test(q[0]))), 'oppressed by rulers who are of the other people', JSON.stringify(kw2));

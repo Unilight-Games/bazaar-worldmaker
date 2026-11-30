@@ -88,6 +88,8 @@ function kinLead(m, r, s) {
   const cur = m[r] || 0; if (cur >= s) return m; let rest = 0; for (const [k, v] of Object.entries(m)) if (k !== r) rest += v;
   if (!(rest > 0)) return { [r]: 1 }; const out = { [r]: s }; for (const [k, v] of Object.entries(m)) if (k !== r) out[k] = Math.round(v * (1 - s) / rest * 1000) / 1000; return out;
 }
+// v0.28.0: in the lifespan map mode a town where no one dies of age takes the far end of the scale, named so in the legend
+{ const i = DSTAT.findIndex(x => x[0] === 'life'); if (i >= 0) { const g = DSTAT[i][5]; DSTAT[i] = ['life', DSTAT[i][1], DSTAT[i][2], DSTAT[i][3], DSTAT[i][4], id => { const H = typeof HEALTH !== 'undefined' && HEALTH.get(id); return H && H.imm >= 0.999 ? 999 : g(id); }, 'ชุมชนที่ไม่มีใครแก่ตายได้สีปลายสุด']; } }
 Object.assign(ETUNE, { kinUneven: [1, 0, 3, 0.1, 'แรงของสิ่งที่แต่ละเผ่าเจอไม่เท่ากันในไทม์ไลน์ ทั้งพื้นที่ โรค ความอดอยาก การกดขี่ และการย้ายถิ่น (1 คือปกติ 0 คือปิด)', 'เผ่าพันธุ์'], kinMain: [0.65, 0.5, 1, 0.05, 'สัดส่วนอย่างน้อยของเผ่าหลักในชุมชน (0.65 คือเกือบสองในสาม)', 'เผ่าพันธุ์'] });
 // v0.27.6: what the years carry stands only while the map under it is the same: a people painted again, or a main people chosen,
 // in a later year takes the town afresh from that year (the key is the town's mix as the map alone would give it)
@@ -194,10 +196,12 @@ function kinUneven(id, k, x, m, E, fit, memo) {
   let plM = 0, faM = 0; for (const r of ids) { const o = kinById(r); plM += m[r] * plW(o); faM += m[r] * faW(o); }
   for (const r of ids) {
     const o = kinById(r), f = fit(r), parts = [];
-    const eh = clamp(-0.006 * f, -0.006, 0.02); if (Math.abs(eh) > 1e-4) parts.push([eh > 0 ? 'อยู่ในพื้นที่ที่ไม่เหมาะกับตัว' : 'อยู่ในพื้นที่ที่เหมาะกับตัว', eh]);
+    // v0.28.0 (the owner, 30 Nov 2026): six times the first strength: a people the land does not suit, or its rulers hate, loses at
+    // least a quarter of its share in fifteen years
+    const eh = clamp(-0.036 * f, -0.03, 0.12); if (Math.abs(eh) > 1e-4) parts.push([eh > 0 ? 'อยู่ในพื้นที่ที่ไม่เหมาะกับตัว' : 'อยู่ในพื้นที่ที่เหมาะกับตัว', eh]);
     const ep = plD > 0 && plM > 0 ? plD * (plW(o) / plM - 1) : 0; if (Math.abs(ep) > 1e-4) parts.push([ep > 0 ? 'ป่วยหนักกว่าคนอื่นในโรคระบาด' : 'ทนโรคระบาดได้ดีกว่า', ep]);
     const ef = faD > 0 && faM > 0 ? faD * (faW(o) / faM - 1) : 0; if (Math.abs(ef) > 1e-4) parts.push([ef > 0 ? 'อดหนักกว่าเพราะของที่กินขาด' : 'อดน้อยกว่าเพราะกินของที่ยังมี', ef]);
-    let es = 0; if (R && R.r !== r && kinById(R.r) && kinById(R.r).rel[r] === -1) { es = 0.006 * Math.sqrt(F(kinById(R.r)).hate * F(o).hate) * (R.minor > 0 ? 1.5 : R.minor < 0 ? 0.5 : 1); parts.push(['ถูกกดขี่โดยผู้ปกครองที่เป็น' + kinById(R.r).name, es]); }
+    let es = 0; if (R && R.r !== r && kinById(R.r) && kinById(R.r).rel[r] === -1) { es = 0.036 * Math.sqrt(F(kinById(R.r)).hate * F(o).hate) * (R.minor > 0 ? 1.5 : R.minor < 0 ? 0.5 : 1); parts.push(['ถูกกดขี่โดยผู้ปกครองที่เป็น' + kinById(R.r).name, es]); }
     if (kinHated(m, r) > 0.02) parts.push(['ถูกเกลียดจึงย้ายออกมากกว่าเผ่าอื่น', 0]);
     ex[r] = eh + ep + ef + es; why[r] = parts;
   }
@@ -210,6 +214,8 @@ const kinWhyNow = id => { if (!ECO.kin.length || !ECON || !dynC()) return []; co
 function kinStep(C, E, D) {
   if (!ECO.kin.length) return; const cs = E.cities, n = cs.length, X = DYN.city, D0 = C.dyn || {}; D.kin = {};
   D.ks = {}; const mix = cs.map(c => { const m0 = kinMix0(c.id), key = kinKey(m0), m = D0.kin && D0.kin[c.id], same = !D0.ks || D0.ks[c.id] == null || D0.ks[c.id] === key; D.ks[c.id] = key; return { ...(m && same && Object.keys(m).some(kinById) ? m : m0) }; }), P = cs.map(c => c.people || 0);
+  // v0.30.0: each people's births and deaths are already counted by its ages (29zzg): start from what they came to
+  cs.forEach((c, k) => { const KA = D.ka && D.ka[c.id]; if (!KA) return; const o = {}; let t = 0; for (const [r, v] of Object.entries(KA)) { const q = v[0] + v[1] + v[2]; if (q > 0 && kinById(r)) { o[r] = q; t += q; } } if (t > 0) { for (const r of Object.keys(o)) o[r] /= t; mix[k] = o; } });
   // v0.27.5 (the owner, 30 Nov 2026): what the land, the sickness, the hunger, the hatred and the rulers do falls on each people
   // by its own nature, where before it fell on the whole town alike
   const F = o => kinTrFx(o), FIT = new Map(), fitOf = (k, r) => { const key = k + '|' + r; let v = FIT.get(key); if (v === undefined) { const o = kinById(r); v = o ? kinFit(o, kinHexOf(cs[k].id)).f : 0; FIT.set(key, v); } return v; };
@@ -226,13 +232,13 @@ function kinStep(C, E, D) {
     if (t > 0) { for (const r of Object.keys(nm)) nm[r] /= t; mix[k] = nm; } });
   const RUL = new Map();
   cs.forEach((c, k) => {
-    const x = X.get(c.id), m = mix[k], ids = Object.keys(m).filter(r => kinById(r) && m[r] > 0);
+    const x = X.get(c.id), m = mix[k], ids = Object.keys(m).filter(r => kinById(r) && m[r] > 0), KA = D.ka && D.ka[c.id];
     if (x && ids.length > 1) {
       const B = x.birth || 0.03, Dd = x.death || 0.02, bb = kinAvg(m, o => o.birth * o.breed * F(o).birth * F(o).breed, 1), il = kinAvg(m, o => 1 / (o.life * F(o).life), 1), nm = {};
       const { ex } = kinUneven(c.id, k, x, m, E, r => fitOf(k, r), RUL);
       let em = 0; for (const r of ids) em += m[r] * ex[r];
       // each breeds at its own pace and dies at its own age, and bears what falls on it more or less than the rest
-      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1) - (ex[r] - em) * TU('kinUneven')); }
+      for (const r of ids) { const o = kinById(r); nm[r] = m[r] * Math.max(0.5, 1 + (KA ? 0 : B * (o.birth * o.breed * F(o).birth * F(o).breed / bb - 1) - Dd * ((1 / (o.life * F(o).life)) / il - 1)) - (ex[r] - em) * TU('kinUneven')); }
       // children of mixed couples: the stronger blood takes them; some pairs have none
       for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
         const A = kinById(ids[a]), Bk = kinById(ids[b]); if (A.nomix.includes(Bk.id) || Bk.nomix.includes(A.id) || F(A).solo || F(Bk).solo) continue;
@@ -353,7 +359,7 @@ function kinHTML() {
     + (nmix ? `<div class="tr w">มี ${nmix} ช่องที่หลายเผ่าอยู่ร่วมกัน (ลายทางบนแผนที่)</div>` : '');
   for (const o of ECO.kin) {
     const on = KIN.pick === o.id, others = ECO.kin.filter(x => x !== o);
-    h += `<details class="efold scard" data-kid="${o.id}"${on ? ' open' : ''}><summary><i class="sdot" style="background:${o.col}"></i>${esc(o.name)} <small>${cnt[o.id] || 0} ช่อง · ราว ${socN(pop[o.id] || 0)} คน</small></summary><div class="eform">`
+    h += `<details class="efold scard" data-kid="${o.id}"${on ? ' open' : ''}><summary><i class="sdot" style="background:${o.col}"></i>${esc(o.name)} <small>${cnt[o.id] || 0} ช่อง · ราว ${socN(pop[o.id] || 0)} คน${(() => { const W = typeof wildSum === 'function' ? wildSum(o.id) : null; return W && W.h ? ' · ในป่า ' + W.h + ' ช่อง ราว ' + socN(W.n) + ' คน' : ''; })()}</small></summary><div class="eform">`
       + `<div class="btns"><button type="button" class="btn${on ? ' on' : ''}" data-kl="pick"${dis}>${on ? 'กำลังระบาย' : 'ระบายเผ่านี้'}</button><button type="button" class="btn" data-kl="fill"${dis}>ลงช่องที่ยังว่างทั้งแผนที่</button><button type="button" class="btn" data-note="k:${o.id}" data-nt="${esc(o.name)}">${noteOf('k:' + o.id) ? 'ข้อมูล' : 'เขียนข้อมูล'}</button></div>`
       + `<div class="erow"><input type="color" data-kf="col" value="${o.col}"${dis}><input type="text" data-kf="name" maxlength="60" value="${esc(o.name)}" style="flex:1"${dis}></div>`
       + `<div class="tr"><b>ร่างกาย</b></div><div class="erow kinnum">${['life', 'size', 'birth', 'res'].map(k => kinField(o, k, dis)).join('')}</div>`

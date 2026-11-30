@@ -7,6 +7,7 @@ function econCompute() {
   ensureRoutes();                                    // the roads as they stand, and the river crossings
   eWaterways();
   CL_DIRTY = true; climEnsure();                     // the climate as the map now stands
+  iceYear();                                         // v0.28.1: how much of the year each water lies frozen (29zze)
   ecoPrep(); ecoScale(); mark('routes');
   const cities = visibleCities().map(c => {
     const h = landHex(hexAt(c.x, c.y)), ki0 = KIX[c.kind] != null ? KIX[c.kind] : 1, ki = ecoKi(c.id, c.kind);
@@ -22,6 +23,7 @@ function econCompute() {
   const { own, dist } = eHinterland(cities, false);
   for (let i = 0; i < N; i++) { const k = LP.own[i], u = LP.use[i]; if (k >= 0 && u >= 1 && u !== 5 && own[i] !== k) { own[i] = k; dist[i] = 0.5 * cities[k].reach; } }   // the fields, clearings and mines a city has made are its own to harvest (v0.14.1)
   const Hs = eStats(cities, own, (i, k) => 1 - 0.5 * dist[i] / cities[k].reach);
+  iceTown(cities, own);                              // v0.28.1: how long each town's fishing waters lie under ice
   const outer = eHinterland(cities, true).own;
   for (let i = 0; i < N; i++) if (own[i] >= 0) outer[i] = -1;
   const Ho = eStats(cities, outer, () => 0.5); mark('hinter');
@@ -39,7 +41,7 @@ function econCompute() {
   const prod = cities.map(() => new Map());
   cities.forEach((c, k) => {
     const H = Hs[k], cn = ECANON[c.id] || {};
-    for (const g of EGOODS) { if (g.off) continue; let v = (g.f(H) + (g.far ? g.f(Ho[k]) : 0)) * (g.pct == null ? 1 : g.pct); if (!(v > 0.004)) continue; v *= (cn[g.cat] || 1) * orgProd(c, g.cat) * socRaw(c, g.cat); if (g.id === 'silver' && c.id === 'vidsaga') v *= 1.5; prod[k].set(g.id, v); }
+    for (const g of EGOODS) { if (g.off) continue; let v = (g.f(H) + (g.far ? g.f(Ho[k]) : 0)) * (g.pct == null ? 1 : g.pct); if (!(v > 0.004)) continue; v *= (cn[g.cat] || 1) * orgProd(c, g.cat) * socRaw(c, g.cat) * iceFish(c, g.id); if (g.id === 'silver' && c.id === 'vidsaga') v *= 1.5; prod[k].set(g.id, v); }
   });
   featProd(cities, prod, own, dist);                // what the features of the ground bring in (v0.16.0)
   harvApply(cities, prod, own, dist);                     // how many hands work each hex: the yield of a hex rises and falls with them (v0.15.0)
@@ -47,7 +49,7 @@ function econCompute() {
   // what each city needs, before its workshops
   const need = cities.map(c => {
     const m = {}; for (const cat of ECATS) m[cat] = ENEED[cat][c.ki] * c.pop * socNeed(c, cat) + armyNeed(c, cat); if (!c.port) m.ships = 0;
-    m.fuel *= c.cm.fuel; m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools;   // what the climate asks of the city
+    m.fuel *= c.cm.fuel * (typeof fuelMul === 'function' ? fuelMul(c) : 1);   // v0.29.0: each people's way with the cold, and the warmth of the ground (29zzf) m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools;   // what the climate asks of the city
     return m;
   });
   // the workshops' plan: what each could make at full supply, and what that takes

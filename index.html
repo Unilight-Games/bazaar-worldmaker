@@ -547,6 +547,7 @@ input[type=range] { accent-color: var(--brass); width: 100%; }
 #ecocard .etable.g5 .eth > span:first-child, #ecocard .etable.g5 .etr > span:first-child { grid-column: 1 / -1; }
 #ecocard .etable.g5 .etr { padding: 3px 0; border-bottom: 1px solid var(--line); }
 #ecocard .etable.g5.g7 .eth, #ecocard .etable.g5.g7 .etr { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+#ecocard .etable.g5.g5f .eth, #ecocard .etable.g5.g5f .etr { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* v0.28.0: income after food */
 #ecocard .etable.g5.g7 .eth span:not(:first-child) { font-size: .92em; }
 #ecocard .tr.w, #ecocard .note { color: var(--muted); font-size: .8rem; }
 .mapbox.ecopaint canvas { cursor: crosshair; }
@@ -1349,7 +1350,7 @@ b.warn { color: var(--warn); font-weight: 600; }
     <div class="mapbox" id="mapbox" data-mode="view">
       <canvas id="map" aria-label="แผนที่ภูมิประเทศทวีปเกรสแลนด์"></canvas>
       <canvas id="fx" aria-hidden="true"></canvas>
-      <div class="ctl"><button id="names" type="button" aria-pressed="true">ชื่อสถานที่</button><button id="cnames" type="button" aria-pressed="true">ชื่อเมือง</button><button id="seasonBtn" type="button" aria-pressed="false">ฤดู: ทั้งปี</button><button id="landBtn" type="button" aria-pressed="true" title="ไร่ ป่าที่ถูกถาง ป่าที่ถูกตัดไม้ และเหมือง ที่ประชากรของเมืองต้องใช้">ที่ดินของเมือง</button><label class="tierpick" title="จำนวนคนทั้งแผนที่ ขนาดเมือง GDP และที่ดินที่เมืองใช้เปลี่ยนตาม"><span>ประชากรรวมในแผนที่</span><select id="tierSel" aria-label="ประชากรรวมในแผนที่"></select><input id="tierNum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" hidden aria-label="จำนวนคนทั้งแผนที่ที่กำหนดเอง" title="เขียนจำนวนคนทั้งแผนที่ เช่น 250,000,000 หรือ 250 ล้าน หรือ 2.5 พันล้าน"><span id="tierUnit" class="tu">คน</span></label><div class="setpick" role="group" aria-label="ตั้งค่าโลก" title="ตั้งค่ารัฐ สินค้า ประเภทสินค้า ค่าเงิน และองค์กรของแผนที่ เปิดในแผงข้างทางขวา"><span>ตั้งค่า</span><button type="button" data-eco="states" aria-pressed="false">รัฐ</button><button type="button" data-eco="goods" aria-pressed="false">สินค้า</button><button type="button" data-eco="cats" aria-pressed="false">ประเภทสินค้า</button><button type="button" data-eco="gdp" aria-pressed="false">ค่าเงิน</button><button type="button" data-eco="orgs" aria-pressed="false">องค์กร</button></div><button id="layersBtn" type="button" aria-expanded="false" aria-controls="layers">เส้นทาง</button><button id="nsizeBtn" type="button" aria-expanded="false" aria-controls="nsize">ขนาดชื่อ</button></div>
+      <div class="ctl"><button id="names" type="button" aria-pressed="true">ชื่อสถานที่</button><button id="cnames" type="button" aria-pressed="true">ชื่อเมือง</button><button id="seasonBtn" type="button" aria-pressed="false">ฤดู: ทั้งปี</button><button id="surfBtn" type="button" aria-pressed="true">หิมะ·แล้ง</button><button id="landBtn" type="button" aria-pressed="true" title="ไร่ ป่าที่ถูกถาง ป่าที่ถูกตัดไม้ และเหมือง ที่ประชากรของเมืองต้องใช้">ที่ดินของเมือง</button><label class="tierpick" title="จำนวนคนทั้งแผนที่ ขนาดเมือง GDP และที่ดินที่เมืองใช้เปลี่ยนตาม"><span>ประชากรรวมในแผนที่</span><select id="tierSel" aria-label="ประชากรรวมในแผนที่"></select><input id="tierNum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" hidden aria-label="จำนวนคนทั้งแผนที่ที่กำหนดเอง" title="เขียนจำนวนคนทั้งแผนที่ เช่น 250,000,000 หรือ 250 ล้าน หรือ 2.5 พันล้าน"><span id="tierUnit" class="tu">คน</span></label><div class="setpick" role="group" aria-label="ตั้งค่าโลก" title="ตั้งค่ารัฐ สินค้า ประเภทสินค้า ค่าเงิน และองค์กรของแผนที่ เปิดในแผงข้างทางขวา"><span>ตั้งค่า</span><button type="button" data-eco="states" aria-pressed="false">รัฐ</button><button type="button" data-eco="goods" aria-pressed="false">สินค้า</button><button type="button" data-eco="cats" aria-pressed="false">ประเภทสินค้า</button><button type="button" data-eco="gdp" aria-pressed="false">ค่าเงิน</button><button type="button" data-eco="orgs" aria-pressed="false">องค์กร</button></div><button id="layersBtn" type="button" aria-expanded="false" aria-controls="layers">เส้นทาง</button><button id="nsizeBtn" type="button" aria-expanded="false" aria-controls="nsize">ขนาดชื่อ</button></div>
       <div class="layers" id="layers" hidden></div>
       <div class="layers nsize" id="nsize" hidden></div>
       <div class="zoom"><button id="zin" title="ซูมเข้า" aria-label="ซูมเข้า">+</button><button id="zout" title="ซูมออก" aria-label="ซูมออก">−</button><button id="zfit" title="ดูทั้งทวีป" aria-label="ดูทั้งทวีป">⤢</button></div>
@@ -1385,18 +1386,18 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.27.6"></script>
-<script src="engine/gen.js?v=0.27.6"></script>
-<script src="engine/store.js?v=0.27.6"></script>
-<script src="engine/backup.js?v=0.27.6"></script>
-<script src="engine/net.js?v=0.27.6"></script>
-<script src="engine/fire.js?v=0.27.6"></script>
-<script src="engine/defaults.js?v=0.27.6"></script>
-<script src="engine/runtime.js?v=0.27.6"></script>
-<script src="engine/shell.js?v=0.27.6"></script>
-<script src="engine/hub.js?v=0.27.6"></script>
-<script src="engine/policy.js?v=0.27.6"></script>
-<script src="engine/tutor-lines.js?v=0.27.6"></script>
-<script src="engine/tutor.js?v=0.27.6"></script>
+<script src="firebase-config.js?v=0.31.2"></script>
+<script src="engine/gen.js?v=0.31.2"></script>
+<script src="engine/store.js?v=0.31.2"></script>
+<script src="engine/backup.js?v=0.31.2"></script>
+<script src="engine/net.js?v=0.31.2"></script>
+<script src="engine/fire.js?v=0.31.2"></script>
+<script src="engine/defaults.js?v=0.31.2"></script>
+<script src="engine/runtime.js?v=0.31.2"></script>
+<script src="engine/shell.js?v=0.31.2"></script>
+<script src="engine/hub.js?v=0.31.2"></script>
+<script src="engine/policy.js?v=0.31.2"></script>
+<script src="engine/tutor-lines.js?v=0.31.2"></script>
+<script src="engine/tutor.js?v=0.31.2"></script>
 </body>
 </html>
