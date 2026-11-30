@@ -98,6 +98,7 @@ function fxFrame(now) {
   const under = [...LBL.values()], names = [...LBX.values()];
   const x0 = -view.x / view.s - size, y0 = -view.y / view.s - size, x1 = x0 + cv.clientWidth / view.s + 2 * size, y1 = y0 + cv.clientHeight / view.s + 2 * size;
   fxClear(); fxc.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y);
+  const FZ = typeof iceNowSet === 'function' ? iceNowSet() : null;
   for (const m of fxSet.movers) {
     if ((m.j + 1) / 2 > dens) continue;
     const w = m.w; let tau = (m.t0 + t) % w.dur; if (m.dir < 0) tau = w.dur - tau;
@@ -105,6 +106,7 @@ function fxFrame(now) {
     const off = (m.dir * 0.22 + m.j * 0.08) * size;  // each keeps to the right of its way, so the two ways pass side by side
     x -= Math.sin(ang) * off; y += Math.cos(ang) * off;
     if (x < x0 || x > x1 || y < y0 || y > y1 || !showR[wet ? 'water' : 'caravan']) continue;
+    if (wet && FZ) { const hz = hexAt(x, y); if (hz >= 0 && FZ[hz]) continue; }   // v0.31.3: no ship on the ice of the season shown (29zze)
     let alpha = fxFocus.set && !fxFocus.set.has(w.li) ? 0.16 : 1;
     const e0 = w.P[0], e1 = w.P[w.P.length - 1], near = 0.9 * size;
     if (Math.abs(x - e0[0]) < near && Math.abs(y - e0[1]) < near || Math.abs(x - e1[0]) < near && Math.abs(y - e1[1]) < near) alpha *= 0.3;

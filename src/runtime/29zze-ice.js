@@ -43,6 +43,17 @@ function iceYear() {
 // the hexes a river crosses (for the caravans' crossing), from the crossing marks the roads keep
 let EXR = null;
 { const ew = eWaterways; eWaterways = function () { const r = ew.apply(this, arguments); EXR = new Uint8Array(N); for (let u = 0; u < N; u++) for (let k = 0; k < 6; k++) if (EX[u * 6 + k] & 3) { EXR[u] = 1; const v = NB[u * 6 + k]; if (v >= 0) EXR[v] = 1; } ICE_KEY = ''; return r; }; }
+// v0.31.3 (the owner, 30 Nov 2026: why do the boats still sail on a frozen river?): the year's trade is reckoned over the
+// whole year, and boats sail in the months the water is open; but the picture of one season should show no ship on ice.
+// The waters frozen in the season shown, for the ships and boats in motion (26):
+let ICE_NOW = null, ICE_NOWK = '';
+function iceNowSet() {
+  if (!clSeas) return null; const A = climEnsure(), SE = A.seas; if (!SE || !A.S) return null; const k = SE.findIndex(s => s.id === clSeas); if (k < 0) return null;
+  const near = iceNear(), key = clSeas + '|' + A.stamp + '|' + ICE_NKEY; if (key === ICE_NOWK) return ICE_NOW; ICE_NOWK = key;
+  const f = new Uint8Array(N); let any = 0;
+  for (let i = 0; i < N; i++) { const b = eff(i), w = isW(b); if (!w && !NAVR[i] && !(EXR && EXR[i])) continue; const thr = iceThr(b, w ? near.d[i] : 0); if (thr === -Infinity) continue; if (iceT(A, k, i, near) < thr) { f[i] = 1; any++; } }
+  return (ICE_NOW = any ? f : null);
+}
 // a town's waters: how much of the year its fishing lies under ice
 function iceTown(cities, own) { for (const c of cities) c.ice = 0; const s = new Float64Array(cities.length), n = new Float64Array(cities.length);
   for (let i = 0; i < N; i++) { const k = own[i]; if (k < 0 || !(isW(eff(i)) || NAVR[i])) continue; s[k] += ICEF[i]; n[k]++; }
