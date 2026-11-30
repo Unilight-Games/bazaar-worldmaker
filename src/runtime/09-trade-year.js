@@ -113,7 +113,11 @@ function econCompute() {
   const P0 = cities.map(() => ({})), P1 = cities.map(() => ({}));   // prices before and after trade, as a share of the base value
   const MK = cities.map(() => ({})), PV = cities.map(() => ({}));   // PV: the worth of a city's own make of each class, by its goods (v0.23.0)                // each category's book in each city: [made, wanted, bought in, sold out]
   let rounds = 0, phase = -1;
+  // v0.32.0 (the owner, 30 Nov 2026): a town buys only as far as it can pay (29zzh): MONEY is what each still has to spend, in
+  // base value; the needful goods are bought first and the fine ones last
+  const MONEY = typeof buyMoney === 'function' ? buyMoney(cities, prod, need, plan) : null;
   function allocate(cats, goodsOf) {
+    if (MONEY && typeof buyOrder === 'function') cats = buyOrder(cats);
     for (const cat of cats) {
       const { v, bulk } = ECAT[cat], sup = [], dem = [], spare0 = new Map();   // spare0: what each city had to sell before any of it went
       const S = new Float64Array(n), B = new Float64Array(n), imp = new Float64Array(n), exp = new Float64Array(n);
@@ -169,6 +173,7 @@ function econCompute() {
       const earn = (a, b) => {                      // what a load from the a-th seller to the b-th buyer earns now; nothing when it is out
         const i = sup[a], j = dem[b];
         if (i === j || S[i] - B[i] - exp[i] <= 0.02 || want(j) - S[j] - imp[j] <= 0.02) return 0;
+        if (MONEY && MONEY[j] <= 0.01) return 0;   // v0.32.0: nothing left to pay with
         const w = ECOX.on ? ecoWay(i, j, cat) : null, t = w ? w.t : NT[i][j]; if (!isFinite(t)) return 0;
         return ecoEarn(i, j, cat, price(i), price(j), v * (PV[i][cat] || 1), t, bulk, phase, w);
       };
@@ -186,8 +191,10 @@ function econCompute() {
         if (ta < 0) break;
         const bi = sup[ta], bj = dem[tb];
         const room = S[bi] - B[bi] - exp[bi], lack = want(bj) - S[bj] - imp[bj], [take, sum] = avail(bi, bj);
-        if (Math.min(room, lack, sum) < 0.03) continue;   // a scrap is not worth a boat: the pair stays out of the heap
-        const step = Math.min(room, lack, sum, Math.max(0.05, 0.25 * Math.min(room, lack))), f = step / sum, zj = cities[bj].zone;
+        const uc = price(bj) * v * (PV[bi][cat] || 1), afford = MONEY ? MONEY[bj] / Math.max(1e-9, uc) : Infinity;   // v0.32.0: what the buyer can pay for
+        if (Math.min(room, lack, sum, afford) < 0.03) { if (MONEY && afford < 0.03 && lack >= 0.03) { MONEY[bj] = 0; vD[tb]++; } continue; }   // a scrap is not worth a boat: the pair stays out of the heap
+        const step = Math.min(room, lack, sum, afford, Math.max(0.05, 0.25 * Math.min(room, lack))), f = step / sum, zj = cities[bj].zone;
+        if (MONEY) { MONEY[bj] -= step * uc; buySpent(bj, cat, step * uc); }
         let fl = pair.get(bi * n + bj);
         if (!fl) { const wy = ECOX.on ? ecoWay(bi, bj, cat) : null; pair.set(bi * n + bj, fl = { from: bi, to: bj, cat, amt: 0, goods: {}, cost: wy ? wy.t : NT[bi][bj], via: wy ? wy.mids : null, broker: wy ? wy.broker : -1, hub: !!wy && wy.hub >= 0, org: wy && wy.org ? orgNet(cities[bi], cities[bj], cat) : null }); }
         for (const [id, a] of take) {
@@ -201,7 +208,7 @@ function econCompute() {
       for (const fl of pair.values()) flows.push(fl);
       for (let k = 0; k < n; k++) {
         P1[k][cat] = price(k); MK[k][cat] = [S[k], B[k], imp[k], exp[k]];
-        const lack = want(k) - S[k] - imp[k]; if (lack > 0.01) (cities[k].short || (cities[k].short = {}))[cat] = lack;   // what it would still pay for and cannot get; what it gave up as too dear is not counted short
+        const lack = want(k) - S[k] - imp[k]; if (lack > 0.01) { (cities[k].short || (cities[k].short = {}))[cat] = lack; if (MONEY && MONEY[k] <= 0.02) (cities[k].broke || (cities[k].broke = {}))[cat] = lack; }   // what it would still pay for and cannot get; what it gave up as too dear is not counted short
       }
     }
   }
@@ -214,6 +221,7 @@ function econCompute() {
       const v = plan[k][m] * f; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
     }
   });
+  if (MONEY && typeof buyCredit === 'function') buyCredit(cities, prod, need, EMADEC, MONEY);   // v0.32.0: what the workshops made to spare is money too
   allocate(EMADEC, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('made');
   // the lines each flow rode, from its source to its market, and what every line carries both ways
   for (const f of flows) {
