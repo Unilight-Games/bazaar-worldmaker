@@ -38,11 +38,11 @@ const LAWG = {
   harv: { n: 'แรงงานช่วงเก็บเกี่ยว', field: 1, o: {
     seas: { n: 'ตามฤดู', d: 'คนในไร่เก็บเกี่ยวกันเอง' },
     fam: { n: 'ทั้งครัวเรือนลงไร่', d: 'เด็กช่วยเก็บเกี่ยว แรงงานในไร่เพิ่ม เด็กเรียนน้อยลงเล็กน้อย', fk: 0.3, lq: 0.1 },
-    levy: { n: 'เกณฑ์แรงงานเก็บเกี่ยว', d: 'รัฐเกณฑ์คนในเมืองไปช่วยเก็บเกี่ยว แรงงานในไร่เพิ่มมาก โรงงานขาดคน', fld: 1.2, mk: 0.85, well: -6, un: 3 } } },
+    levy: { n: 'เกณฑ์แรงงานเก็บเกี่ยว', d: 'รัฐเกณฑ์คนในเมืองไปช่วยเก็บเกี่ยว แรงงานในไร่เพิ่มมาก โรงงานขาดคน', fld: 1.2, well: -6, un: 3 } } },
   ten: { n: 'ระบบที่ดิน', field: 1, o: {
     own: { n: 'ชาวนาถือที่เอง', d: 'ชาวนาเป็นเจ้าของที่ที่ตัวเองทำ' },
     share: { n: 'เช่านาแบ่งผล', d: 'ชาวนาเช่าที่ของเจ้าที่ดินและแบ่งผลผลิตให้ ชาวนาจนลง ช่องว่างระหว่างคนรวยกับคนจนกว้างขึ้น', poor: 0.03, well: -4 },
-    serf: { n: 'ไพร่ติดที่ดิน', dark: 1, d: 'ไพร่ทำงานในที่ของเจ้านายและย้ายถิ่นไม่ได้ ผลผลิตในไร่เพิ่มเล็กน้อย คนอยู่กับที่แม้ชีวิตแย่ ลูกไพร่ไม่ได้เรียน ลุกฮือเมื่ออดอยาก', fld: 1.05, lock: 0.3, lq: 0.15, well: -10, un: 4, unFam: 12, poor: 0.06 },
+    serf: { n: 'ไพร่ติดที่ดิน', dark: 1, d: 'ไพร่ทำงานในที่ของเจ้านายและย้ายถิ่นไม่ได้ ผลผลิตในไร่เพิ่มเล็กน้อย คนอยู่กับที่แม้ชีวิตแย่ ลูกไพร่ไม่ได้เรียน ลุกฮือเมื่ออดอยาก', fld: 1.1, lock: 0.3, lq: 0.3, well: -10, un: 4, unFam: 12, poor: 0.06 },
     slave: { n: 'ไร่ทาส', dark: 1, slave: 1, d: 'ทาสทำงานในไร่ใหญ่ของเจ้าของ ใช้ได้เมื่อกฎทาสของรัฐอนุญาต ทาสในไร่นับเป็นแรงงานสองเท่าของคนอิสระ', sw: 2 / 1.5, die: 0.002, un: 6 } } },
 };
 const LAWK = Object.keys(LAWG), LAW0 = Object.fromEntries(LAWK.map(k => [k, Object.keys(LAWG[k].o)[0]]));
@@ -72,6 +72,7 @@ ECO.lawc = {};
 Object.assign(ETUNE, {
   labAgeOn: [1, 0, 1, 1, 'แรงงานมาจากผู้ใหญ่วัยทำงาน: 1 คือเมืองที่มีเด็กหรือคนแก่มากทำงานได้น้อยลง 0 คือนับประชากรทั้งเมืองแบบเดิม', 'นโยบายแรงงาน'],
   labSkill: [0.15, 0, 1, 0.05, 'ผู้ใหญ่ที่ไม่ได้เรียนตอนเด็ก ผลผลิตโรงงานลดเท่านี้เมื่อคนทั้งรุ่นไม่ได้เรียน', 'นโยบายแรงงาน'],
+  labShare: [1, 0, 3, 0.05, 'ไร่กับโรงงานใช้คนกองเดียวกัน: ชุมชนที่ไร่ใช้คนมากกว่าชุมชนชนิดเดียวกันหนึ่งส่วน โรงงานได้คนน้อยลงเท่านี้ส่วน 0 คือปิด', 'นโยบายแรงงาน'],
   labLit: [0.6, 0, 1, 0.05, 'ผู้ใหญ่ที่ไม่ได้เรียนตอนเด็ก การอ่านออกที่เหนือขั้นต่ำลดเท่านี้เมื่อคนทั้งรุ่นไม่ได้เรียน', 'นโยบายแรงงาน'],
 });
 // a state's law, and a town's own where it sets one
@@ -96,6 +97,7 @@ function lawFx(c, a, k, abar) {
   x.out = pool * (1 + (H.out || 0) * m * hand) * (1 - TU('labSkill') * x.Q) * (V.mk || 1);
   x.dig = (1 + (K.km || 0) * k / ab) * (1 + x.pr * (P.prw || 0) / ab);
   x.fld = x.base * (1 + (V.fk || 0) * k / ab) * (V.fld || 1) * (T.fld || 1);
+  x.shift = V.fld || 1;   // the levy moves grown town folk into the fields, which the workshops lose (lawShare); serfs were in the fields already
   for (const o of [H, K, P, S, V, T]) {
     x.cost += o.cost || 0; x.prof += o.prof || 0; x.poor += o.poor || 0; x.job += o.job || 0; x.move *= o.move || 1; x.move *= o.lock || 1; x.att *= o.att || 1; x.tour += o.tour || 0; x.haul *= o.haul || 1; x.kd *= o.kd || 1; x.sw *= o.sw || 1;
     const ua = o.unAuto != null && s && LAW_AUTO.has(s.gov) ? o.unAuto : 1;
@@ -117,6 +119,22 @@ function lawFx(c, a, k, abar) {
     });
   } catch (err) { console.error('labour', err); }
 }; }
+// v0.35.0 (the owner's go-ahead of 2 Dec 2026): the fields and the workshops draw on one pool of the grown. A town's kind already
+// sets how much of its work is in the fields and how much in the workshops (a village farms, a city makes), so a town is set
+// against the towns of its own kind: one whose fields hold more of its people than its kind's mean makes that much less in its
+// workshops, and one whose fields hold fewer makes more. The harvest levy moves grown hands into the fields, so it
+// draws on the workshops through this pool; serfdom does not, for its serfs farmed already and only work longer days for their lords,
+// nor do the children who help with the harvest, for they are not the workshops' hands.
+function lawShare(cities) {
+  const fs = cities.map(c => { const h = c.harv, x = c.lx; if (!h || !(c.pop > 0)) return null; return clamp(h.L / c.pop, 0, 0.95); }), by = new Map();
+  cities.forEach((c, k) => { if (fs[k] == null) return; const o = by.get(c.ki) || { s: 0, w: 0 }; o.s += fs[k] * c.pop; o.w += c.pop; by.set(c.ki, o); });
+  cities.forEach((c, k) => {
+    const x = c.lx; if (!x || fs[k] == null) return; const o = by.get(c.ki), m0 = o && o.w > 0 ? o.s / o.w : fs[k];
+    const lev = Math.max(0, (x.shift || 1) - 1), m = clamp((1 - TU('labShare') * (fs[k] - m0)) * (1 - lev), 0.6, 1.4);   // the levy and the serfs' days take that share of the workshops' hands
+    x.fs = fs[k] + (1 - fs[k]) * lev; x.fs0 = m0; x.share = m; c.work *= m;
+  });
+}
+{ const ha = harvApply; harvApply = function (cities, prod, own, dist) { const r = ha(cities, prod, own, dist); if (HOOK.on('sharePool')) try { lawShare(cities); } catch (err) { console.error('labour share', err); } return r; }; }
 // the children in the mines and the convicts dig more of what is dug
 { const ed = eraDig; eraDig = function (cities, prod) { ed(cities, prod); if (!HOOK.on('lawWork')) return; const byId = new Map(EGOODS.map(g => [g.id, g]));
   cities.forEach((c, k) => { const x = c.lx; if (!x || Math.abs(x.dig - 1) < 1e-6) return; for (const [id, v] of prod[k]) { const g = byId.get(id); if (g && (DIGCAT.has(g.cat) || g.cat === 'coal')) prod[k].set(id, v * x.dig); } }); }; }
@@ -173,6 +191,7 @@ function lawCityHTML(c, dis) {
     if (x.kd > 1.001) t.push(tf('เด็กตายเพิ่ม @1 เท่า', x.kd.toFixed(1)));
     if (Math.abs(x.out - 1) >= 0.01) t.push(tf('ผลผลิตโรงงาน ×@1', x.out.toFixed(2)));
     if (Math.abs(x.fld - 1) >= 0.01) t.push(tf('แรงงานในไร่ ×@1', x.fld.toFixed(2)));
+    if (x.share != null && Math.abs(x.share - 1) >= 0.01) t.push(tf('ไร่ใช้คนร้อยละ @1 ของชุมชน ชุมชนชนิดเดียวกันใช้ร้อยละ @2 โรงงานจึงได้คน ×@3', Math.round(100 * x.fs), Math.round(100 * x.fs0), x.share.toFixed(2)));
     if (t.length) h += `<div class="tr w">${t.map(esc).join(' · ')}</div>`;
   }
   return `<details class="efold lawfold" data-fold="lawc"><summary>${ico('hammer')}นโยบายแรงงานของเมือง</summary>${h}</details>`;

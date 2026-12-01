@@ -18,6 +18,8 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const bs = R0.map(r => r.base); ok(!mixed || Math.max(...bs) - Math.min(...bs) > 0.02, 'a town with more children or old works less than one with more grown', Math.min(...bs).toFixed(2) + ' .. ' + Math.max(...bs).toFixed(2));
   const hi = R0.reduce((a, r) => r.a > a.a ? r : a), lo = R0.reduce((a, r) => r.a < a.a ? r : a);
   ok(!mixed || hi.base > lo.base, 'the town with the largest share of grown works the most', hi.a.toFixed(2) + ':' + hi.base.toFixed(2) + ' vs ' + lo.a.toFixed(2) + ':' + lo.base.toFixed(2));
+  await T(() => MME.shell.cur.rt.test.hookOff(['sharePool'])); await settle();
+  ok((await rows()).every(r => r.share == null), 'the shared pool switches off', '');
   await T(() => MME.shell.cur.rt.test.hookOff(['labPool'])); await settle();
   ok((await rows()).every(r => Math.abs(r.base - 1) < 1e-9), 'switched off, every town works as one', '');
   await T(() => MME.shell.cur.rt.test.hookOff([])); await settle();
@@ -38,7 +40,14 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await setLaw({ pris: 'camp' }); const Rp = await rows();
   ok(Rp.every(r => r.pr === 0.04), 'labour camps hold a share of the people', Rp[0].pr);
   await setLaw({ harv: 'levy' }); const Rv = await rows();
-  ok(Rv.every((r, k) => r.fld > R0[k].fld * 1.15 && r.out < R0[k].out), 'the levy sends hands from the works to the fields', (Rv[0].fld / R0[0].fld).toFixed(2));
+  ok(Rv.every((r, k) => r.fld > R0[k].fld * 1.15 && (r.share == null || Math.abs(r.work / R0[k].work - 0.8) < 0.07)), 'the levy sends about a fifth of the workshops\' hands to the fields', (Rv[0].fld / R0[0].fld).toFixed(2) + ' ' + JSON.stringify(Rv.map((r, k) => +(r.work / R0[k].work).toFixed(3)).filter(v => Math.abs(v - 0.8) >= 0.07)));
+  // fields and workshops draw on one pool: against the towns of its kind, a town whose fields take more makes less
+  const byK = {}; for (const r of R0) if (r.share != null) (byK[r.ki] = byK[r.ki] || []).push(r);
+  const kk = Object.values(byK).filter(a => a.length >= 3).sort((a, b) => b.length - a.length)[0] || [];
+  const fHi = kk.reduce((a, r) => !a || r.fs > a.fs ? r : a, null), fLo = kk.reduce((a, r) => !a || r.fs < a.fs ? r : a, null);
+  ok(kk.length >= 3 && fHi.fs > fLo.fs && fHi.share < fLo.share, 'of one kind, the town whose fields take more of its people has fewer hands for its workshops', fHi && (fHi.fs.toFixed(2) + ':' + fHi.share.toFixed(2) + ' vs ' + fLo.fs.toFixed(2) + ':' + fLo.share.toFixed(2)));
+  const wm = (R, f) => { let a = 0, w = 0; for (const r of R) if (r.share != null) { a += r[f] * r.people; w += r.people; } return a / w; };
+  ok(Math.abs(wm(R0, 'share') - 1) < 0.05, 'and the workshops of the map as a whole keep their hands', wm(R0, 'share').toFixed(3));
   await setLaw({ ten: 'slave' }); const Rs = await rows(), slaveOk = await T(() => MME.shell.cur.rt.test.eco().states.map(s => [s.id, s.slave || 'abol']));
   const abol = new Set(slaveOk.filter(x => x[1] === 'abol').map(x => x[0]));
   ok(Rs.filter(r => abol.has(r.st)).every(r => r.L.ten === 'slave') && Rs.every(r => typeof r.out === 'number'), 'slave fields in a state without slaves are set but inert', abol.size);
