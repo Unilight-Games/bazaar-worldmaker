@@ -23,7 +23,7 @@ Object.assign(ETUNE, {
   effPoor: [0.15, 0, 1, 0.01, 'ส่วนของคนล่างสุดที่รับจ้างในไร่ตามฤดู', 'การเก็บเกี่ยวต่อช่อง'],
   effSlave: [1.5, 0, 3, 0.05, 'ทาสในไร่นับเป็นแรงงานกี่เท่าของคนอิสระ (ไร่แบบอาณานิคมใช้แรงทาสเข้มกว่า)', 'การเก็บเกี่ยวต่อช่อง'],
 });
-const HARV_POW = { grain: 'effGrain', protein: 'effHerd', cloth: 'effFibre', timber: 'effDig', fuel: 'effDig', stone: 'effDig', ore: 'effDig', salt: 'effDig', rare: 'effDig', herbs: 'effHerb', luxury: 'effWild' };   // mana: the hands do not matter
+const HARV_POW = { grain: 'effGrain', protein: 'effHerd', cloth: 'effFibre', timber: 'effDig', fuel: 'effDig', coal: 'effDig', stone: 'effDig', ore: 'effDig', salt: 'effDig', rare: 'effDig', herbs: 'effHerb', luxury: 'effWild' };   // mana: the hands do not matter
 const HARV_SHOW = [['grain', 'ธัญพืช'], ['protein', 'เนื้อ'], ['timber', 'ไม้และแร่'], ['luxury', 'ของป่า']];
 let HARVL = null;                                    // the hands counted by class in the first working, used in the second
 const harvE = (d, cat) => { const p = HARV_POW[cat] ? TU(HARV_POW[cat]) : 0; return p ? clamp(Math.pow(Math.max(1e-9, d), p), TU('effMin'), Math.max(TU('effMin'), TU('effMax'))) : 1; };
@@ -41,7 +41,8 @@ function harvApply(cities, prod, own, dist) {         // the hands spread over t
     const got = HARVL ? HARVL.get(c.id) : null; let L = 0, parts = null;
     if (got) { L = got.units; parts = got.parts; }
     else { let e = 1; for (let it = 0; it < 3; it++) { const r = harvEst(c, rent0 * e, made); L = r.units; parts = r.parts; e = harvE(L / hexes / ref, 'grain'); } }   // the ground's money rises with the yield it counts: three rounds settle it
-    const d = L / hexes / ref, eff = {}; for (const cat of ERAW) eff[cat] = harvE(d, cat);
+    // v0.34.0: the grown, the children at harvest, the levy, the serfs (29zzk)
+    const d = L * (c.lx ? c.lx.fld : 1) / hexes / ref, eff = {}; for (const cat of ERAW) eff[cat] = harvE(d, cat);
     c.harv = { L, parts, hexes, d, eff, est: !got };
     for (const [id, v] of P) { const f = eff[catOf(id)]; if (f != null && f !== 1) P.set(id, v * f); }
   });
@@ -50,7 +51,7 @@ function harvCount(E) {                               // after the year: the han
   const rows = ecoIncome(ecoGdp()), unit = ECO.unit, pp = TU('effPoor'), sl = TU('effSlave'), out = new Map(); if (!(unit > 0)) return;
   rows.forEach(r => {
     if (!r.cls || !r.clsLand) return; const C = r.cls, Ld = r.clsLand;
-    const parts = { mid: C.mid.n * Ld.mid / unit, low: C.low.n * Ld.low / unit, poor: C.poor.n * pp / unit, slave: (C.slave ? C.slave.n : 0) * (r.rentSh == null ? 1 : r.rentSh) * sl / unit };
+    const parts = { mid: C.mid.n * Ld.mid / unit, low: C.low.n * Ld.low / unit, poor: C.poor.n * pp / unit, slave: (C.slave ? C.slave.n : 0) * (r.rentSh == null ? 1 : r.rentSh) * sl * (r.c.lx ? r.c.lx.sw : 1) / unit };
     out.set(r.c.id, { units: parts.mid + parts.low + parts.poor + parts.slave, parts });
   });
   E.harvN = out;

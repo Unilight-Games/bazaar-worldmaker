@@ -175,13 +175,14 @@ function dynYear(rows) {
     const pl = D && D.pl && D.pl[id] || null, un0 = D && D.un ? D.un[id] || 0 : 0, pm = D && D.pm && D.pm[id] || 1, stay = Math.min(1, pm / 0.6);   // a town grown past its old size is crowded; the last few in a dying one are those who can live there
     // births and deaths (1)
     const f = clamp((life - 35) / 55, 0, 1);
-    const birth = TU('dynBirth') * (1 - 0.45 * f) * (has('bigfamily') ? 1.2 : 1) * (has('smallfam') ? 0.8 : 1) * (has('midwife') ? 1.04 : 1) * (has('deathcult') ? 0.9 : 1) * (0.8 + 0.2 * Math.min(1, fr)) * (1 - 0.3 * fam) * (pl ? 0.85 : 1) / (1 + 0.4 * Math.max(0, pm - 1));
+    const birth = TU('dynBirth') * (1 - 0.45 * f) * (has('bigfamily') ? 1.2 : 1) * (has('smallfam') ? 0.8 : 1) * (has('midwife') ? 1.04 : 1) * (has('deathcult') ? 0.9 : 1) * (0.8 + 0.2 * Math.min(1, fr)) * (1 - 0.3 * fam) * (pl ? 0.85 : 1) / (1 + 0.4 * Math.max(0, pm - 1)) * (r.s && HOOK.on('eraBirth') ? eraOf(r.s).birth : 1);
     let viol = 0; for (const t of tr) viol += DVIOL[t] || 0;
     const dParts = [['อายุขัยราว ' + life + ' ปี', TU('dynDeath') / life]];
     if (fam > 0.01) dParts.push([has('cannibal') ? 'ความอดอยาก (กินคนตายจึงรอดมากขึ้น)' : 'ความอดอยาก', 0.04 * fam * stay * (has('cannibal') ? 0.5 : 1)]);
     if (pl) dParts.push(['โรคระบาด', pl.s * (1 - hs / 200)]);
     if (viol) dParts.push(['การฆ่าและพิธีกรรม', viol]);
     if (pm > 1.05) dParts.push(['คนแน่นกว่าที่เคย', 0.012 * (pm - 1)]);
+    if (ec.lx) for (const [t, v] of ec.lx.die) dParts.push([tf('งานหนัก: @1', t), v]);   // v0.34.0: long hours, convicts, slaves in the fields (29zzk)
     if (un0 >= 75) dParts.push(['การปราบการลุกฮือ', 0.008]);
     const EVX = typeof evAt === 'function' ? evAt(id, r.s) : null; if (EVX) for (const [e, f] of EVX.list) { const d0 = (EVK[e.k][1].death || 0) * f; if (d0) dParts.push([evLabel(e, f), d0]); }
     if (r.raid) dParts.push(['การปล้นสะดม', 0.02 * r.raid.share]);
@@ -203,6 +204,7 @@ function dynYear(rows) {
     if (D && D.rv && D.rv[id] > 0) uadd('ลุกฮือมาแล้ว ' + D.rv[id] + ' ปี', 8);
     if (EVX) for (const [e, f] of EVX.list) { const v0 = (EVK[e.k][1].unrest || 0) * f; if (v0) uadd(evLabel(e, f), v0); }
     for (const [t, v] of [['bloodfeud', 5], ['berserk', 3], ['headhunt', 2], ['flowerwar', 2], ['grimlaw', -12]]) if (has(t)) uadd((CULT[t] || RELT[t]).name, v);
+    if (ec.lx) for (const [t, v, vf] of ec.lx.un) uadd(t, v + (fam > 0.01 ? vf * Math.min(1, fam / 0.3) : 0));   // v0.34.0 (29zzk)
     u = clamp(u, 0, 100);
     // safety (9)
     const F = s && s.sys !== 'anar' && typeof fiscOf === 'function' ? fiscOf(s) : null, pol = F ? 30 * ((F.bud.mil || 0) + (F.bud.adm || 0)) / 2 : 0;
@@ -220,7 +222,9 @@ function dynYear(rows) {
     ladd('ชนชั้นกลาง', 55 * midSh); ladd('ชนชั้นสูง', 40 * hiSh); ladd('ตำราที่หาได้', 15 * Math.min(1, have('books'))); ladd('กระดาษและหมึก', 5 * Math.min(1, have('paper')));
     for (const [t, v] of [['scholarly', 8], ['literate', 12], ['monastic', 6], ['story', 2], ['poet', 2], ['mission', 3], ['priestly', 3], ['witchhunt', -8]]) if (has(t)) ladd((CULT[t] || RELT[t]).name, v);
     for (const [t, v] of [['literacy', 10], ['library', 6], ['censor', -4]]) if (gtr.includes(t)) ladd(GTR[t][0], v);
+    if (s && HOOK.on('eraLit')) ladd(tf('การศึกษาของ@1', eraOf(s).n), eraOf(s).lit);   // v0.33.0 (29zzi)
     if (c.kind === 'monastery') ladd('วัดและอาราม', 15); ladd('เมืองใหญ่มีโรงเรียน', 3 * clamp(Math.log2(Math.max(1, ec.people) / 5000), 0, 3)); if (kn) ladd('ความรู้สะสมของรัฐ', 0.1 * kn);
+    if (ec.lx && ec.lx.Q > 0.002) ladd('ผู้ใหญ่ที่ไม่ได้เรียนตอนเด็ก', -TU('labLit') * ec.lx.Q * Math.max(0, lit - 3));   // v0.34.0: children kept from school (29zzk)
     lit = clamp(lit, 0, 100);
     // plague (4): this year's chance
     const law = H && H.law || 'none', pr = clamp([0.004, 0.015, 0.04][H ? H.plague : 1] * (1 + 0.25 * Math.max(0, Math.log2(Math.max(1, ec.people) / 5000))) * (law === 'strict' ? 0.5 : law === 'basic' ? 0.8 : 1) * (has('flagellant') ? 1.3 : 1) * (has('keepdead') ? 1.3 : 1) * (1 + 0.5 * Math.min(1, (ec.through || 0) / top)) * TU('dynPlague'), 0, 0.5);

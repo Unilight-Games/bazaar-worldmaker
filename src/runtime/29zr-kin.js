@@ -21,7 +21,7 @@ const KHOME = { land: ['อยู่บนดินทั่วไป', ''], und
 const KDIET = { all: ['กินทุกอย่าง', 1, 1], plant: ['กินพืชเป็นหลัก', 1.35, 0.25], meat: ['กินเนื้อเป็นหลัก', 0.3, 1.7], folk: ['กินคนเผ่าอื่น', 0.6, 1.2] };
 const KWORK = {
   farm: ['ทำนาทำไร่', ['grain', 'herbs']], herd: ['เลี้ยงสัตว์ ล่าสัตว์ และประมง', ['protein', 'livestock', 'cloth']], wood: ['ป่าไม้', ['timber', 'fuel']],
-  mine: ['ขุดแร่และสกัดหิน', ['stone', 'ore', 'rare', 'mana', 'salt']], smith: ['ช่างโลหะ', ['tools', 'arms', 'tech', 'jewelry']],
+  mine: ['ขุดแร่และสกัดหิน', ['stone', 'ore', 'coal', 'rare', 'mana', 'salt']], smith: ['ช่างโลหะ', ['tools', 'arms', 'tech', 'jewelry']],
   craft: ['งานฝีมือ', ['textile', 'clothing', 'leather', 'furniture', 'pottery', 'carpet', 'perfume', 'soap']], food: ['แปรรูปอาหาร', ['food', 'drink', 'oil', 'sugar', 'feed', 'fert']],
   build: ['ก่อสร้างและต่อเรือ', ['build', 'ships']], learn: ['ความรู้และการแพทย์', ['books', 'paper', 'medicine']],
 };

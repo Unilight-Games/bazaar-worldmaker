@@ -8,12 +8,16 @@ module.exports = async function open(opts = {}) {
   if (opts.testmap) {
     // v0.29.0 (the owner, 30 Nov 2026): new tests run on the system test map, made for this, and not on Gresland
     await p.waitForSelector('#newBtn', { timeout: 60000 });
-    const file = require('fs').readFileSync(process.env.TESTMAP || require('path').join(__dirname, 'shots/testmap.mapmaker.json'), 'utf8');
+    // v0.33.0: two system test maps: 'harsh' (the first, cold and short of food and fuel) and 'mild' (temperate and fed);
+    // TESTMAP_KIND runs a whole test on the other one
+    const kind = process.env.TESTMAP_KIND || (opts.testmap === 'mild' ? 'mild' : 'harsh');
+    const file = require('fs').readFileSync(process.env.TESTMAP || require('path').join(__dirname, kind === 'mild' ? 'shots/mildmap.mapmaker.json' : 'shots/testmap.mapmaker.json'), 'utf8');
     await p.evaluate(async f => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; const m = await MME.store.importMap(JSON.parse(f), false); await MME.shell.openMap(m.id); }, file);
   } else if (opts.random) {
     await p.waitForSelector('#newBtn'); await p.evaluate(() => { const v = document.getElementById('brVeil'); if (v) v.hidden = true; });
     await p.click('#newBtn'); await p.waitForTimeout(400);
     await p.evaluate(o => { const r = document.getElementById('nmSize-' + (o.size || 's')); if (r) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+      if (o.climate) { const b = document.querySelector('#nmClimate button[data-v="' + o.climate + '"]'); if (b) b.click(); }
       const s = document.getElementById('nmSeed'); s.value = o.seed || 12; s.dispatchEvent(new Event('input')); document.getElementById('nmTitle').value = o.title || 'ทดสอบ';
       for (const [k, v] of [['nmLand', o.land], ['nmKm', o.km]]) { const e = document.getElementById(k); if (e && v != null) { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); } } }, opts);
     await p.waitForTimeout(500); await p.evaluate(() => document.getElementById('nmCreate').click());

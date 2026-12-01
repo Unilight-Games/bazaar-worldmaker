@@ -65,7 +65,7 @@ function popYear(ka, Lh, b0, ext, ctx) {
   for (const [r, [a, w, o]] of Object.entries(ka)) {
     const R = popRates(popRace(r), Lh, b0), eC = ext * POPW[0] / norm, eA = ext * POPW[1] / norm, eO = ext * POPW[2] / norm;
     const over = ctx ? Math.max(0, ctx.pm * (ctx.q[r] || 1) - 1) : 0, ec = 0.012 * over;
-    const born = w * R.phi / (1 + 0.4 * over), dc = Math.min(0.9 * a, a * (R.qc + eC + ec)), da = Math.min(0.9 * w, w * (R.qa + eA + ec)), dO = Math.min(0.9 * o, o * (R.qo + eO + ec));
+    const born = w * R.phi / (1 + 0.4 * over), dc = Math.min(0.9 * a, a * (R.qc * (ctx && ctx.km || 1) + eC + ec)), da = Math.min(0.9 * w, w * (R.qa + eA + ec)), dO = Math.min(0.9 * o, o * (R.qo + eO + ec));
     const up = a / R.Yc, old = isFinite(R.Ya) ? w / R.Ya : 0;
     out[r] = [Math.max(0, a + born - up - dc), Math.max(0, w + up - old - da), Math.max(0, o + old - dO)];
     info[r] = { born, dc, da, dO, a, w, o, L: R.L, hold: ctx ? 1 / Math.max(0.2, ctx.q[r] || 1) : 1, over };

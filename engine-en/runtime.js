@@ -4,6 +4,12 @@ const MME = window.MME = window.MME || {};
 MME.startMap = function (BASE, ENV) {
 const MAP_IMG = BASE.img || '', G = BASE.G, D = BASE.D, BLANK = !!BASE.blank;
 let __dead = false; const __offs = [];
+// v0.33.0: the modifiers that change a year's numbers, by name. Each asks HOOK.on(name) before it acts, so a test can switch
+// one off to see that it changes something (a modifier that changes nothing is dead), and can see which ran at all.
+// v0.33.0: a sentence with its numbers in slots @1, @2...: the English build puts the whole sentence into English, slots and
+// all, so English can order its words its own way (a sentence cut round each number cannot)
+const tf = (s, ...a) => String(s).replace(/@(\d)/g, (m, i) => a[i - 1] != null ? a[i - 1] : m);
+const HOOK = { off: new Set(), hit: new Set(), on(n) { if (this.off.has(n)) return false; this.hit.add(n); return true; } };
 const setTimeout = (f, ms) => window.setTimeout(() => { if (!__dead) f(); }, ms);
 const requestAnimationFrame = f => window.requestAnimationFrame(t => { if (!__dead) f(t); });
 const __on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); __offs.push(() => t.removeEventListener(ev, fn, o)); };
@@ -712,6 +718,7 @@ const ECAT = {   // name, colour, value of a load, bulk (what a load pays per un
   herbs: { name: "Mushrooms, herbs and spices", col: '#93c46e', v: 4, bulk: 0.3 },
   timber: { name: "Timber", col: '#a37b4c', v: 1.1, bulk: 1.4 },
   fuel: { name: "Fuel and resin", col: '#8a735c', v: 1, bulk: 1.2 },
+  coal: { name: "Coal", col: '#4f4945', v: 1.2, bulk: 1.3 },   // v0.33.0: its own market, for the works of a later age (29zzi)
   stone: { name: "Stone and clay", col: '#b9ae9a', v: 0.7, bulk: 1.6 },
   ore: { name: "Ore", col: '#9a9aa6', v: 1.4, bulk: 1.3 },
   cloth: { name: "Fibre, hide and rope", col: '#c9a0d0', v: 3, bulk: 0.45 },
@@ -761,7 +768,7 @@ const EREACH = new Proxy([], { get: (t, k) => { const i = +k; return Number.isIn
 const EIND = [1, 0.8, 0.4, 0.35, 0.1];             // workshops per head
 const ENEED = {                                    // loads a head needs a year, capital, city, town, fort, village
   grain: [1, 1, 1, 1, 1], protein: [0.5, 0.45, 0.4, 0.5, 0.35], salt: [0.09, 0.08, 0.08, 0.08, 0.07], herbs: [0.08, 0.06, 0.04, 0.03, 0.02],
-  timber: [0.3, 0.25, 0.2, 0.25, 0.15], fuel: [0.25, 0.2, 0.18, 0.2, 0.15], stone: [0.2, 0.15, 0.08, 0.2, 0.04], ore: [0, 0, 0, 0, 0],
+  timber: [0.3, 0.25, 0.2, 0.25, 0.15], fuel: [0.25, 0.2, 0.18, 0.2, 0.15], coal: [0, 0, 0, 0, 0], stone: [0.2, 0.15, 0.08, 0.2, 0.04], ore: [0, 0, 0, 0, 0],
   cloth: [0.18, 0.15, 0.12, 0.12, 0.08], mana: [0.16, 0.1, 0.04, 0.08, 0.01], rare: [0.05, 0.03, 0.01, 0.01, 0], luxury: [0.14, 0.08, 0.03, 0.02, 0.01],
   tools: [0.1, 0.1, 0.1, 0.08, 0.1], arms: [0.12, 0.08, 0.03, 0.35, 0.01], tech: [0.06, 0.04, 0.01, 0.04, 0], ships: [0.04, 0.03, 0.015, 0.01, 0.01],
   books: [0.03, 0.02, 0.005, 0.004, 0], labor: [0, 0, 0, 0, 0],
@@ -1073,7 +1080,7 @@ const EARTH_RULES = [
   ['cotton', "Cotton", 'cloth', [['r', 0.06], ['v', 0.012, 'f']]],
   ['hides', "Hides", 'cloth', [['ghepvs', 0.012], ['x', 0.018]]],
   ['cashmere', "Cashmere", 'cloth', [['x', 0.006, 'm2'], ['M', 0.003]]],
-  ['coal', "Coal", 'fuel', [[LANDNM, 0.03, 'm1'], ['M', 0.012], ['mw', 0.01]], 1],
+  ['coal', "Coal", 'coal', [[LANDNM, 0.03, 'm1'], ['M', 0.012], ['mw', 0.01]], 1],
   ['oil', "Crude oil", 'mana', [['dy', 0.012], ['c', 0.004]], 1],
   ['whaleoil', "Whale oil and sea tallow", 'fuel', [['Si', 0.01]]],
   ['silver', "Silver ore", 'rare', [['M', 0.012]], 1],
@@ -1149,7 +1156,7 @@ const EGOODS = (BLANK ? EARTH_RULES.map(([id, name, cat, terms, far]) => [id, na
   ['horses', "Warhorses and packhorses", 'livestock', H => 0.006 * SB(H, 'gs') + 0.014 * SB(H, 'x'), 'claude'],
   ['oxen', "Draught oxen and buffalo", 'livestock', H => 0.004 * SB(H, 'gvpr'), 'claude'],
   ['mules', "Mules and donkeys", 'livestock', H => 0.002 * SB(H, 'ycM'), 'claude'],
-  ['coal', "Coal", 'fuel', H => 0.012 * SB(H, 'M'), 'claude', 1],
+  ['coal', "Coal", 'coal', H => 0.012 * SB(H, 'M'), 'claude', 1],
   ['whaleoil', "Whale oil", 'fuel', H => 0.004 * H.sea, 'claude'],
   ['tea', "Tea", 'herbs', H => 0.004 * H.foot, 'claude'],
   ['wine', "Grapes, wine and olives", 'luxury', H => 0.0015 * SB(H, 'scy'), 'claude'],
@@ -1292,6 +1299,13 @@ const NAVW = 2.2;
 // times a ship's river: small loads, slow going. Both numbers are Claude's.
 const NAVBIG = 3.3, ESMALL = 3.5;
 const WATR = new Uint8Array(N), NAVR = new Uint8Array(N), RIVM = new Uint8Array(N), PORTZ = new Uint8Array(N);
+// v0.33.0: which way a river flows, for each link of it: RIVD[u] bit k set when going from u to its k-th neighbour is downstream
+const RIVD = new Uint8Array(N);
+// v0.33.0 (the owner, 1 Dec 2026): what each way costs, as multipliers of the base costs below, for one map (29zzj sets them
+// from ECO.haul): the sea and the lakes, the great rivers, the small boats' rivers, going upriver, a quay, a bank, the railway,
+// the roads, and open land
+const HAUL0 = { sea: 1, river: 1, small: 1, up: 1, quay: 1, bank: 1, rail: 1, road: 1, land: 1, dens: 1, back: 1 };   // dens, back: the discounts of a busy line and of the return way (29zzj)
+let HAULM = { ...HAUL0 };
 const ICEF = new Float32Array(N), ICEX = new Float32Array(N).fill(1);   // v0.28.1: the share of the year a hex lies frozen, and what that does to a boat's step (29zze)
 const NPX = new Float32Array(N), NPY = new Float32Array(N), NPC = new Uint16Array(N);
 function eLink(u, v) { const k = nbIndex(u, v); if (k < 0) return; RIVM[u] |= 1 << k; RIVM[v] |= 1 << REVK[k]; }
@@ -1328,6 +1342,18 @@ function eWaterways() {
     eRiverRun(xs, ys, runs, r.kind === 'big' || r.kind === 'canal' ? 2 : 1);
   }
   for (let i = 0; i < N; i++) if (NPC[i]) { NPX[i] /= NPC[i]; NPY[i] /= NPC[i]; } else { NPX[i] = CX[i]; NPY[i] = CY[i]; }
+  // which way each stretch flows (v0.33.0): the end beside the sea or a lake is its mouth; failing that, the end beside another
+  // navigable river (a tributary joins its main stream); failing both, the stretch flows as it was drawn, source first
+  RIVD.fill(0);
+  const wetBy = h => { for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && WATR[v]) return true; } return false; };
+  const navBy = (h, own) => { for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && NAVR[v] && !own.has(v)) return true; } return false; };
+  for (const r of runs) {
+    const own = new Set(r.hs), a = r.hs[0], b = r.hs[r.hs.length - 1];
+    let fwd = true; if (r.hs.length > 1) { const wa = wetBy(a), wb = wetBy(b); if (wa !== wb) fwd = wb; else { const na = navBy(a, own), nb = navBy(b, own); if (na !== nb) fwd = nb; } }
+    const seq = fwd ? r.hs : r.hs.slice().reverse();
+    for (let i = 0; i + 1 < seq.length; i++) { const k = nbIndex(seq[i], seq[i + 1]); if (k >= 0) RIVD[seq[i]] |= 1 << k; }
+    r.mouth = seq[seq.length - 1];
+  }
   // a river that ends a step short of the sea, a lake or another river flows on into it: each end of a stretch is joined to the
   // nearest water or navigable river beside it, so a mouth reaches the sea and a tributary its main stream
   for (const r of runs) {
@@ -1339,7 +1365,7 @@ function eWaterways() {
         const v = NB[h * 6 + k]; if (v < 0 || own.has(v) || !(WATR[v] || NAVR[v])) continue;
         const d = Math.hypot((NAVR[v] ? NPX[v] : CX[v]) - p[0], (NAVR[v] ? NPY[v] : CY[v]) - p[1]); if (d < bd) { bd = d; best = v; }
       }
-      if (best >= 0 && bd <= 1.6 * DY) eLink(h, best);
+      if (best >= 0 && bd <= 1.6 * DY) { eLink(h, best); if (h === r.mouth) { const k = nbIndex(h, best); if (k >= 0) RIVD[h] |= 1 << k; } else { const k = nbIndex(best, h); if (k >= 0 && !WATR[best]) RIVD[best] |= 1 << k; } }
     }
   }
   // how far each water hex lies from the shore: boats keep to the coast, so their lanes gather along it
@@ -1404,12 +1430,15 @@ let RAIL_STEP = 0.3;                                  // one hex by rail, agains
 const CAR = { g: 2.4, s: 2.4, v: 2.4, x: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
 function caravanStep(u, k, v) {
   const x = EX[u * 6 + k];
-  if (RAILE.has(u * 6 + k)) return RAIL_STEP;     // a train: cheaper than the best road (v0.17.0)
-  if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95; }
-  const b = eff(v); let c = (b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3;
+  if (RAILE.has(u * 6 + k)) return RAIL_STEP * HAULM.rail;     // a train: cheaper than the best road (v0.17.0)
+  if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return (lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95) * HAULM.road; }
+  const b = eff(v); let c = ((b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3) * HAULM.land;
   return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) * (1 - Math.min(ICEF[u], ICEF[v])) + EDGEC[u * 6 + k];   // v0.28.1: a frozen river is crossed on the ice   // v0.23.0: a wall in the way
 }
-const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
+const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3;
+// how far the searches for lines reach, in cost (v0.33.0: set by the hex's real size, 29-economy, so a fine map reaches as far
+// in kilometres as a coarse one: 320 at Gresland's 34 km a hex, about 4,500 km over open grass)
+let EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
 // The price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
 const eShare = (buy, sell) => { const m = Math.min(buy, sell); if (m <= 1e-6) return buy > sell + 1e-6 ? 1.75 : sell > buy + 1e-6 ? 0.25 : 1; return 1 + 0.75 * Math.max(-1, Math.min(1, (buy - sell) / m)); };
@@ -1424,7 +1453,7 @@ const ECLASS = {
   norm: { name: "Ordinary goods", e: 1, eta: 0.5, lo: 0.3, hi: 3, why: "Price climbs up to 3 times; when dear, people buy less" },
   lux: { name: "Luxuries", e: 1.5, eta: 0.6, lo: 0.25, hi: 3, why: "Rare goods swing hard, up to 3 times, but when dear their buying falls the most" },
 };
-const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
+const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', coal: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
 const eCls = cat => ECLASS[ECAT[cat] && ECAT[cat].el] || ECLASS.norm;
 const eX = C => C.e / (1 + C.e * C.eta) * TU('priceSteep');
 function ePrice(cat, buy, sell) {               // the price of a class in a market, as a share of its base value
@@ -1438,7 +1467,8 @@ const EKAPPA = 0.078;   // a unit of travel cost, in base value per load of bulk
 const G2 = new Float32Array(N * 2), D2 = new Uint32Array(N * 2), S2 = new Uint32Array(N * 2);
 const HP2 = new Int32Array(N * 14), HF2 = new Float32Array(N * 14);
 let HN2 = 0, st2 = 0;
-function hpush2(id, f) { let i = HN2++; while (i > 0) { const p = (i - 1) >> 1; if (HF2[p] <= f) break; HP2[i] = HP2[p]; HF2[i] = HF2[p]; i = p; } HP2[i] = id; HF2[i] = f; }
+let HMAX2 = 0;   // v0.33.0: the most the heap held (the arrays hold N × 14; a write past them is lost without a word)
+function hpush2(id, f) { let i = HN2++; if (HN2 > HMAX2) HMAX2 = HN2; while (i > 0) { const p = (i - 1) >> 1; if (HF2[p] <= f) break; HP2[i] = HP2[p]; HF2[i] = HF2[p]; i = p; } HP2[i] = id; HF2[i] = f; }
 function hpop2() {
   const top = HP2[0], lid = HP2[--HN2], lf = HF2[HN2]; let i = 0;
   for (;;) { let c = 2 * i + 1; if (c >= HN2) break; if (c + 1 < HN2 && HF2[c + 1] < HF2[c]) c++; if (HF2[c] >= lf) break; HP2[i] = HP2[c]; HF2[i] = HF2[c]; i = c; }
@@ -1453,7 +1483,7 @@ function eNext(t, mode, near, f) {
   if ((t & 1) === 0) {                               // on land, with a caravan
     for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v < 0 || WATR[v] || (near && !near[v])) continue; f(v * 2, caravanStep(h, k, v)); }
     if (mode !== 'land') {
-      const q = PORTZ[h] ? EQUAY : EBANK;
+      const q = PORTZ[h] ? EQUAY * HAULM.quay : EBANK * HAULM.bank;
       if (NAVR[h]) f(h * 2 + 1, q);
       for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && LANEH[v]) f(v * 2 + 1, q); }   // boats wait on the lanes
     }
@@ -1461,11 +1491,14 @@ function eNext(t, mode, near, f) {
     const wet = WATR[h];
     for (let k = 0; k < 6; k++) {
       const v = NB[h * 6 + k]; if (v < 0) continue;
-      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v]);
-      else if (RIVM[h] >> k & 1) f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL : 1) * ICEX[v]);   // v0.18.5: small boats only
+      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v] * HAULM.sea);
+      else if (RIVM[h] >> k & 1) {
+        const up = (RIVD[h] >> k & 1) ? 1 : (RIVD[v] >> REVK[k] & 1) ? HAULM.up : 1;   // v0.33.0: against the current, when the river's way is known
+        f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * HAULM.river * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL * HAULM.small : 1) * ICEX[v] * up);   // v0.18.5: small boats only
+      }
     }
-    if (!wet) f(h * 2, PORTZ[h] ? EQUAY : EBANK);
-    else for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && !WATR[v]) f(v * 2, PORTZ[v] ? EQUAY : EBANK); }
+    if (!wet) f(h * 2, PORTZ[h] ? EQUAY * HAULM.quay : EBANK * HAULM.bank);
+    else for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && !WATR[v]) f(v * 2, PORTZ[v] ? EQUAY * HAULM.quay : EBANK * HAULM.bank); }
   }
 }
 // what one step from a state to the next costs, and what a whole way costs
@@ -1473,9 +1506,9 @@ function eStep(a, b) { let c = Infinity; eNext(a, 'auto', null, (t, x) => { if (
 function ePathCost(st) { const z0 = AVOIDZ; AVOIDZ = null; try { return ePathCost0(st); } finally { AVOIDZ = z0; } }
 function ePathCost0(st) { let c = 0; for (let i = 0; i + 1 < st.length; i++) c += eStep(st[i], st[i + 1]); return c; }
 // the cheapest way from one city to every hex, on land (state 2h) or afloat (2h+1); prev, when given, keeps the way back
-function eSearch(src, prev) {
-  const s = ++st2; HN2 = 0; let g = 0, from = -1;
-  const go = (t, c) => { const x = g + c; if (x > EMAX) return; if (S2[t] !== s || x < G2[t]) { S2[t] = s; G2[t] = x; if (prev) prev[t] = from; hpush2(t, x); } };
+function eSearch(src, prev, lim) {
+  const s = ++st2, cap = lim || EMAX; HN2 = 0; let g = 0, from = -1;
+  const go = (t, c) => { const x = g + c; if (x > cap) return; if (S2[t] !== s || x < G2[t]) { S2[t] = s; G2[t] = x; if (prev) prev[t] = from; hpush2(t, x); } };
   S2[src * 2] = s; G2[src * 2] = 0; if (prev) prev[src * 2] = -1; hpush2(src * 2, 0);
   while (HN2) { const t = hpop2(); if (D2[t] === s) continue; D2[t] = s; g = G2[t]; from = t; eNext(t, 'auto', null, go); }
   return s;
@@ -1537,6 +1570,7 @@ const hubRank = c => ED.hubs.has(c.id) ? ED.hubs.get(c.id) : autoRank(c);
 const linkKey = (a, b) => 'a:' + [a, b].sort().join('~');
 const plainLink = L => ({ id: L.id, a: L.a, b: L.b, mode: LMODE[L.mode] ? L.mode : 'auto', via: (L.via || []).map(p => [r1(p[0]), r1(p[1])]) });
 const EATT = new Uint8Array(N * 2), EATTK = 0.7;   // the states the lines laid so far run through
+const LOCAL_KM = 300, LOCAL_N = 2;                 // v0.33.0: how far a community's local tracks reach, and to how many neighbours (Claude's numbers)
 const eWalk = (prev, t) => { const out = []; let g = 0; while (t >= 0 && g++ < N * 2) { out.push(t); t = prev[t]; } return out.reverse(); };
 // the cheapest way from one state to another for one kind of line: by land only, by water (land only near its own cities), or both
 const EPV = new Int32Array(N * 2);
@@ -1602,10 +1636,17 @@ function eGeo(states, A, B) {                      // the drawn line: runs afloa
 function eLinkOf(L, cities, ia, ib, r) {
   const A = cities[ia], B = cities[ib];
   Object.assign(L, { ia, ib, states: r ? r.states : null, legs: r ? r.legs || [0] : [0], cost: r ? Math.max(0.05, r.cost) : Infinity, fail: !r,
-    vol: 0, fwd: 0, back: 0, goods: new Map(), cats: new Map(), cdir: new Map(), wet: 0, dry: 0, road: 0, rail: 0 });
+    vol: 0, fwd: 0, back: 0, goods: new Map(), cats: new Map(), cdir: new Map(), wet: 0, dry: 0, road: 0, rail: 0, riv: 0, small: 0 });
+  // v0.33.0: what the way costs each way, by kind: afloat (w), by rail (r), over land (l), and at a quay or bank (q). Upriver
+  // costs more than down (29zzj), so the two ways can differ; the age's carriage falls on each kind apart (29zzi)
+  L.cF = { w: 0, r: 0, l: 0, q: 0 }; L.cB = { w: 0, r: 0, l: 0, q: 0 };
   if (r) for (let i = 0; i < r.states.length - 1; i++) {
-    const a = r.states[i], b = r.states[i + 1]; if ((a & 1) !== (b & 1)) continue;
-    if (a & 1) L.wet++; else { L.dry++; const k = nbIndex(a >> 1, b >> 1); if (k >= 0 && RAILE.has((a >> 1) * 6 + k)) L.rail++; else if (k >= 0 && RDE.has((a >> 1) * 6 + k)) L.road++; }
+    const a = r.states[i], b = r.states[i + 1], k = (a & 1) === (b & 1) && !(a & 1) ? nbIndex(a >> 1, b >> 1) : -1;
+    const m = (a & 1) !== (b & 1) ? 'q' : (a & 1) ? 'w' : k >= 0 && RAILE.has((a >> 1) * 6 + k) ? 'r' : 'l';
+    const f = eStep(a, b), g = eStep(b, a); if (isFinite(f)) L.cF[m] += f; if (isFinite(g)) L.cB[m] += g; else if (isFinite(f)) L.cB[m] += f;
+    if ((a & 1) !== (b & 1)) continue;
+    if (a & 1) { L.wet++; if (!(WATR[a >> 1] && WATR[b >> 1])) { L.riv++; if (NAVR[a >> 1] === 1 || NAVR[b >> 1] === 1) L.small++; } }
+    else { L.dry++; if (m === 'r') L.rail++; else if (k >= 0 && RDE.has((a >> 1) * 6 + k)) L.road++; }
   }
   L.geo = r ? eGeo(r.states, A, B) : null;
   return L;
@@ -1680,12 +1721,56 @@ function eNetwork(cities) {
       lay(id, p, k, 'branch', st[0] === cities[p].h * 2 ? { states: st, cost: ePathCost(st), legs: [0] } : null);
     }
   }
+  // v0.33.0 (the owner: Claude's fix 1 of the logistics audit): each community also trades with its nearest neighbours by local
+  // tracks, the two nearest it has no line to within LOCAL_KM, so two villages side by side under different centres no longer
+  // send their goods up through both. A local line costs what its way costs; it does not draw the main lines to it.
+  if (HOOK.on('localLinks')) {
+    const lim = LOCAL_KM / (ECOX.km * 34) * 2.4, pv = new Int32Array(N * 2), have = new Set(out.map(L => linkKey(L.a, L.b))), byH = new Map();
+    cities.forEach((c, k) => { if (!byH.has(c.h)) byH.set(c.h, k); });
+    for (const [id, o] of ED.tlinks) have.add(linkKey(o.a, o.b));
+    cities.forEach((c, k) => {
+      const s = eSearch(c.h, pv, lim), near = [];
+      cities.forEach((d, j) => { if (j === k || d.h === c.h) return; const t = d.h * 2; if (S2[t] === s) near.push([G2[t], j]); });
+      near.sort((x, y) => x[0] - y[0]); let n = 0;
+      for (const [, j] of near) {
+        if (n >= LOCAL_N) break; const key = linkKey(c.id, cities[j].id); if (have.has(key)) { n++; continue; }
+        const id = want(k, j, 'local'); have.add(key); n++; if (!id) continue;
+        const st = eWalk(pv, cities[j].h * 2); if (st[0] !== c.h * 2) continue;
+        out.push(eLinkOf({ id, a: c.id, b: cities[j].id, mode: 'auto', via: [], tier: 'local', auto: true, own: false }, cities, k, j, { states: st, cost: ePathCost(st), legs: [0] }));
+      }
+    });
+  }
   // the user's own lines, and the page's lines the user bent or changed
   for (const [id, o] of ED.tlinks) {
     const ia = idx.get(o.a), ib = idx.get(o.b); if (ia == null || ib == null || ia === ib || ED.tlhid.has(id)) continue;
     const auto = id.startsWith('a:'), tier = !auto ? 'user' : tiers.get(id) || (cities[ia].rank >= 2 && cities[ib].rank >= 2 ? 'main' : 'branch');
     const r = eRoute(o, cities[ia], cities[ib], EATT);
     out.push(eLinkOf({ ...plainLink(o), tier, auto, own: true }, cities, ia, ib, r)); if (r) mark(r.states);
+  }
+  // v0.33.0, the owner's request of 1 Dec 2026 (a line that passes a town lets the town trade on it): a town that a line runs
+  // through, with no line of its own to either end, gets a stop: the stretch from each end to the town, laid along the line's
+  // own way, so the town loads and unloads where the line already goes. A town with a line to an end trades along it already.
+  if (HOOK.on('passStops')) {
+    const byH = new Map(), have = new Set(out.filter(L => !L.fail).map(L => linkKey(L.a, L.b))), add = [];
+    cities.forEach((c, k) => { if (!byH.has(c.h)) byH.set(c.h, k); });
+    for (const L of out) {
+      if (L.fail || !L.states || L.tier === 'stop') continue;
+      const st = L.states, seen = new Set();
+      for (let j = 1; j < st.length - 1; j++) {
+        const k = byH.get(st[j] >> 1); if (k == null || k === L.ia || k === L.ib || seen.has(k)) continue;
+        seen.add(k); const c = cities[k];
+        if (have.has(linkKey(c.id, L.a)) || have.has(linkKey(c.id, L.b))) continue;
+        const land = c.h * 2, sa = st.slice(0, j + 1), sb = st.slice(j);
+        if (sa[sa.length - 1] !== land) sa.push(land); if (sb[0] !== land) sb.unshift(land);
+        const ca = ePathCost(sa), cb = ePathCost(sb); if (!isFinite(ca) || !isFinite(cb)) continue;
+        for (const [ia, ib, sx, cx] of [[L.ia, k, sa, ca], [k, L.ib, sb, cb]]) {
+          const key = linkKey(cities[ia].id, cities[ib].id); if (have.has(key)) continue; have.add(key);
+          const id = want(ia, ib, 'stop'); if (!id) continue;
+          add.push(eLinkOf({ id, a: cities[ia].id, b: cities[ib].id, mode: 'auto', via: [], tier: 'stop', auto: true, own: false, on: L.id }, cities, ia, ib, { states: sx, cost: Math.max(0.05, cx), legs: [0] }));
+        }
+      }
+    }
+    out.push(...add);
   }
   return out;
 }
@@ -1774,16 +1859,20 @@ function econCompute() {
   });
   featProd(cities, prod, own, dist);                // what the features of the ground bring in (v0.16.0)
   harvApply(cities, prod, own, dist);                     // how many hands work each hex: the yield of a hex rises and falls with them (v0.15.0)
+  eraDig(cities, prod);   // v0.33.0: what the state's age digs up (29zzi)
   socRich(cities, prod); mark('prod');                            // how the city's money falls between its classes, and what its country brings up: what its people will want
   // what each city needs, before its workshops
   const need = cities.map(c => {
     const m = {}; for (const cat of ECATS) m[cat] = ENEED[cat][c.ki] * c.pop * socNeed(c, cat) + armyNeed(c, cat); if (!c.port) m.ships = 0;
-    m.fuel *= c.cm.fuel * (typeof fuelMul === 'function' ? fuelMul(c) : 1);   // v0.29.0: each people's way with the cold, and the warmth of the ground (29zzf) m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools;   // what the climate asks of the city
+    // v0.29.0: each people's way with the cold, and the warmth of the ground (29zzf); v0.33.0: what the state's age burns (29zzi)
+    m.fuel *= c.cm.fuel * (HOOK.on('fuelMul') ? fuelMul(c) : 1) * (HOOK.on('eraFuel') ? eraC(c).fuel : 1);
+    if (HOOK.on('climNeed')) { m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools; }   // what the climate asks of the city
+    if (HOOK.on('eraWant')) eraWant(c, m); if (HOOK.on('eraHeat')) eraHeat(c, m); else c.hCoal = 0;   // v0.33.0: a later age asks more of the workshops, and heats with coal
     return m;
   });
   // the workshops' plan: what each could make at full supply, and what that takes
   const plan = cities.map((c, k) => {
-    const H = Hs[k], cn = ECANON[c.id] || {}, z = c.zone, ind = c.pop * EIND[c.ki] * c.fx.ind, p = {};
+    const H = Hs[k], cn = ECANON[c.id] || {}, z = c.zone, ind = c.pop * EIND[c.ki] * c.fx.ind * (HOOK.on('eraInd') ? eraInd(c) : 1), p = {};
     const ore = (prod[k].get('iron') || 0) + (prod[k].get('copper') || 0);
     const spec = {
       tools: 0.6 + (ore > 0.4 ? 0.8 : 0),
@@ -1801,6 +1890,8 @@ function econCompute() {
     const sm = c.spec && typeof SPEC !== 'undefined' && SPEC[c.spec] ? SPEC[c.spec][5] : '';   // v0.21.0: a workshop village (29z)
     for (const m of EMADEC) { const v = ind * EWORK[m].base * (spec[m] != null ? spec[m] : 1) * (cn[m] || 1) * orgProd(c, m) * socMake(c, m) * (m === sm ? SPEC_MADE * [1, 1, 1.4, 2, 3.2][c.ki] : 1); if (v > 0.01) p[m] = v; }   // a village that lives by one craft works at it like a town
     for (const m in p) for (const [cat, q] of Object.entries(EWORK[m].in)) need[k][cat] += p[m] * q;
+    if (HOOK.on('eraHeat')) eraWorkFuel(c, p, need[k]); else c.wCoal = 0;   // v0.33.0: part of the forges' fuel bought as coal
+    if (HOOK.on('eraWork')) eraWorkNeed(c, p, need[k]); else c.eNeed = 0; if (HOOK.on('heatPipe')) heatPipe(c, p, need[k]); else c.pipe = 0;   // v0.33.0: the power the state's works burn, and the heat its pipes bring home (29zzi)
     return p;
   });
   landYield(cities, prod, need, LP); mark('plan');                // what the city's own fields, felled woods and mines bring in (v0.14.2)
@@ -1810,17 +1901,23 @@ function econCompute() {
   // to be sorted and sent on, and pays the quay both ways, as it does wherever it changes between boat and caravan.
   const wetEnd = (L, atA) => { const st = L.states; if (!st) return false; for (let q = 1; q <= 2 && q < st.length; q++) if (st[atA ? q : st.length - 1 - q] & 1) return true; return false; };
   const adj = cities.map(() => []);
-  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const lc = ecoLinkCost(L, cities) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); adj[L.ia].push([L.ib, lc, li, wa, wb]); adj[L.ib].push([L.ia, lc, li, wb, wa]); });
+  // v0.33.0: each way of a line costs what it costs that way (upriver dearer), by kind under each end's age, and dearer as it fills (29zzj)
+  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const k = ecoLinkCost(L, cities) / Math.max(1e-9, L.cost) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); adj[L.ia].push([L.ib, k * linkDirCost(L, cities, 1), li, wa, wb]); adj[L.ib].push([L.ia, k * linkDirCost(L, cities, -1), li, wb, wa]); });
   const NT = [], NWAY = [];                         // NWAY[i][j]: the lines from i to j, each as [line, +1 from its first city or -1]
   for (let i = 0; i < n; i++) {                     // states: a city, reached by land (2k) or still afloat (2k + 1)
     const d = new Float64Array(2 * n).fill(Infinity), pv = new Int32Array(2 * n).fill(-1), pl = new Int32Array(2 * n).fill(-1), done = new Uint8Array(2 * n); d[2 * i] = 0;
+    // v0.33.0: the nearest state not yet settled comes off a heap (it was found by looking through all of them, which made the
+    // whole table grow with the cube of the number of towns)
+    const QH = [], qpush = (k, f) => { QH.push([f, k]); let j = QH.length - 1; while (j > 0) { const p = (j - 1) >> 1; if (QH[p][0] <= f) break; [QH[p], QH[j]] = [QH[j], QH[p]]; j = p; } };
+    const qpop = () => { const top = QH[0], last = QH.pop(); if (QH.length) { QH[0] = last; let j = 0; for (;;) { const a = 2 * j + 1, b = a + 1; let m = j; if (a < QH.length && QH[a][0] < QH[m][0]) m = a; if (b < QH.length && QH[b][0] < QH[m][0]) m = b; if (m === j) break; [QH[m], QH[j]] = [QH[j], QH[m]]; j = m; } } return top; };
+    qpush(2 * i, 0);
     for (;;) {
-      let u = -1, bd = Infinity; for (let k = 0; k < 2 * n; k++) if (!done[k] && d[k] < bd) { bd = d[k]; u = k; }
+      let u = -1; while (QH.length) { const [f, k] = qpop(); if (!done[k] && f === d[k]) { u = k; break; } }
       if (u < 0) break; done[u] = 1;
       const k = u >> 1, afloat = u & 1, through = afloat && k !== i && !cities[k].stop;
       for (const [v, c, li, wOut, wIn] of adj[k]) {
         const g = d[u] + (through && wOut ? Math.max(0.05, c - 2 * EQUAY) : c), t = 2 * v + (wIn ? 1 : 0);
-        if (g < d[t]) { d[t] = g; pv[t] = u; pl[t] = li; }
+        if (g < d[t]) { d[t] = g; pv[t] = u; pl[t] = li; qpush(t, g); }
       }
     }
     const row = new Float64Array(n), ways = [];
@@ -1841,7 +1938,7 @@ function econCompute() {
   const left = cities.map(() => new Map());         // what each city still has to sell, by good
   const P0 = cities.map(() => ({})), P1 = cities.map(() => ({}));   // prices before and after trade, as a share of the base value
   const MK = cities.map(() => ({})), PV = cities.map(() => ({}));   // PV: the worth of a city's own make of each class, by its goods (v0.23.0)                // each category's book in each city: [made, wanted, bought in, sold out]
-  let rounds = 0, phase = -1;
+  let rounds = 0, phase = -1; const capHit = [];   // v0.33.0: the classes whose market ran out of rounds before it cleared
   // v0.32.0 (the owner, 30 Nov 2026): a town buys only as far as it can pay (29zzh): MONEY is what each still has to spend, in
   // base value; the needful goods are bought first and the fine ones last
   const MONEY = typeof buyMoney === 'function' ? buyMoney(cities, prod, need, plan) : null;
@@ -1909,6 +2006,7 @@ function econCompute() {
       for (const ph of ecoPhases()) { phase = ph; hn = 0;      // who may trade with whom, in turn: a lord's due, then the realm, then the world
       for (let a = 0; a < ns; a++) for (let b = 0; b < nd; b++) { const m = earn(a, b); if (m > 0) hput(m, a, b, vS[a], vD[b]); }
       for (let round = 0; round < 4000; round++) {   // a guard only: a market of 180 cities clears in about 1300 rounds
+        if (round === 3999 && !capHit.includes(cat)) capHit.push(cat);
         let ta = -1, tb = -1, tm = 0;
         while (hn) {
           const m = Hm[0], a = Ha[0], b = Hb[0], cur = Hva[0] === vS[a] && Hvb[0] === vD[b];
@@ -1944,10 +2042,11 @@ function econCompute() {
   allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('trade');
   // the workshops run as far as their scarcest input allows
   cities.forEach((c, k) => {
+    const ef = HOOK.on('eraWork') ? eraWorkFill(c, need[k], got[k]) : 1, fam = fuelFamilyFill(c, need[k], got[k]);   // v0.33.0: and as far as their power reaches
     for (const m in plan[k]) {
-      let f = 0, q = 0; for (const [cat, x] of Object.entries(EWORK[m].in)) { f += x * (need[k][cat] > 0 ? Math.min(1, got[k][cat] / need[k][cat]) : 1); q += x; }
+      let f = 0, q = 0; for (const [cat, x] of Object.entries(EWORK[m].in)) { f += x * (cat === 'fuel' && ECAT.coal ? fam : need[k][cat] > 0 ? Math.min(1, got[k][cat] / need[k][cat]) : 1); q += x; }   // v0.33.0: fuel is wood and coal together
       f = q ? f / q : 1;                             // a workshop short of one input still makes some, with what it has
-      const v = plan[k][m] * f; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
+      const v = plan[k][m] * f * ef; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
     }
   });
   if (MONEY && typeof buyCredit === 'function') buyCredit(cities, prod, need, EMADEC, MONEY);   // v0.32.0: what the workshops made to spare is money too
@@ -1969,7 +2068,7 @@ function econCompute() {
   for (const f of flows) { const val = f.amt * ECAT[f.cat].v, seen = new Set([f.from]); let at = f.from; for (const [li] of f.way) { const L = links[li]; at = L.ia === at ? L.ib : L.ia; seen.add(at); } for (const k of seen) cities[k].through += val; }
   const top = Math.max(0, ...cities.map(c => c.through));
   for (const c of cities) { c.level = c.rank; c.sug = !(top > 0) ? 0 : c.through >= 0.5 * top ? 3 : c.through >= 0.2 * top ? 2 : c.through >= 0.05 * top ? 1 : 0; }
-  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
+  ECON = { ver: (ECON ? ECON.ver : 0) + 1, capHit, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
   LP.ver = ECON.ver; landCompute();
   mark('econ'); try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
   mark('society'); ECON.bundles = eBundles(links, cities); mark('bundles'); ECON.ms = performance.now() - t0;
@@ -2133,7 +2232,7 @@ const viaAt = (via, mx, my) => { const lim = Math.max(3, 8 / view.s); for (let i
 const fmtL = v => v >= 9.95 ? Math.round(v).toString() : v >= 0.095 ? v.toFixed(1) : v.toFixed(2);
 const topGoods = (m, n) => [...m].sort((a, b) => b[1] - a[1]).filter(([, v]) => v >= 0.05).slice(0, n).map(([id, v]) => `${esc(goodName(id))} ${fmtL(v)}`).join(' · ');
 const linkGoods = L => tcat ? new Map([...L.goods].filter(([g]) => catOf(g) === tcat)) : L.goods;
-const linkName = L => L.tier === 'main' ? "Main line" : L.tier === 'trunk' ? "Trunk line" : L.tier === 'branch' ? "Branch line" : L.tier === 'lore' || !editable ? "Regular line" : "Added line";
+const linkName = L => L.tier === 'main' ? "Main line" : L.tier === 'trunk' ? "Trunk line" : L.tier === 'branch' ? "Branch line" : L.tier === 'local' ? "Local track" : L.tier === 'stop' ? "Stop" : L.tier === 'lore' || !editable ? "Regular line" : "Added line";
 const howText = L => (L.wet && L.dry ? `Waterway ${L.wet} hexes, caravan ${L.dry} hexes ` : L.wet ? `Waterway ${L.wet} hexes ` : `Caravan ${L.dry} hexes `) + (L.dry && L.road ? ` on road ${L.road} hexes ` : '') + (L.dry && L.rail ? ` on railway ${L.rail} hexes` : '');
 function linkTipHTML(L) {
   const v = linkVol(L);
@@ -2253,7 +2352,7 @@ function priceHTML(k) {                             // every class the city make
 function tradeLinkHTML(L) {
   const A = ECON.cities[L.ia], B = ECON.cities[L.ib], v = linkVol(L);
   let h = `<h3>${linkName(L)}</h3><div class="tr"><b>${esc(A.name)} and ${esc(B.name)}</b></div>`;
-  h += `<div class="tr w">${L.tier === 'main' ? "Between two hubs of rank 2 or higher " : L.tier === 'trunk' ? "Between two main hubs; goods pass regional hubs on the way without unloading " : L.tier === 'branch' ? "From a city to the hub it sends goods to " : L.tier === 'lore' ? esc((loreOf(L) || {}).why || "Regular line") : editable ? "Added line " : "These two cities trade regularly "}${editable && L.own && L.auto ? " · route bent or line type changed" : ''}</div>`;
+  h += `<div class="tr w">${L.tier === 'main' ? "Between two hubs of rank 2 or higher " : L.tier === 'trunk' ? "Between two main hubs; goods pass regional hubs on the way without unloading " : L.tier === 'branch' ? "From a city to the hub it sends goods to " : L.tier === 'local' ? "Between neighbouring communities, for trade between them without going through a centre " : L.tier === 'stop' ? esc(stopWhy(L)) : L.tier === 'lore' ? esc((loreOf(L) || {}).why || "Regular line") : editable ? "Added line " : "These two cities trade regularly "}${editable && L.own && L.auto ? " · route bent or line type changed" : ''}</div>`;
   h += L.fail ? `<div class="tr mine">No route by ${esc(LMODE[L.mode])} between these two cities, so no goods move on this line</div>` : `<div class="tr">${howText(L)}</div>`;
   if (!L.fail) h += v >= 0.03 ? `<div class="tr">Carrying ${fmtL(v)} units <span class="w">From ${esc(A.name)} ${fmtL(L.fwd)} · from ${esc(B.name)} ${fmtL(L.back)}</span></div>` + goodRows([...linkGoods(L)].sort((a, b) => b[1] - a[1]).filter(([, x]) => x >= 0.05).slice(0, 10)) : "<div class=\"tr w\">Nothing moving yet</div>";
   if (editable) {
@@ -2268,7 +2367,7 @@ function tradeAllHTML() {
   const tot = fs.reduce((a, f) => a + f.amt, 0), wet = fs.filter(f => f.by === 'water').reduce((a, f) => a + f.amt, 0), car = fs.filter(f => f.by === 'caravan').reduce((a, f) => a + f.amt, 0);
   const pct = v => tot ? Math.round(100 * v / tot) : 0, ok = E.links.filter(L => !L.fail);
   const cnt = t => ok.filter(L => L.tier === t).length, hubs = E.cities.filter(c => c.hub);
-  let h = `<h3>Network</h3><div class="tr">Trade lines: ${ok.length} lines; trunk lines ${cnt('trunk')} Main line ${cnt('main')} Branch line ${cnt('branch')}${editable ? (cnt('lore') ? ` Regular line ${cnt('lore')}` : '') + ` Added line ${cnt('user')}` : cnt('lore') + cnt('user') ? ` Regular line ${cnt('lore') + cnt('user')}` : ''}</div>`;
+  let h = `<h3>Network</h3><div class="tr">Trade lines: ${ok.length} lines; trunk lines ${cnt('trunk')} Main line ${cnt('main')} Branch line ${cnt('branch')} Local track ${cnt('local')}${cnt('stop') ? ` Stop ${cnt('stop')}` : ''}${editable ? (cnt('lore') ? ` Regular line ${cnt('lore')}` : '') + ` Added line ${cnt('user')}` : cnt('lore') + cnt('user') ? ` Regular line ${cnt('lore') + cnt('user')}` : ''}</div>`;
   const shared = (E.bundles || []).filter(ch => ch.ls.length > 1).length;
   if (shared) h += `<div class="tr w">Stretches shared by several lines: ${shared} each drawn as one line as thick as the combined load</div>`;
   h += `<div class="tr"><b>Distribution hubs: ${hubs.length} places</b></div>`;
@@ -2281,6 +2380,7 @@ function tradeAllHTML() {
   if (editable && up.length) h += `<div class="tr w">More goods pass than the set rank suits: ${up.map(c => esc(c.name) + " suits rank " + c.sug).join(' · ')}</div>`;
   const alone = E.cities.filter((c, k) => !ok.some(L => L.ia === k || L.ib === k));
   if (editable && alone.length) h += `<div class="tr mine">No trade line reaches here yet ${alone.map(c => esc(c.name)).join(' · ')}</div>`;
+  if (E.capHit && E.capHit.length) h += `<div class="tr mine">${esc(tf("The market for @1 ran its 4,000 rounds before it cleared: this year's prices of these classes may not have settled", E.capHit.map(c => ECAT[c] ? ECAT[c].name : c).join(' ')))}</div>`;   // v0.33.0
   const bad = E.links.filter(L => L.fail);
   if (editable && bad.length) h += `<div class="tr mine">Lines with no route: ${bad.length} more</div>`;
   h += `<h3>Overview ${tcat ? ' · ' + esc(ECAT[tcat].name) : ''}</h3><div class="tr">${E.cities.length} cities trading in ${fs.length} pairs, a total of ${fmtL(tot)} units; waterway only ${pct(wet)}%, caravan only ${pct(car)}%, the rest combine the two</div>`;
@@ -5130,7 +5230,8 @@ function ecoPrep() {                               // before the year is worked 
   if (ECO.auto) { const at = new Set(visibleCities().map(c => landHex(hexAt(c.x, c.y)))); ECODC = bfs(i => at.has(i), 13); } else ECODC = null;
   ECOX.byKey = new Map(ECO.states.map(s => [s.id, s]));
   let used = false; if (ECO.states.length) for (let i = 0; i < N; i++) if (ECOX.byKey.has(ECO.cells[i])) { used = true; break; }
-  ECOX.km = clamp((ENV.meta && +ENV.meta.kmPerHex || 34) / 34, 0.2, 5);   // carriage is priced by the road's real length: the numbers were set on Gresland's 34 km a hex
+  ECOX.km = clamp((ENV.meta && +ENV.meta.kmPerHex || 34) / 34, 0.1 / 34, 1000 / 34);   // carriage is priced by the road's real length: the numbers were set on Gresland's 34 km a hex (v0.33.0: over the whole range a new map takes, 0.1 to 1,000 km)
+  EMAX = HOOK.on('reachKm') ? clamp(320 / ECOX.km, 40, 4000) : 320;   // v0.33.0: the searches reach as far in kilometres whatever the hex
   ECOX.on = used; ECOX.feud = used && ECO.states.some(s => s.sys === 'feud'); ECOX.bargain = used || Object.keys(ECO.pop).length > 0;
 }
 function ecoCities(cities) {
@@ -5221,7 +5322,7 @@ function ecoRide(f, NWAY) {                         // the lines a flow rides, b
 }
 // what a load from city i to city j earns, under the systems of their two states. Without states on the map this is the plain rule.
 function ecoEarn(i, j, cat, pi, pj, v, t, bulk, phase, w) {
-  const ci = ECOX.C[i], cj = ECOX.C[j]; let cost = t * bulk * EKAPPA * ECOX.km, gain = pj - pi;
+  const ci = ECOX.C[i], cj = ECOX.C[j]; let cost = t * bulk * EKAPPA * ECOX.km, gain = pj - pi;   // (v0.33.0: the age's carriage is in t, by kind of way: linkDirCost, 29zzj)
   if (phase >= 0 && w && w.org) {                     // inside an organisation's own network the states' rules do not reach: its fee, and the money changer
     if (phase === 0) return 0;
     cost += TU('orgFee') * pj * v; if (ci.sto && cj.sto && ecoCoin(ci.sto) !== ecoCoin(cj.sto)) cost += TU('fxFee') * pj * v;
@@ -5411,6 +5512,7 @@ function ecoCatsHTML() {
     + ECO.ucats.map(u => `<div class="eform" data-u="${u.id}"><div class="erow"><input type="color" data-f="ucol" value="${u.col}" aria-label="Class colour"><input type="text" data-f="uname" maxlength="60" value="${esc(u.name)}" style="flex:1"></div>`
       + `<div class="erow"><label>Base price <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>Bulk <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>Wanted per head <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label><label>Market kind <select data-f="uel">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[u.id].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label title="Basic goods: a shortage cuts well-being hard, and people who aren't wealthy prefer home-made"><input type="checkbox" data-f="ubasic"${u.basic ? ' checked' : ''}> Counts as basic goods</label></div>`
+      + (typeof eraUcatForm === 'function' ? eraUcatForm(u) : '')   // v0.33.0: a class as power (29zzi)
       + `<div class="tr w">${u.made ? `Factory goods: made from raw materials by the recipe in "Factory recipes" below. This year the whole map made ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} units` : `Raw materials: ${EGOODS.filter(g => g.cat === u.id).length} kinds of goods; move goods in from the goods tab`} Demand per head against grain, which is 1; 0 means no city buys it</div><div class="btns"><button type="button" class="btn" data-a="udel">Delete this class</button></div></div>`).join(''), true)
     + `<div class="btns"><button type="button" class="btn" data-a="unew"${ECO.ucats.length >= 24 ? ' disabled' : ''}>Add a raw-material class</button><button type="button" class="btn" data-a="unewm"${ECO.ucats.length >= 24 ? ' disabled' : ''}>Add factory goods and a new recipe</button></div>`;
 }
@@ -6154,7 +6256,13 @@ function landPlan(cities) {
     const c = E.cities[k], r = rows[k], P = c.pop * ECO.unit; r.need = P * crop / 100;             // square kilometres of ploughland
     if (c.h < 0) continue;
     let nF = Math.round(P * crop / (haHex * LAND_TILL)), nW = Math.round(P * wood / (haHex * 0.8)), nM = P >= LAND_MINE ? Math.min(12, 1 + Math.floor((P - LAND_MINE) / 2.5e5)) : specMine(c) ? 1 : 0;   // v0.19.7: a mining village opens its mine whatever its size
-    r.want = nF; r.wantW = nW; r.wantM = nM; if (!nF && !nW && !nM) continue;
+    r.want = nF; r.wantW = nW; r.wantM = nM;
+    // v0.33.0 (the owner, 1 Dec 2026, on Claude's finding): a town that needs less than half a hex of fields, which on a map of
+    // 30 to 60 km hexes is every town of a few thousand, had its need rounded to none and was fed by the wild yield of its
+    // hinterland alone. Now it ploughs within its own hex and the six round it, too small to paint, wherever one of them can
+    // be farmed (open ground, fields the map shows, forest it can clear, slopes it can terrace, a feature that takes fields).
+    r.wantF = 0; if (!nF && HOOK.on('landSmall')) { const raw = P * crop / (haHex * LAND_TILL); if (raw > 0) { let can = false; for (const u of [c.h, ...[0, 1, 2, 3, 4, 5].map(j => NB[c.h * 6 + j])]) { if (u < 0) continue; const b = eff(u); if (LAND_FARM.has(b) || LAND_OPEN.has(b) || FOREST.has(b) || b === 'M' || featFarmAt(u)) { can = true; break; } } if (can) { r.wantF = raw; r.lack = 0; } } }   // a town with no ground to plough in reach stays as it was: fed by its hinterland and by trade, and not counted short of land
+    if (!nF && !nW && !nM) continue;
     // what kind of country the city stands in, read off the land within two hexes of it
     let nl = 0, nf = 0, nm = 0; { let rg = [c.h]; const sn = new Set(rg); for (let d = 0; d <= 2; d++) { const nx = []; for (const u of rg) { const b = eff(u); if (!isW(b)) { nl++; if (FOREST.has(b)) nf++; else if (b === 'M') nm++; } for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !sn.has(v)) { sn.add(v); nx.push(v); } } } rg = nx; } }
     // How much of a forest city it is decides what share of its forest it gardens, hex by hex, and likewise its slopes: a city
@@ -6202,7 +6310,7 @@ function landPlan(cities) {
 // mines laid out for the city's own people brought in. Now they feed the share of the city they were laid out for: the fields its
 // grain and part of its meat, at the yield the climate allows; the felled woods its timber and firewood; the mines its stone and
 // ore. Where the hinterland's own yield is the larger, that stands. A city short of land keeps the gap, and buys or goes without.
-const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore'];
+const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore', 'coal'];
 const landClimY = c => clamp(c.cm ? c.cm.hs : 1, 0.15, 1.15) * clamp(c.cm && c.cm.grain > 0 ? c.cm.grain : 1, 0.3, 1);
 function landGood(cat) { for (const g of EGOODS) if (g.cat === cat && !g.off) return g; return null; }
 function landYield(cities, prod, need, LP) {
@@ -6215,7 +6323,7 @@ function landYield(cities, prod, need, LP) {
       if (t > 0) { const f = q / t; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) prod[k].set(g.id, prod[k].get(g.id) * f); }
       else { const g = landGood(cat); if (g) prod[k].set(g.id, q); }
     };
-    if (r.want >= 1) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
+    if (r.want >= 1 || r.wantF > 0) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c) * (HOOK.on('eraYield') ? eraC(c).yld : 1); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
     if (r.wantW >= 1) { const w = Math.min(1, r.logged / r.wantW); for (const cat of LAND_FELL) lift(cat, need[k][cat] * w); }
     if (r.wantM >= 1) { const m = Math.min(1, r.mine / r.wantM); for (const cat of LAND_DIG) lift(cat, need[k][cat] * m); }
     r.yield = landClimY(c);
@@ -6478,7 +6586,7 @@ function slaveApply(rows) {
   let ppl = 0, inc = 0; for (const r of rows) { ppl += r.people; inc += r.inc; } const mean = ppl > 0 ? inc / ppl : 0; if (!(mean > 0)) return rows;
   const n = rows.length, law = rows.map(r => slaveLaw(r.c)), sup = new Float64Array(n), dem = new Float64Array(n), held = new Float64Array(n), out = new Float64Array(n), got = new Float64Array(n), flows = [];
   rows.forEach((r, k) => {
-    const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.reg === 'sweat' ? 0.04 : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
+    const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.lx ? r.c.lx.poor : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
     // v0.23.0: the crowding that makes free hands cheap is counted against the map's own scale of people: a map of billions has
     // cities of millions, and they are not all crowded for it (at the starting scale of 1,000 people a head nothing changes)
     const cheap = TU('slaveCheap') * Math.max(1, ECO.unit / 1000), lawF = law[k] === 'pat' ? 0.4 : 1, by = slaveBuyers(r.c.sto), rel = clamp(y / mean, 0.2, 1.6);
@@ -6710,7 +6818,7 @@ const EPOL = {
 };
 const EPOL_SYS = { trad: ['aust'], feud: ['tariff', 'aust'], merc: ['tariff', 'subst', 'subsidy'], cap: ['dev', 'subsidy', 'tour'], soc: ['subst', 'aust', 'tariff'], anar: [] };
 const EPOL_COST = { tariff: [3, 0], subsidy: [0, 0.02], dev: [4, 0], subst: [0, 0.02], aust: [6, 0], tour: [0, 0.01] };   // at full strength: points of well-being lost, share of the city's income spent
-const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
+const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'coal', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
 ECO.regime = {}; ECO.demo = {};
 let SOC = null;
 
@@ -6786,7 +6894,7 @@ function socApply(rows) {
   // the order of work, and the workshops' wage bill under the two-shift order
   rows.forEach((r, k) => {
     r.exX = 0; const c = r.c; let made = 0; for (const m of EMADEC) { const mk = E.MK[k][m]; if (mk) made += mk[0] * (E.P1[k][m] || 1) * ECAT[m].v; } made *= per; r.made = made;
-    if (c.reg === 'home') { r.inc += TU('regHomeVal') * made; r.gdp += TU('regHomeVal') * made; } else if (c.reg === 'care') r.inc -= TU('regCareCost') * made;
+    if (c.reg === 'home') { r.inc += TU('regHomeVal') * made; r.gdp += TU('regHomeVal') * made; } if (c.lx && c.lx.cost > 0) r.inc -= c.lx.cost * made;   // v0.34.0: the night shift's pay and the workers' care (29zzk)
     if (c.pol) { let cost = 0; for (const t of c.pol.tools) cost += EPOL_COST[t][1]; r.inc -= c.pol.k * cost * r.gdp; }
   });
   // each state's books in goods, at the buyer's price; and what a greater neighbour squeezed out of a smaller one
@@ -6812,7 +6920,8 @@ function socApply(rows) {
     add("Farming harder because land is short", -TU('intWell') * (((c.land && c.land.intens) || 1) - 1));   // v0.19.7
     add("Income per head against the average", 8 * clamp(Math.log2(Math.max(0.01, r.rich)), -1, 1));
     add("Organizations in the city", Math.min(15, 100 * orgWell(c)));
-    add(EREG[c.reg][0], c.reg === 'sweat' ? -TU('regSweatWell') : c.reg === 'home' || c.reg === 'care' ? TU('regWell') : 0);
+    if (c.reg === 'home') add(EREG.home[0], TU('regWell'));
+    if (c.lx) for (const [t, v] of c.lx.well) add(t, v);   // v0.34.0: the labour laws (29zzk)
     if (c.pol) for (const t of c.pol.tools) add(EPOL[t][0], -c.pol.k * EPOL_COST[t][0]);
     for (const [w, v] of r.taxWhy || []) add(w, v);   // v0.19.0: taxes, the state's spending and its order (29m)
     r.well0 = clamp(w, 0, 100); r.wellWhy = why;
@@ -6848,14 +6957,14 @@ function socApply(rows) {
   // people on the move
   // v0.31.1 (the owner, 30 Nov 2026: why do people still move to towns with no fuel?): a town that freezes for want of fuel draws
   // few, however rich (29zzf moveWarmth)
-  const A = rows.map((r, k) => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.reg === 'sweat' ? 0.85 : r.c.reg === 'care' ? 1.15 : 1) * (typeof moveWarmth === 'function' ? moveWarmth(r.c, k) : 1)));
+  const A = rows.map((r, k) => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.lx ? r.c.lx.att : 1) * (typeof moveWarmth === 'function' ? moveWarmth(r.c, k) : 1)));
   const groups = new Map(); rows.forEach((r, k) => { const key = r.s || null; (groups.get(key) || groups.set(key, []).get(key)).push(k); });
   const mIn = new Float64Array(n), mOut = new Float64Array(n), sIn = new Float64Array(n), sOut = new Float64Array(n), mobile = rows.map((r, k) => { const d = socDemo(r.c.id); return base[k] * Math.min(0.6, (1 - d.nat) * d.mob); });
   const CLM = climEnsure(), tw = rows.map(r => CLM && CLM.tw ? CLM.tw[r.c.h] : 0), harsh = new Float64Array(n), move = TU('migMove'), abroad = TU('migWorld');
   if (typeof SOCPAIRS !== 'undefined') SOCPAIRS = [];   // v0.29.0: who moves where, for the map of movement (29zzf)
   for (const [s, ks] of groups) {
     let pw = 0, aw = 0; for (const k of ks) { pw += base[k]; aw += A[k] * base[k]; } const abar = pw > 0 ? aw / pw : 1;
-    let pool = 0; for (const k of ks) { const o = mobile[k] * move * clamp((abar - A[k]) / abar + 0.25, 0.05, 1) * (rows[k].c.reg === 'sweat' ? 1.3 : 1) * (rows[k].stable ? 1 - TU('balStay') : 1); mOut[k] = o; pool += o; }
+    let pool = 0; for (const k of ks) { const o = mobile[k] * move * clamp((abar - A[k]) / abar + 0.25, 0.05, 1) * (rows[k].c.lx ? rows[k].c.lx.move : 1) * (rows[k].stable ? 1 - TU('balStay') : 1); mOut[k] = o; pool += o; }
     const outs = []; let ws = 0; for (let j = 0; j < n; j++) { const o = rows[j].s || null; if (o === s || ecoRival(s, o)) continue; const w = A[j] * base[j]; outs.push([j, w]); ws += w; }
     const away = ws > 0 ? pool * abroad : 0, home = pool - away, mode = s && ESPREAD[s.spread] ? s.spread : 'nat';
     const wt = k => mode === 'clump' ? Math.pow(A[k] * base[k], 1.8) : mode === 'even' ? A[k] : A[k] * base[k];
@@ -6958,7 +7067,7 @@ function socStateForm(s) {                           // a state's choices: how i
   if (s.sys === 'anar') return `<div class="tr w">Land with no state has no trade-balance policy; newcomers settle by each city's attraction</div>`;
   const on = new Set(Array.isArray(s.pol) ? s.pol : EPOL_SYS[s.sys] || []), list = polList(s), b = SOC && SOC.books.get(s.id), dis = editable ? '' : ' disabled';
   let h = ecoIn("How newcomers spread", `<select data-f="sspread"${dis}>${socOpt(ESPREAD, s.spread || 'nat')}</select>`) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
-    + ecoIn("Work regime of the state's workshops", `<select data-f="sreg"${dis}>${socOpt(EREG, s.reg || 'shift')}</select>`) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} Cities that set their own regime on their card use their own</div>`
+    + lawStateHTML(s, dis)
     + `<div class="tr">What the state does when in deficit <span class="w">The first is used first; the deeper the deficit, the more are used. Point at a name to see its gains and costs</span></div><div class="polset">`
     + Object.entries(EPOL).map(([k, z]) => `<label title="${esc(z[1] + " Cost: " + z[2])}"><input type="checkbox" data-f="spol" data-k="${k}"${on.has(k) ? ' checked' : ''}${dis}> ${z[0]}</label>`).join('') + `</div>`
     + (list.length > 1 ? ecoIn("Order of use", `<select data-f="spol1"${dis}>${list.map((k, i) => `<option value="${k}"${i === 0 ? ' selected' : ''}>${EPOL[k][0]}</option>`).join('')}</select>`) : '')
@@ -7019,7 +7128,7 @@ function socCityHTML(k) {
     + `<div class="tr">Wages <b>${c.lab >= 0.005 ? "Cheaper than the middle " + ecoPc(c.lab) + '%' : c.lab <= -0.005 ? "Dearer than the middle " + ecoPc(-c.lab) + '%' : "Middle"}</b> <span class="w">Workshop output ×${c.work.toFixed(2)} · harvests far around the city ${c.reach} hexes</span></div>`;
   if (c.land && c.land.intens > 1.01) h += `<div class="tr">Intensive farming <b>×${c.land.intens.toFixed(2)}</b> <span class="w">The land around the city isn't enough, so it irrigates, crops several times and manures more; well-being falls a little</span></div>`;
   if (c.land && c.land.lack >= 0.01) h += `<div class="tr">Land short <b>${ecoPc(c.land.lack)}%</b> <span class="w">so the city produces ${ecoPc(c.foodCut)}% of the food its land gives; the shortfall must be bought in</span></div>`;
-  h += `<div class="optrow"><span class="lbl">Workshop work regime</span><select data-sf="reg"${dis}>${socOpt(EREG, own, "As the state " + (c.sto && c.sto.reg ? ' (' + EREG[c.sto.reg][0] + ')' : " (single-shift workshops)"))}</select></div><div class="tr w">${EREG[c.reg][1]}</div>`
+  h += lawCityHTML(c, dis)   // v0.34.0 (29zzk)
     + `<div class="optrow soclot"><label title="Share of the city's people who are settled and don't move">Native <input type="number" data-sf="nat" min="30" max="99" step="1" value="${Math.round(d.nat * 100)}"${dis}>%</label><label title="How ready the unsettled are to move; 1 is the middle value">Ready to move <input type="number" data-sf="mob" min="0" max="3" step="0.1" value="${d.mob.toFixed(1)}"${dis}></label><label title="The city's charm for tourists; 1 is the middle value">Charm <input type="number" data-sf="charm" min="0" max="5" step="0.1" value="${d.charm.toFixed(1)}"${dis}></label><button type="button" class="btn" data-sf="dice"${dis}>New seed</button></div>`
     + `<div class="tr w">The city got these three values at random when it was made ${ECO.demo[c.id] ? " and they have been set by hand" : ''}</div>`;
   return h;
@@ -7074,7 +7183,7 @@ function classSplit(c, P) {                          // the city's money by clas
   const sys = c.sto ? c.sto.sys : '', cut = clamp(c.lab || 0, -0.1, 0.5), reg = c.reg || 'shift';
   let hi = 0, mid = 0, low = 0;
   const rh = clamp((RENT_HI[sys] != null ? RENT_HI[sys] : 0.35) * (1 + cut), 0.02, 0.9); hi += P.rent * rh; mid += P.rent * (1 - rh) * 0.3; low += P.rent * (1 - rh) * 0.7;   // landlords, the small holders, and those who work the land
-  const pf = clamp((PROF_HI[sys] != null ? PROF_HI[sys] : 0.35) + 0.6 * cut + (reg === 'sweat' ? 0.12 : reg === 'care' ? -0.08 : 0), 0.03, 0.85), prof = P.made * pf;
+  const pf = clamp((PROF_HI[sys] != null ? PROF_HI[sys] : 0.35) + 0.6 * cut + (c.lx ? c.lx.prof : 0), 0.03, 0.85), prof = P.made * pf;
   if (reg === 'home') { hi += prof * 0.2; mid += prof * 0.8; } else { hi += prof * 0.6; mid += prof * 0.4; } mid += (P.made - prof) * 0.15; low += (P.made - prof) * 0.85;   // the foremen and clerks are paid more than the hands
   mid += P.comm * 0.75; hi += P.comm * 0.25 + P.slave;
   const sur = P.surplus || 0; hi += sur * 0.5; mid += sur * 0.5; low -= sur;
@@ -7090,7 +7199,7 @@ function classSplit(c, P) {                          // the city's money by clas
 }
 function classHeads(c, free, held, metB) {           // the free people by class, as shares of them
   const sys = c.sto ? c.sto.sys : '', reg = c.reg || 'shift', hi = HI_N[c.ki] * (HI_SYS[sys] || 1), mid = MID_N[c.ki] * (MID_SYS[sys] || 1) + (c.fx ? c.fx.mid : 0), rest = Math.max(0, 1 - hi - mid);
-  const out = clamp(TU('jobless') + 0.4 * Math.max(0, c.lab || 0) + 0.6 * held / Math.max(1, free + held) + 0.3 * (1 - (metB == null ? 1 : metB)) + (reg === 'sweat' ? -0.02 : reg === 'home' ? -0.01 : 0), 0.01, 0.6);
+  const out = clamp(TU('jobless') + 0.4 * Math.max(0, c.lab || 0) + 0.6 * held / Math.max(1, free + held) + 0.3 * (1 - (metB == null ? 1 : metB)) + (c.lx ? c.lx.job : 0) + (reg === 'home' ? -0.01 : 0), 0.01, 0.6);
   return { hi, mid, low: rest * (1 - out), poor: rest * out };
 }
 function socRich(cities, prod) {                     // before the year's trade: roughly how the money will fall, and what the country brings up from its own ground
@@ -7232,8 +7341,9 @@ ecoStatesHTML = function () {
       + `<div class="ssec"><h5>Government and law</h5>` + (!anar && typeof govStateForm === 'function' ? govStateForm(s) : '') + ecoIn("Economic system", sel('ssys', ESYS, s.sys)) + `<div class="tr w">${ESYS[s.sys][1]}</div>`
       + (anar ? `<div class="tr w">Slave labour: lands with no state always have a free slave trade</div>` : ecoIn("Slave labour", sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>` + (typeof raidStateHTML === 'function' ? raidStateHTML(s) : '') + ((s.slave || 'abol') !== 'abol' && typeof ESBUY !== 'undefined' ? ecoIn("Who may buy slaves", sel('ssbuy', ESBUY, s.sbuy || 'auto')) + `<div class="tr w">${ESBUY[s.sbuy || 'auto'][1]}${!s.sbuy ? " Now: " + ESBUY[slaveBuyers(s)][0] : ''}</div>` : ''))
       + (s.sys === 'soc' ? ecoCapHTML(s) : '') + `</div>`
+      + (anar || typeof eraStateForm !== 'function' ? '' : eraStateForm(s))   // v0.33.0 (29zzi)
       + (anar ? '' : `<div class="ssec"><h5>People and work</h5>` + ecoIn("How newcomers spread", sel('sspread', ESPREAD, s.spread || 'nat')) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
-        + ecoIn("Workshop work regime", sel('sreg', EREG, s.reg || 'shift')) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} Cities that set their own regime on their card use their own</div></div>`)
+        + `</div>` + lawStateHTML(s, dis))   // v0.34.0: the labour laws (29zzk)
       + (anar ? '' : `<div class="ssec"><h5 data-sec="fisc">Treasury, customs and embargoes</h5>${taxStateForm(s)}</div>`)   // v0.19.0 (29m)
       + (others.length ? `<div class="ssec"><h5>Relations with other states</h5><div class="srel">${others.map(o => `<label><i class="sdot" style="background:${o.color}"></i><span>${esc(o.name)}</span><select data-f="srel" data-o="${o.id}"${dis}><option value="">Neutral</option><option value="ally"${(s.rel[o.id] || o.rel[s.id]) === 'ally' ? ' selected' : ''}>Ally</option><option value="rival"${(s.rel[o.id] || o.rel[s.id]) === 'rival' ? ' selected' : ''}>Rival</option></select></label>`).join('')}</div><div class="tr w">Allies don't push each other's prices down; rivals don't trade, and routes across each other's land cost more</div></div>` : '')
       + (anar ? '' : `<div class="ssec"><h5>When in trade deficit</h5><div class="polset">` + Object.entries(EPOL).map(([k, z]) => `<label title="${esc(z[1] + " Cost: " + z[2])}"><input type="checkbox" data-f="spol" data-k="${k}"${on.has(k) ? ' checked' : ''}${dis}> ${z[0]}</label>`).join('') + `</div>`
@@ -7321,7 +7431,7 @@ Object.assign(ETUNE, {
   effPoor: [0.15, 0, 1, 0.01, "Share of the lowest class hired on farms by season", "Harvest per hex"],
   effSlave: [1.5, 0, 3, 0.05, "How many times a free person's labour a slave on a farm counts as (colonial plantations work slaves harder)", "Harvest per hex"],
 });
-const HARV_POW = { grain: 'effGrain', protein: 'effHerd', cloth: 'effFibre', timber: 'effDig', fuel: 'effDig', stone: 'effDig', ore: 'effDig', salt: 'effDig', rare: 'effDig', herbs: 'effHerb', luxury: 'effWild' };   // mana: the hands do not matter
+const HARV_POW = { grain: 'effGrain', protein: 'effHerd', cloth: 'effFibre', timber: 'effDig', fuel: 'effDig', coal: 'effDig', stone: 'effDig', ore: 'effDig', salt: 'effDig', rare: 'effDig', herbs: 'effHerb', luxury: 'effWild' };   // mana: the hands do not matter
 const HARV_SHOW = [['grain', "Grain"], ['protein', "Meat"], ['timber', "Timber and ore"], ['luxury', "Forest goods"]];
 let HARVL = null;                                    // the hands counted by class in the first working, used in the second
 const harvE = (d, cat) => { const p = HARV_POW[cat] ? TU(HARV_POW[cat]) : 0; return p ? clamp(Math.pow(Math.max(1e-9, d), p), TU('effMin'), Math.max(TU('effMin'), TU('effMax'))) : 1; };
@@ -7339,7 +7449,8 @@ function harvApply(cities, prod, own, dist) {         // the hands spread over t
     const got = HARVL ? HARVL.get(c.id) : null; let L = 0, parts = null;
     if (got) { L = got.units; parts = got.parts; }
     else { let e = 1; for (let it = 0; it < 3; it++) { const r = harvEst(c, rent0 * e, made); L = r.units; parts = r.parts; e = harvE(L / hexes / ref, 'grain'); } }   // the ground's money rises with the yield it counts: three rounds settle it
-    const d = L / hexes / ref, eff = {}; for (const cat of ERAW) eff[cat] = harvE(d, cat);
+    // v0.34.0: the grown, the children at harvest, the levy, the serfs (29zzk)
+    const d = L * (c.lx ? c.lx.fld : 1) / hexes / ref, eff = {}; for (const cat of ERAW) eff[cat] = harvE(d, cat);
     c.harv = { L, parts, hexes, d, eff, est: !got };
     for (const [id, v] of P) { const f = eff[catOf(id)]; if (f != null && f !== 1) P.set(id, v * f); }
   });
@@ -7348,7 +7459,7 @@ function harvCount(E) {                               // after the year: the han
   const rows = ecoIncome(ecoGdp()), unit = ECO.unit, pp = TU('effPoor'), sl = TU('effSlave'), out = new Map(); if (!(unit > 0)) return;
   rows.forEach(r => {
     if (!r.cls || !r.clsLand) return; const C = r.cls, Ld = r.clsLand;
-    const parts = { mid: C.mid.n * Ld.mid / unit, low: C.low.n * Ld.low / unit, poor: C.poor.n * pp / unit, slave: (C.slave ? C.slave.n : 0) * (r.rentSh == null ? 1 : r.rentSh) * sl / unit };
+    const parts = { mid: C.mid.n * Ld.mid / unit, low: C.low.n * Ld.low / unit, poor: C.poor.n * pp / unit, slave: (C.slave ? C.slave.n : 0) * (r.rentSh == null ? 1 : r.rentSh) * sl * (r.c.lx ? r.c.lx.sw : 1) / unit };
     out.set(r.c.id, { units: parts.mid + parts.low + parts.poor + parts.slave, parts });
   });
   E.harvN = out;
@@ -10421,7 +10532,7 @@ const MK = { stamp: -1, regions: [], at: null };
 // counts are Claude's reading of what one person uses in a year (grain about 200 kg, a weapon kept a year, a ship shared by many),
 // and each can be changed in the market window.
 const MKBOLT = window.MME_LANG === 'en' ? 'bolt' : "maps";   // v0.22.0: ผืน also counts maps, which takes the English word first
-const MKUNIT0 = { grain: ["kg", 200], protein: ["kg", 60], salt: ["kg", 6], herbs: ["kg", 3], timber: ["log", 5], fuel: ["bundle", 100], stone: ["block", 20], ore: ["kg", 50], cloth: [MKBOLT, 4], mana: ["block", 2], rare: ["baht (weight)", 20], luxury: ["piece", 5], tools: ["piece", 2], arms: ["piece", 1], tech: ["piece", 1], ships: ["boat", 0.01], books: ["volume", 3] , livestock: ["head", 0.5], drink: ["jar", 2], furniture: ["piece", 1], build: ["block", 100], fert: ["sack", 4], feed: ["sack", 4], textile: [MKBOLT, 3], pottery: ["item", 10], food: ["jar", 2], medicine: ["bottle", 5], jewelry: ["piece", 0.2], perfume: ["bottle", 3], clothing: ["set", 2], leather: ["pair", 2], paper: ["ream", 3], soap: ["block", 20], oil: ["jar", 2], sugar: ["kg", 20], carpet: [MKBOLT, 0.5] };
+const MKUNIT0 = { grain: ["kg", 200], protein: ["kg", 60], salt: ["kg", 6], herbs: ["kg", 3], timber: ["log", 5], fuel: ["bundle", 100], coal: ["sack", 40], stone: ["block", 20], ore: ["kg", 50], cloth: [MKBOLT, 4], mana: ["block", 2], rare: ["baht (weight)", 20], luxury: ["piece", 5], tools: ["piece", 2], arms: ["piece", 1], tech: ["piece", 1], ships: ["boat", 0.01], books: ["volume", 3] , livestock: ["head", 0.5], drink: ["jar", 2], furniture: ["piece", 1], build: ["block", 100], fert: ["sack", 4], feed: ["sack", 4], textile: [MKBOLT, 3], pottery: ["item", 10], food: ["jar", 2], medicine: ["bottle", 5], jewelry: ["piece", 0.2], perfume: ["bottle", 3], clothing: ["set", 2], leather: ["pair", 2], paper: ["ream", 3], soap: ["block", 20], oil: ["jar", 2], sugar: ["kg", 20], carpet: [MKBOLT, 0.5] };
 ECO.munit = {};
 const mkUnit = cat => { const o = ECO.munit[cat], d = MKUNIT0[cat] || ["piece", 1]; return [o && o[0] || d[0], o && o[1] > 0 ? o[1] : d[1]]; };
 const mkPiece = x => x >= 100 ? Math.round(x).toLocaleString(window.MME_LANG === 'en' ? 'en-GB' : 'th-TH') : x >= 1 ? x.toFixed(2) : x >= 0.01 ? x.toFixed(3) : x.toPrecision(2);
@@ -11261,7 +11372,7 @@ __on(document, 'click', e => { const b = e.target.closest ? e.target.closest('#c
 // well-being, stability, or a share more income (a trade that brings money in). [well-being, stability, income share, why]
 const PBUF = {
   grain: [1, 0, 0, "Food to spare"], protein: [1, 0, 0, "Plenty of meat and milk"], salt: [0, 1, 0, "Food kept all year"], herbs: [0.5, 0, 0, "Herbs to heal"],
-  timber: [0, 0.5, 0, "Houses easy to mend"], fuel: [0.5, 0, 0, "Warm all winter"], stone: [0, 1, 0, "Sturdy houses and walls"], ore: [0, 0, 0.01, "Ore draws workers"],
+  timber: [0, 0.5, 0, "Houses easy to mend"], fuel: [0.5, 0, 0, "Warm all winter"], coal: [0.3, 0, 0.005, "Coal to spare"], stone: [0, 1, 0, "Sturdy houses and walls"], ore: [0, 0, 0.01, "Ore draws workers"],
   cloth: [0.5, 0, 0, "Enough clothing"], livestock: [0.5, 0.5, 0, "Enough working animals"], mana: [0.5, 0, 0.01, "Mana power across the city"], rare: [0, 0, 0.02, "A wealthy city"], luxury: [0.5, 0, 0.01, "Rare goods draw merchants"],
   tools: [0, 0, 0.015, "Good tools, quick work"], arms: [0, 2, 0, "Can defend itself"], tech: [0, 0, 0.02, "Machines lend a hand"], ships: [0, 0, 0.015, "Busy shipyards"], books: [0.5, 1, 0, "Learned people"],
   drink: [1, -0.5, 0, "Busy distilleries"], furniture: [1, 0, 0, "Pleasant homes"], build: [0.5, 1.5, 0, "Builds a great deal"], fert: [0.5, 0, 0.005, "Good soil"], feed: [0.5, 0, 0.005, "Fat livestock"],
@@ -12020,6 +12131,9 @@ function wildKinds() {
   return K;
 }
 WK = wildKinds();
+// v0.34.0: the tables the year reads are rebuilt on any change of goods or carriage (ecoApply clears the goods' index), and
+// the wild beasts' goods were lost with them, so a town's card failed on its game and its furs: register them again after
+{ const ea = ecoApply; ecoApply = function () { ea(); try { wildRegister(); } catch (err) { console.error('wild goods', err); } }; }
 function wildChanged(tables) { WK = wildKinds(); wStamp++; WD.key = ''; wildRegister(); ecoChanged(!!tables); if (mode === 'info' && iptool === 'animal') wildCard(); requestDraw(); }
 function wildRegister() {
   for (const id of [...GBY.keys()]) if (id.startsWith('an.')) GBY.delete(id);
@@ -12365,6 +12479,7 @@ function healthOf(r, k) {
   const b = typeof belCity === 'function' ? belCity(c.id) : null; for (const t of [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])]) if (HBEL[t]) add((RELT[t] || CULT[t]).name, HBEL[t]);
   // law
   const st = r.s, law = st && ESAN[st.san] ? st.san : 'none'; if (law !== 'none') add("State hygiene law (" + ESAN[law][0] + ')', ESAN[law][1]);
+  if (st && HOOK.on('eraMed')) add(tf("Medicine of the @1", eraOf(st).n), eraOf(st).med);   // v0.33.0 (29zzi)
   if (r.raid) add("In a raiding ground", -4);
   // raw food, and the cold without greens
   const F = typeof foodYear === 'function' ? foodYear() : null, pan = f && f.pan, ban = f && f.ban || new Set();
@@ -12974,13 +13089,14 @@ function dynYear(rows) {
     const pl = D && D.pl && D.pl[id] || null, un0 = D && D.un ? D.un[id] || 0 : 0, pm = D && D.pm && D.pm[id] || 1, stay = Math.min(1, pm / 0.6);   // a town grown past its old size is crowded; the last few in a dying one are those who can live there
     // births and deaths (1)
     const f = clamp((life - 35) / 55, 0, 1);
-    const birth = TU('dynBirth') * (1 - 0.45 * f) * (has('bigfamily') ? 1.2 : 1) * (has('smallfam') ? 0.8 : 1) * (has('midwife') ? 1.04 : 1) * (has('deathcult') ? 0.9 : 1) * (0.8 + 0.2 * Math.min(1, fr)) * (1 - 0.3 * fam) * (pl ? 0.85 : 1) / (1 + 0.4 * Math.max(0, pm - 1));
+    const birth = TU('dynBirth') * (1 - 0.45 * f) * (has('bigfamily') ? 1.2 : 1) * (has('smallfam') ? 0.8 : 1) * (has('midwife') ? 1.04 : 1) * (has('deathcult') ? 0.9 : 1) * (0.8 + 0.2 * Math.min(1, fr)) * (1 - 0.3 * fam) * (pl ? 0.85 : 1) / (1 + 0.4 * Math.max(0, pm - 1)) * (r.s && HOOK.on('eraBirth') ? eraOf(r.s).birth : 1);
     let viol = 0; for (const t of tr) viol += DVIOL[t] || 0;
     const dParts = [["Lifespan about " + life + " Year", TU('dynDeath') / life]];
     if (fam > 0.01) dParts.push([has('cannibal') ? "Famine (eating the dead, more survive)" : "Famine", 0.04 * fam * stay * (has('cannibal') ? 0.5 : 1)]);
     if (pl) dParts.push(["Epidemic", pl.s * (1 - hs / 200)]);
     if (viol) dParts.push(["Killing and rites", viol]);
     if (pm > 1.05) dParts.push(["More crowded than before", 0.012 * (pm - 1)]);
+    if (ec.lx) for (const [t, v] of ec.lx.die) dParts.push([tf("Hard labour: @1", t), v]);   // v0.34.0: long hours, convicts, slaves in the fields (29zzk)
     if (un0 >= 75) dParts.push(["Putting down the revolt", 0.008]);
     const EVX = typeof evAt === 'function' ? evAt(id, r.s) : null; if (EVX) for (const [e, f] of EVX.list) { const d0 = (EVK[e.k][1].death || 0) * f; if (d0) dParts.push([evLabel(e, f), d0]); }
     if (r.raid) dParts.push(["Raiding", 0.02 * r.raid.share]);
@@ -13002,6 +13118,7 @@ function dynYear(rows) {
     if (D && D.rv && D.rv[id] > 0) uadd("In revolt for " + D.rv[id] + " Year", 8);
     if (EVX) for (const [e, f] of EVX.list) { const v0 = (EVK[e.k][1].unrest || 0) * f; if (v0) uadd(evLabel(e, f), v0); }
     for (const [t, v] of [['bloodfeud', 5], ['berserk', 3], ['headhunt', 2], ['flowerwar', 2], ['grimlaw', -12]]) if (has(t)) uadd((CULT[t] || RELT[t]).name, v);
+    if (ec.lx) for (const [t, v, vf] of ec.lx.un) uadd(t, v + (fam > 0.01 ? vf * Math.min(1, fam / 0.3) : 0));   // v0.34.0 (29zzk)
     u = clamp(u, 0, 100);
     // safety (9)
     const F = s && s.sys !== 'anar' && typeof fiscOf === 'function' ? fiscOf(s) : null, pol = F ? 30 * ((F.bud.mil || 0) + (F.bud.adm || 0)) / 2 : 0;
@@ -13019,7 +13136,9 @@ function dynYear(rows) {
     ladd("Middle class", 55 * midSh); ladd("Upper class", 40 * hiSh); ladd("Books to be had", 15 * Math.min(1, have('books'))); ladd("Paper and ink", 5 * Math.min(1, have('paper')));
     for (const [t, v] of [['scholarly', 8], ['literate', 12], ['monastic', 6], ['story', 2], ['poet', 2], ['mission', 3], ['priestly', 3], ['witchhunt', -8]]) if (has(t)) ladd((CULT[t] || RELT[t]).name, v);
     for (const [t, v] of [['literacy', 10], ['library', 6], ['censor', -4]]) if (gtr.includes(t)) ladd(GTR[t][0], v);
+    if (s && HOOK.on('eraLit')) ladd(tf("Schooling of the @1", eraOf(s).n), eraOf(s).lit);   // v0.33.0 (29zzi)
     if (c.kind === 'monastery') ladd("Temples and monasteries", 15); ladd("Big town with schools", 3 * clamp(Math.log2(Math.max(1, ec.people) / 5000), 0, 3)); if (kn) ladd("State's knowledge", 0.1 * kn);
+    if (ec.lx && ec.lx.Q > 0.002) ladd("Grown who never went to school", -TU('labLit') * ec.lx.Q * Math.max(0, lit - 3));   // v0.34.0: children kept from school (29zzk)
     lit = clamp(lit, 0, 100);
     // plague (4): this year's chance
     const law = H && H.law || 'none', pr = clamp([0.004, 0.015, 0.04][H ? H.plague : 1] * (1 + 0.25 * Math.max(0, Math.log2(Math.max(1, ec.people) / 5000))) * (law === 'strict' ? 0.5 : law === 'basic' ? 0.8 : 1) * (has('flagellant') ? 1.3 : 1) * (has('keepdead') ? 1.3 : 1) * (1 + 0.5 * Math.min(1, (ec.through || 0) / top)) * TU('dynPlague'), 0, 0.5);
@@ -13723,7 +13842,7 @@ const KHOME = { land: ["Lives on the ground", ''], under: ["Lives underground", 
 const KDIET = { all: ["Eats anything", 1, 1], plant: ["Mostly plants", 1.35, 0.25], meat: ["Mostly meat", 0.3, 1.7], folk: ["Eats other peoples", 0.6, 1.2] };
 const KWORK = {
   farm: ["Farming", ['grain', 'herbs']], herd: ["Herding, hunting and fishing", ['protein', 'livestock', 'cloth']], wood: ["Forestry", ['timber', 'fuel']],
-  mine: ["Mining and quarrying", ['stone', 'ore', 'rare', 'mana', 'salt']], smith: ["Metalwork", ['tools', 'arms', 'tech', 'jewelry']],
+  mine: ["Mining and quarrying", ['stone', 'ore', 'coal', 'rare', 'mana', 'salt']], smith: ["Metalwork", ['tools', 'arms', 'tech', 'jewelry']],
   craft: ["Handicrafts", ['textile', 'clothing', 'leather', 'furniture', 'pottery', 'carpet', 'perfume', 'soap']], food: ["Food making", ['food', 'drink', 'oil', 'sugar', 'feed', 'fert']],
   build: ["Building and shipwrighting", ['build', 'ships']], learn: ["Learning and medicine", ['books', 'paper', 'medicine']],
 };
@@ -15163,12 +15282,14 @@ function copeFx(o, cs, hs) {
 }
 // a town as its peoples meet the cold (kept on the town for the year's reckoning)
 function townFx(c) {
-  if (c._wf) return c._wf; const cs = shareBelow(c.h, COLD_T), cm = (c.cm && c.cm.fuel) || 0.4, hs = clamp((cm - 0.4) / Math.max(0.4, cm), 0, 1); let fuel = 0, harm = 0, hib = 0, mw = 0, t = 0;
+  if (c._wf && c._wf.ft === !!c.feats) return c._wf; const cs = shareBelow(c.h, COLD_T), cm = (c.cm && c.cm.fuel) || 0.4, hs = clamp((cm - 0.4) / Math.max(0.4, cm), 0, 1); let fuel = 0, harm = 0, hib = 0, mw = 0, t = 0;
   if (ECO.kin.length) kinEach(kinMix(c.id), (o, s) => { const x = copeFx(o, cs, hs); fuel += s * x.fuel; harm += s * x.harm; hib += s * x.hib; mw += s * x.mw; t += s; });
   const rest = Math.max(0, 1 - t); fuel += rest; harm += rest;
   let fw = 0; for (const [code, w] of Object.entries(c.feats || {})) { const kd = FK[code]; if (kd && kd.warm) fw += kd.warm * Math.min(1, w); }
   fw = clamp(fw, 0, 0.7);
-  return (c._wf = { cs, fuel, harm, hib, mw, lost: Math.min(0.9, hib + mw), fw });
+  // v0.33.0: kept for the year only once the town's features are known; asked before them (the ground's goods are reckoned
+  // first), the warmth of the ground was left out of the year's fuel from v0.29.0 to v0.32.0
+  return (c._wf = { cs, fuel, harm, hib, mw, lost: Math.min(0.9, hib + mw), fw, ft: !!c.feats });
 }
 // how much a town short of fuel in the cold still draws people who move (29g): a town where they would freeze draws a tenth
 const moveWarmth = (c, k) => { try { const F = fuelState(c, k); if (!F) return 1; const s = F.short * F.cw * townFx(c).harm; return 1 - 0.9 * Math.min(1, s); } catch (e) { return 1; } };
@@ -15181,7 +15302,7 @@ const fuelMul = c => { const x = townFx(c); return x.fuel * (1 - x.fw); };
 // ---- short of fuel in the cold ----
 function fuelState(c, k) {
   const E = ECON, b = E && E.MK && E.MK[k] && E.MK[k].fuel; if (!b || !(b[1] > 0)) return null;
-  const ratio = clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5), cw = clamp((((c.cm && c.cm.fuel) || 0.4) - 0.4) / 0.6, 0, 1.5);
+  const W = HOOK.on('eraWarm') ? eraWarmth(c, k) : null, ratio = W && W.need > 0 ? clamp(W.have / W.need, 0, 1.5) : clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5), cw = clamp((((c.cm && c.cm.fuel) || 0.4) - 0.4) / 0.6, 0, 1.5);
   return { ratio, short: Math.max(0, 1 - ratio), cw };
 }
 { const ho = healthOf; healthOf = function (r, k) {
@@ -15353,7 +15474,7 @@ function drawMoves(c, px) {
       + (inn.length ? `<div class="tr"><b>Moving in, about ${socN(inn.reduce((a, f) => a + f.q, 0))} people</b></div>` + row(inn, false) : "<div class=\"tr w\">No one moves in</div>")
       + (hOut.length ? `<div class="tr w">${ico('footsteps')} In winter ${esc(hOut.map(f => f.name + " about " + socN(f.q) + " people").join(' · '))} go to warmer places, and come back</div>` : '')
       + (hIn.length ? `<div class="tr w">${ico('footsteps')} In winter migrants come to stay, about ${socN(hIn.reduce((a, f) => a + f.q, 0))} people</div>` : '')
-      + (Fs && Fs.cw > 0.1 ? `<div class="tr w">${ico('wood-pile')} Fuel ${Math.round(Math.min(1.5, Fs.ratio) * 100)}% of what it needs ${fx.fw > 0.01 ? " · the land's warmth saves fuel " + Math.round(fx.fw * 100) + '%' : ''}${Fs.ratio >= 0.85 ? " · warms its surroundings" : Fs.short > 0.1 ? " · cold enough to sicken" : ''}</div>` : '');
+      + (Fs && Fs.cw > 0.1 ? `<div class="tr w">${ico('wood-pile')} Fuel ${Math.round(Math.min(1.5, Fs.ratio) * 100)}% of what it needs ${fx.fw > 0.01 ? " · the land's warmth saves fuel " + Math.round(fx.fw * 100) + '%' : ''}${c.pipe ? tf(" · heating pipes cut heating fuel by @1% (fuel-burning works equal to @2 standard workshops)", Math.round(c.pipe * 100), Math.round(c.pipeN * 10) / 10) : ''}${Fs.ratio >= 0.85 ? " · warms its surroundings" : Fs.short > 0.1 ? " · cold enough to sicken" : ''}</div>` : '');
   };
   // the peoples of the town year by year, while the timeline runs (owner, 30 Nov 2026: the population's history for each race)
   const kinChart = c => {
@@ -15605,7 +15726,7 @@ function popYear(ka, Lh, b0, ext, ctx) {
   for (const [r, [a, w, o]] of Object.entries(ka)) {
     const R = popRates(popRace(r), Lh, b0), eC = ext * POPW[0] / norm, eA = ext * POPW[1] / norm, eO = ext * POPW[2] / norm;
     const over = ctx ? Math.max(0, ctx.pm * (ctx.q[r] || 1) - 1) : 0, ec = 0.012 * over;
-    const born = w * R.phi / (1 + 0.4 * over), dc = Math.min(0.9 * a, a * (R.qc + eC + ec)), da = Math.min(0.9 * w, w * (R.qa + eA + ec)), dO = Math.min(0.9 * o, o * (R.qo + eO + ec));
+    const born = w * R.phi / (1 + 0.4 * over), dc = Math.min(0.9 * a, a * (R.qc * (ctx && ctx.km || 1) + eC + ec)), da = Math.min(0.9 * w, w * (R.qa + eA + ec)), dO = Math.min(0.9 * o, o * (R.qo + eO + ec));
     const up = a / R.Yc, old = isFinite(R.Ya) ? w / R.Ya : 0;
     out[r] = [Math.max(0, a + born - up - dc), Math.max(0, w + up - old - da), Math.max(0, o + old - dO)];
     info[r] = { born, dc, da, dO, a, w, o, L: R.L, hold: ctx ? 1 / Math.max(0.2, ctx.q[r] || 1) : 1, over };
@@ -15704,7 +15825,7 @@ Object.assign(ETUNE, {
 // a great town draws rents, dues and fees from all around it, a hamlet only what its own hands earn
 const BUY_RANK = [2.5, 1.8, 1, 0.8, 0.6];
 // the order a town spends in: what keeps it alive, then what keeps it working, then the rest, and the fine things last
-const BUY_FIRST = ['grain', 'protein', 'fuel', 'salt', 'cloth', 'food', 'medicine', 'herbs', 'timber', 'tools', 'clothing', 'build', 'stone', 'fert', 'feed', 'ore', 'livestock', 'textile', 'leather', 'soap', 'oil', 'sugar', 'drink', 'pottery', 'furniture', 'ships', 'arms', 'paper', 'books', 'tech', 'mana'];
+const BUY_FIRST = ['grain', 'protein', 'fuel', 'coal', 'salt', 'cloth', 'food', 'medicine', 'herbs', 'timber', 'tools', 'clothing', 'build', 'stone', 'fert', 'feed', 'ore', 'livestock', 'textile', 'leather', 'soap', 'oil', 'sugar', 'drink', 'pottery', 'furniture', 'ships', 'arms', 'paper', 'books', 'tech', 'mana'];
 function buyOrder(cats) {
   const rank = c => { const i = BUY_FIRST.indexOf(c); return i >= 0 ? i : SOC_LUX.has(c) ? 200 : 100; };
   return [...cats].sort((a, b) => rank(a) - rank(b));
@@ -15720,10 +15841,14 @@ function buySpare(k, prod, need, cats) {
 }
 function buyMoney(cities, prod, need, plan) {
   // with the rule off, the book is still kept (what each would spend), and nobody runs out
+  const last = new Map(); if (ECON && ECON.P1) ECON.cities.forEach((o, k) => last.set(o.id, ECON.P1[k]));
   const M = new Float64Array(cities.length); BUYBOOK = cities.map(() => ({ cash: 0, spare: 0, made: 0, spent: 0, by: {}, y: 0 })); const on = !!TU('buyOn');
   cities.forEach((c, k) => {
     let rent = 0; for (const [id, x] of prod[k]) { const cat = catOf(id); if (ECAT[cat] && !ECAT[cat].people) rent += x * ECAT[cat].v * pvOf(id); }
-    let made = 0; if (plan && plan[k]) for (const [m, q] of Object.entries(plan[k])) if (ECAT[m]) made += q * ECAT[m].v;   // what its workshops would make at full supply
+    // what its workshops would make at full supply, at what such goods fetched in the town after last year's trade (v0.33.0:
+    // at their base worth, a state whose works made five times as much had five times the coin, though the glut had sunk
+    // their price; the first year, with no year before it, takes the base worth)
+    const lp = last.get(c.id); let made = 0; if (plan && plan[k]) for (const [m, q] of Object.entries(plan[k])) if (ECAT[m]) made += q * (HOOK.on('buyPx') && lp && lp[m] > 0 ? Math.min(lp[m], ECAT[m].v * 1.5) : ECAT[m].v);
     const cash = TU('buyCash') * BUY_RANK[c.ki] * (rent + made), spare = buySpare(k, prod, need, ERAW);
     M[k] = on ? cash + spare : Infinity; BUYBOOK[k].cash = cash; BUYBOOK[k].spare = spare; BUYBOOK[k].y = rent + made;
   });
@@ -15750,6 +15875,602 @@ function buyOf(k) {
   if (B.lack.length) h += `<div class="tr w" style="color:var(--bad,#e07a5f)">Money ran out before it bought enough; still short of ${B.lack.slice(0, 5).map(([cat]) => ECAT[cat].name).join(' ')}</div>`;
   box.innerHTML = `<div class="buybox" style="flex-basis:100%;width:100%">${h}</div>`;
 } catch (err) { console.error('cf buy', err); } }; }
+// ---------- the age of a state's learning, and the power its works run on (v0.33.0) ----------
+// The owner, 1 Dec 2026: each state is set to an age, four before the industrial revolution and two after, and to the main
+// power its workshops burn. The ages are the owner's names. Every number is Claude's and relative to the middle age, which
+// changes nothing, so a map whose states were never set runs as it did.
+//   ind   what a worker makes in the workshops          yld   what the fields give
+//   (v0.33.0, tried on four test worlds: at 1 load of coal for each load made, no state could dig or buy enough, and its
+//   machines stood at a tenth; at 0.3, and mines three times as deep, a state with coal in its hills runs them at four tenths)
+//   en    power a workshop needs for each load made    hl, hw, hr  what carriage costs over land, afloat and by rail
+//         (v0.33.0, the logistics audit: the industrial age made steam and rail cheap and left the carts much as they were;
+//         hr 0 is an age without railways, whose rails are priced as a royal road)
+//   lit   reading, points added                         med   health, points added (medicine, then clean water)
+//   birth births, beside what longer lives already do   fuel  fuel a head burns for its heat (left at 1: the machines burn as power)
+//   ps    the share of the age's gain in the workshops that is machines, and waits on the power; the rest is skill and order
+//   hc    the share of heating and forge fuel bought as coal when wood and coal cost the same; price moves it (fuelShare)
+//   want  what a head asks of the goods of comfort   dig   what the mines and wells bring up (and twice that of the state's own power after the revolution)
+const ERA0 = [
+  { k: 'med', hc: 0.04, ps: 0, dig: 1, n: "Middle Age", ind: 1, yld: 1, en: 0, hl: 1, hw: 1, hr: 0, lit: 0, med: 0, birth: 1, fuel: 1, want: 1, def: 'wood', d: "Handcraft in workshops, the strength of people and beasts, three-field farming" },
+  { k: 'ren', hc: 0.05, ps: 0, dig: 1.03, n: "Age of Renewal", ind: 1.15, yld: 1.05, en: 0, hl: 0.95, hw: 0.85, hr: 0, lit: 8, med: 1, birth: 1, fuel: 1, want: 1.05, def: 'wood', d: "Guilds, the printing press, double-entry books, and town schools" },
+  { k: 'exp', hc: 0.06, ps: 0, dig: 1.08, n: "Age of Exploration", ind: 1.3, yld: 1.1, en: 0, hl: 0.9, hw: 0.7, hr: 0, lit: 12, med: 0, birth: 1, fuel: 1, want: 1.1, def: 'wood', d: "Ocean-going sail, new crops from far lands, and new diseases that come with the ships" },
+  { k: 'enl', hc: 0.12, ps: 0.4, dig: 1.2, n: "Age of Enlightenment", ind: 1.6, yld: 1.3, en: 0.1, hl: 0.8, hw: 0.65, hr: 0, lit: 20, med: 4, birth: 1, fuel: 1, want: 1.2, def: 'flow', d: "Mills by the water, crop rotation, good roads, and the first steam engines" },
+  { k: 'ind', hc: 0.3, ps: 0.8, dig: 3, n: "Age of Industrial Reform", ind: 3, yld: 1.5, en: 0.3, hl: 0.75, hw: 0.4, hr: 1, lit: 25, med: 6, birth: 0.97, fuel: 1, want: 1.6, def: 'coal', post: 1, d: "Machine works, railways, steamships, and towns growing faster than their clean water" },
+  { k: 'mod', hc: 0.2, ps: 0.9, dig: 3, n: "Modern Age", ind: 5, yld: 2.2, en: 0.35, hl: 0.5, hw: 0.3, hr: 0.7, lit: 40, med: 16, birth: 0.8, fuel: 1, want: 2.2, def: 'mix', post: 1, d: "Electricity, chemical fertiliser, antiseptics, and power from many sources" }
+];
+// the ages in force on this map: the ages above with what the owner changed of them (ECO.eras, eraBuild below)
+let ERAS = ERA0.map(e => ({ ...e }));
+const ERA_GRP = [["Before the industrial revolution", 0, 4], ["After the industrial revolution", 4, 6]];
+const ERAK = Object.fromEntries(ERAS.map((e, i) => [e.k, i]));
+// the power: what a load made burns, by class of goods, and how much water and wind stand in. On a map of our own world the
+// class that is mana is crude oil, so oil burns from it there and mana is not offered; a fantasy map has no oil of its own, and
+// its owner makes a class for it if the world has one.
+const ENERGY = {
+  wood: { n: "Wood and charcoal", from: 0, cats: { fuel: 1.5 }, ind: 1, d: "Firewood and charcoal: found everywhere, but eats the forests and is heavy for the power it gives" },
+  flow: { n: "Water and wind mills", from: 0, flow: 1, ind: 1, flowInd: 0.1, d: "No fuel to buy, but the strength depends on the site: full on a river, wind on the coast, little on dry ground" },
+  coal: { n: "Coal", from: 3, cats: { coal: 1 }, ind: 1.1, d: "Stronger than wood for its weight; much digging and hauling" },
+  oil: { n: "Oil", from: 4, cats: { mana: 0.7 }, ind: 1.2, real: 1, d: "Strong and easy to carry; needs wells, or buying from states that have them" },
+  mana: { n: "Mana", from: 0, cats: { mana: 0.5 }, ind: 1.1, en0: 0.1, magic: 1, d: "Mana stones drive the works: little is burnt, but it is dear and rare; usable in any age" },
+  mix: { n: "A mix of sources", from: 5, cats: BLANK ? { coal: 0.45, mana: 0.2 } : { coal: 0.5, fuel: 0.1, mana: 0.05 }, flow: 0.25, ind: 1.25, flowInd: 0.05, d: "Coal, oil, water and wind together: losing one does not bring the whole down" }
+};
+const FLOW_AT = [0.35, 1, 0.75];                     // dry ground (wind only), a river or lake, the sea
+const eraIx = s => s && ERAK[s.era] != null ? ERAK[s.era] : 0;
+function eraOf(s) { return ERAS[eraIx(s)]; }
+// v0.33.0 (the owner, 1 Dec 2026): a class of goods the owner made can be a power of its own. Its works buy that class and no
+// other: a state on it with none at home must buy it in.
+const ucEn = k => typeof k === 'string' && k[0] === 'u' ? ECO.ucats.find(u => u.id === k && u.en && ECAT[u.id]) : null;
+function energyDef(k) {
+  if (ENERGY[k]) return ENERGY[k]; const u = ucEn(k); if (!u) return null;
+  return { n: ECAT[u.id].name, from: ERAK[u.ef] || 0, cats: { [u.id]: u.ep }, ind: 1.15, en0: 0.1, own: 1, d: tf("Your own power from the class “@1”: @2 units per load the machines make; no other class can stand in", ECAT[u.id].name, u.ep) };
+}
+const energyOk = (k, i) => { const g = energyDef(k); return !!g && g.from <= i && !(g.magic && BLANK) && !(g.real && !BLANK); };
+function energyKey(s) { const i = eraIx(s), k = s && s.ern; return energyOk(k, i) ? k : ERAS[i].def; }
+const eraSt = c => c.sto !== undefined ? c.sto : (c.st && ECO.states.find(s => s.id === c.st)) || null;
+const eraC = c => eraOf(eraSt(c));
+// what the age and the power do to a town's workshops: hands, and power burnt for each load
+function eraInd(c) { const s = eraSt(c), e = eraOf(s), g = energyDef(energyKey(s)); return e.ind * g.ind * (1 + (g.flowInd || 0) * FLOW_AT[c.port || 0]); }
+// The machines are what the power drives: a town without it still makes what its hands and its order make, and only the
+// machines' share of the gain (Ih is the rest) waits on the power. A power of its own (mana, a class the owner made) wants a
+// little even in an age that burns none.
+const eraHand = (I, ps) => Math.pow(I, 1 - ps);
+const eraPs = (e, g) => Math.max(e.ps, g.en0 ? 0.3 : 0);
+function eraWorkNeed(c, p, nk) {
+  const s = eraSt(c), e = eraOf(s), g = energyDef(energyKey(s)), en = Math.max(e.en, g.en0 || 0), I = eraInd(c), ps = eraPs(e, g); c.eNeed = 0; if (!(en > 0) || !g.cats || !(I > 1) || !(ps > 0)) return;
+  let t = 0; for (const m in p) t += p[m]; t *= en * (1 - eraHand(I, ps) / I); c.eNeed = t;
+  for (const [cat, w] of Object.entries(g.cats)) nk[cat] += t * w;
+}
+function eraWorkFill(c, nk, gk) {
+  const s = eraSt(c), e = eraOf(s), g = energyDef(energyKey(s)), I = eraInd(c), ps = eraPs(e, g); c.eFill = 1; if (!(I > 1) || !(ps > 0)) return 1;
+  let f = 0, q = 0; for (const [cat, x] of Object.entries(g.cats || {})) { const h = cat === 'coal' ? (c.hCoal || 0) + (c.wCoal || 0) : 0, n = nk[cat] - h; f += x * (n > 1e-9 ? clamp((gk[cat] - h) / n, 0, 1) : 1); q += x; }   // the hearths and forges have the coal first
+  if (g.flow) { f += g.flow * FLOW_AT[c.port || 0]; q += g.flow; }
+  c.eFill = q ? f / q : 1; const Ih = eraHand(I, ps);
+  return (Ih + (I - Ih) * c.eFill) / I;
+}
+// what the ground gives up: a later age digs deeper, and after the revolution digs twice as hard for its own power
+const DIGCAT = new Set(['ore', 'stone', 'fuel', 'coal', 'rare', 'mana']);
+const ENGOODS = { wood: g => g.id === 'charcoal', coal: g => g.id === 'coal', oil: g => g.cat === 'mana', mana: g => g.cat === 'mana' };
+ENGOODS.mix = g => ENGOODS.coal(g) || ENGOODS.oil(g);
+// and the fields and herds give more (v0.33.0: the land plan of 29e works only where a town needs whole hexes of fields, which
+// a town of a few thousand on a map of 30 to 60 km hexes never does, so the age's yield is laid on the ground's own goods too:
+// grain in full, meat, milk and beasts by half)
+const FARMCAT = { grain: 1, protein: 0.5, livestock: 0.5 };
+function eraDig(cities, prod) {
+  const byId = new Map(EGOODS.map(g => [g.id, g])), dig = HOOK.on('eraDig'), yld = HOOK.on('eraYield');
+  cities.forEach((c, k) => {
+    const s = eraSt(c), e = eraOf(s); if (e.dig === 1 && e.yld === 1) return; const ek = energyKey(s), own = ENGOODS[ek] || (g => g.cat === ek);
+    for (const [id, v] of prod[k]) { const g = byId.get(id); if (!g) continue;
+      if (dig && (DIGCAT.has(g.cat) || ucEn(g.cat))) prod[k].set(id, v * e.dig * (e.post && own(g) ? 2 : 1));
+      else if (yld && FARMCAT[g.cat]) prod[k].set(id, v * (1 + (e.yld - 1) * FARMCAT[g.cat])); }
+  });
+}
+// the goods of comfort a later age asks more of; what keeps people well or teaches them is reckoned against need, and is left
+const ERA_WANT = new Set(['tools', 'tech', 'drink', 'furniture', 'build', 'textile', 'pottery', 'jewelry', 'perfume', 'clothing', 'leather', 'sugar', 'carpet', 'oil']);
+// the heating: part of it burns coal, which the hearths have before the works do, and a town's coal to spare beyond all it
+// needs warms it as well as wood does (29zzf)
+// Wood and coal stand in for each other by price (v0.33.0, Claude's fix for the coal towns cut off by coal's own class): a town
+// splits the fuel of its hearths and of its forges and kilns between the two by what each cost it last year, from a base the
+// age sets (hc), with an elasticity of two; the machines' power is apart, and burns only what the state chose.
+const FUEL_EL = 2, FUEL_SPLIT = [0.01, 0.85];
+let fuelPx = { ver: -1, at: new Map() };
+function fuelShare(c) {
+  const E = ECON, hc = eraC(c).hc; if (!ECAT.coal) return 0;
+  if (fuelPx.ver !== (E ? E.ver : -2)) { fuelPx = { ver: E ? E.ver : -2, at: new Map() }; if (E && E.P1) E.cities.forEach((o, k) => fuelPx.at.set(o.id, [E.P1[k].fuel, E.P1[k].coal])); }
+  const px = fuelPx.at.get(c.id), pf = px && px[0] > 0 ? px[0] : ECAT.fuel.v, pc = px && px[1] > 0 ? px[1] : ECAT.coal.v, r = Math.pow(pf / pc, FUEL_EL);
+  return clamp(hc * r / (1 - hc + hc * r), FUEL_SPLIT[0], FUEL_SPLIT[1]);
+}
+function eraHeat(c, m) { const sh = fuelShare(c), h = m.fuel * sh; m.fuel -= h; m.coal = (m.coal || 0) + h; c.hCoal = h; c.heatF = m.fuel; c.cShare = sh; }
+// the forges and kilns: the same share of the fuel their recipes take is bought as coal
+function eraWorkFuel(c, p, nk) {
+  let f = 0; for (const m in p) { const q = EWORK[m] && EWORK[m].in && EWORK[m].in.fuel; if (q > 0) f += p[m] * q; }
+  const x = f * (c.cShare || 0); nk.fuel = Math.max(0, nk.fuel - x); nk.coal = (nk.coal || 0) + x; c.wCoal = x;
+}
+// what of the town's coal is left for the machines once the hearths and the forges have theirs, and how far the fuel of the
+// two together goes for the forges and kilns
+function coalForPower(c, nk, gk) { return Math.max(0, (gk.coal || 0) - (c.hCoal || 0) - (c.wCoal || 0)); }
+function fuelFamilyFill(c, nk, gk) {
+  const pw = Math.max(0, (nk.coal || 0) - (c.hCoal || 0) - (c.wCoal || 0)), used = Math.min(pw, coalForPower(c, nk, gk));
+  const n = (nk.fuel || 0) + (nk.coal || 0) - pw; return n > 1e-9 ? clamp(((gk.fuel || 0) + (gk.coal || 0) - used) / n, 0, 1) : 1;
+}
+function eraWarmth(c, k) {
+  const E = ECON, f = E && E.MK && E.MK[k] && E.MK[k].fuel, q = E && E.MK && E.MK[k] && E.MK[k].coal; if (!f) return null;
+  const av = b => b ? Math.max(0, b[0] - b[3] + b[2]) : 0, h = c.hCoal || 0, cq = av(q), cw = q ? Math.min(cq, h) + Math.max(0, cq - q[1]) : 0;   // the hearths' share first, and what is over when the works have theirs
+  return { have: av(f) + cw, need: f[1] + h };
+}
+function eraWant(c, m) { const w = eraC(c).want; if (w !== 1) for (const cat in m) if (ERA_WANT.has(cat)) m[cat] *= w; }
+// what an age does to each kind of way: land, afloat, by rail (an age without railways: as a royal road), a quay half and half
+function eraModes(e) { const hr = e.hr > 0 ? e.hr : (0.6 * HAULM.road) / (RAIL_STEP * HAULM.rail); return { l: e.hl, w: e.hw, r: hr, q: (e.hl + e.hw) / 2 }; }
+const eraNoRail = c => !(eraC(c).hr > 0);
+// ---------- the state card ----------
+function eraFxLine(e) {
+  const o = [], x = v => Math.round(v * 100) / 100;
+  if (e.ind !== 1) o.push(tf("Workshop output per head ×@1", x(e.ind))); if (e.yld !== 1) o.push(tf("Field yield ×@1", x(e.yld))); if (e.hl !== 1) o.push(tf("Over land ×@1", x(e.hl))); if (e.hw !== 1) o.push(tf("Afloat ×@1", x(e.hw))); o.push(e.hr > 0 ? tf("Rail ×@1", x(e.hr)) : "No railways yet: railways drawn are priced as royal roads");
+  if (e.want !== 1) o.push(tf("Demand for goods of comfort ×@1", x(e.want))); if (e.dig !== 1) o.push(tf("Mining ×@1", x(e.dig))); if (e.fuel !== 1) o.push(tf("Heating fuel per head ×@1", x(e.fuel)));
+  if (e.lit) o.push(tf("Literacy @1", (e.lit > 0 ? '+' : '') + e.lit)); if (e.med) o.push(tf("Health @1", (e.med > 0 ? '+' : '') + e.med));
+  if (e.birth !== 1) o.push(tf("Births ×@1", x(e.birth))); if (e.en && e.ps) o.push(tf("Machines burn @1 power per load; the machines' @2% of the gain runs only with power", e.en, Math.round(100 * e.ps)));
+  return o.length ? o.join(' · ') : "The starting point: every number as it was";
+}
+function eraStateFill(s) {
+  if (!ECON || !ECON.cities) return null; let n = 0, f = 0;
+  for (const c of ECON.cities) if (c.sto === s && c.eNeed != null && (c.eNeed > 0 || energyDef(energyKey(s)).flow)) { const w = Math.max(0.01, c.pop || 1); n += w; f += w * (c.eFill != null ? c.eFill : 1); }
+  return n ? f / n : null;
+}
+function eraStateForm(s) {
+  const dis = editable ? '' : ' disabled', i = eraIx(s), e = ERAS[i], ek = energyKey(s), g = energyDef(ek), fill = eraStateFill(s);
+  const opts = ERA_GRP.map(([gn, a, b]) => `<optgroup label="${gn}">${ERAS.slice(a, b).map((x, j) => `<option value="${x.k}"${a + j === i ? ' selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('');
+  const op = ([k, x]) => `<option value="${k}"${k === ek ? ' selected' : ''}>${esc(x.n)}</option>`, mine = ECO.ucats.filter(u => u.en && energyOk(u.id, i)).map(u => [u.id, energyDef(u.id)]);
+  const eo = Object.entries(ENERGY).filter(([k]) => energyOk(k, i)).map(op).join('') + (mine.length ? `<optgroup label="Your own powers">${mine.map(op).join('')}</optgroup>` : '');
+  return `<div class="ssec"><h5>Age and power</h5>` + ecoIn("Age of the state", `<select data-f="sera"${dis}>${opts}</select>`)
+    + `<div class="tr w">${esc(e.d)}<br>${esc(eraFxLine(e))}</div>`
+    + ecoIn("Main power", `<select data-f="sern"${dis}>${eo}</select>`)
+    + `<div class="tr w">${esc(g.d)}${fill != null ? esc(tf(" · the state's works get @1% of the power they need, on average", Math.round(100 * fill))) : ''}</div></div>`;
+}
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!editable || (el.dataset.f !== 'sera' && el.dataset.f !== 'sern')) return;
+  const box = el.closest('[data-s]'), s = box && ECO.states.find(x => x.id === box.dataset.s); if (!s) return;
+  if (el.dataset.f === 'sera') { if (ERAK[el.value] == null) return; if (el.value === 'med') delete s.era; else s.era = el.value; if (s.ern && !energyOk(s.ern, eraIx(s))) delete s.ern; }
+  else { if (!energyOk(el.value, eraIx(s))) return; if (el.value === ERAS[eraIx(s)].def) delete s.ern; else s.ern = el.value; }
+  ecoChanged(false); ecoRender();
+});
+// a state set past the middle age shows it on its folded card
+{ const sc = stateChips; stateChips = function (s, cnt) { const i = eraIx(s); return sc(s, cnt) + (i ? `<span class="chip0" title="${esc(ERAS[i].n + ' · ' + energyDef(energyKey(s)).n)}">${esc(ERAS[i].n.replace(/^ยุค/, ''))}</span>` : ''); }; }
+// ---------- a class of the owner's own as power ----------
+function eraUcatForm(u) {
+  const ef = ERAK[u.ef] != null ? u.ef : 'ind';
+  return `<div class="erow"><label title="States can pick this class as their main power, on the state card"><input type="checkbox" data-f="uen"${u.en ? ' checked' : ''}> Can be used as power</label>`
+    + (u.en ? `<label>Used per load made <input type="number" data-f="uep" min="0.05" max="5" step="0.05" value="${u.ep}"></label><label>Usable from <select data-f="uef">${ERA_GRP.map(([gn, a, b]) => `<optgroup label="${gn}">${ERAS.slice(a, b).map(x => `<option value="${x.k}"${x.k === ef ? ' selected' : ''}>${x.n}</option>`).join('')}</optgroup>`).join('')}</select></label>` : '')
+    + `</div>` + (u.en ? `<div class="tr w">${esc(tf("Used by @1 state(s). Their towns buy this class for their machines; without it, the machines stop", ECO.states.filter(s => energyKey(s) === u.id).length))}</div>` : '');
+}
+$('ecobody').addEventListener('change', e => {
+  const el = e.target, f = el.dataset.f; if (!editable || (f !== 'uen' && f !== 'uep' && f !== 'uef')) return;
+  const box = el.closest('[data-u]'), u = box && ECO.ucats.find(x => x.id === box.dataset.u); if (!u) return;
+  if (f === 'uen') { if (el.checked) { u.en = 1; if (!(u.ep > 0)) u.ep = 1; if (ERAK[u.ef] == null) u.ef = 'ind'; } else { delete u.en; for (const s of ECO.states) if (s.ern === u.id) delete s.ern; } }
+  else if (f === 'uep') { const v = parseFloat(el.value); if (v > 0) u.ep = clamp(v, 0.05, 5); }
+  else if (f === 'uef' && ERAK[el.value] != null) { u.ef = el.value; for (const s of ECO.states) if (s.ern === u.id && !energyOk(u.id, eraIx(s))) delete s.ern; }
+  ecoChanged(false); ecoRender();
+});
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.ucats)) ? b.ucats : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x]));
+  for (const u of ECO.ucats) { const r = raw.get(u.id); if (!r || !r.en) continue; u.en = 1; u.ep = ecoNum(r.ep, 0.05, 5, 1); u.ef = ERAK[r.ef] != null ? r.ef : 'ind'; } }; }
+{ const ld = ecoLoad; ecoLoad = function (b) { ld(b); const raw = new Map(((b && Array.isArray(b.states)) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x]));
+  for (const s of ECO.states) { const r = raw.get(s.id); delete s.era; delete s.ern; if (!r) continue; if (ERAK[r.era] > 0) s.era = r.era; if (typeof r.ern === 'string' && energyOk(r.ern, eraIx(s)) && r.ern !== ERAS[eraIx(s)].def) s.ern = r.ern; } }; }
+// ---------- the community's heating: a hearth in each house, or pipes of hot water ----------
+// The owner, 1 Dec 2026: a community can be marked as heated by pipes, a utility like its sewers. The pipes' own boilers warm
+// a little of the town (PIPE_BASE of its heating), and each workshop running in it adds a fifth of that, from heat that would
+// otherwise go up its chimney. The share stops at PIPE_MAX.
+Object.assign(COMT, { dheat: { name: "District heating pipes", why: "Hot water piped into homes from central boilers and the workshops: heating fuel falls by 8%, and by a fifth more of that for each fuel-burning workshop in the community, up to 60%" } });
+const PIPE_BASE = 0.08, PIPE_PER = 0.2, PIPE_MAX = 0.6;
+// v0.33.0 (the owner): only a workshop that burns fuel counts: one whose recipe takes fuel or coal, or any workshop of a town
+// whose machines run on a power that is burnt (wood, coal, oil, a mix, or a class the owner made). Water, wind and mana stones
+// burn nothing.
+const energyBurns = g => !!g && !!g.cats && Object.keys(g.cats).some(k => k === 'fuel' || k === 'coal' || (k === 'mana' && BLANK) || !!ucEn(k));
+// v0.33.0 (the owner: count only the workshops that burn fuel; then, Claude's fix, count them by how much they burn): a town's
+// fuel-burning works are reckoned in standard workshops, PIPE_UNIT being what one kind of fuel-burning workshop of a city of
+// 7,000 burns in a year at the middle age (measured on the mild test map: a city burns 0.75 over ten kinds); a capital comes
+// to about 23, a city 10, a market town 2.6, a village a tenth.
+const PIPE_UNIT = 0.075;
+function heatPipe(c, p, nk) {
+  c.pipe = 0; c.pipeN = 0; if (!comTr(c.id).includes('dheat')) return;
+  let b = 0; for (const m in p) { const q = EWORK[m] && EWORK[m].in; if (q) b += p[m] * ((q.fuel || 0) + (q.coal || 0)); }
+  if (c.eNeed > 0 && energyBurns(energyDef(energyKey(eraSt(c))))) b += c.eNeed;
+  const n = b / PIPE_UNIT, s = Math.min(PIPE_MAX, PIPE_BASE * (1 + PIPE_PER * n)), hf = c.heatF || 0, hc = c.hCoal || 0; c.pipe = s; c.pipeN = n; c.pipeB = b;
+  nk.fuel = Math.max(0, nk.fuel - hf * s); if (hc > 0) { nk.coal = Math.max(0, nk.coal - hc * s); c.hCoal = hc * (1 - s); }
+}
+// ---------- the ages of this map, as the owner sets them (v0.33.0) ----------
+// Every number of the six ages can be changed for one map, and every age renamed; the two groups and the order stay, as the
+// powers open by the order of the ages. Bounds keep a value where the years still run (the 30-year runs of t111).
+const ERAF = [['ind', "Workshop output per head (×)", 0.2, 10, 0.05], ['ps', "Machines' share, which needs power (0 to 1)", 0, 1, 0.05], ['en', "Power per load made", 0, 5, 0.05],
+  ['yld', "Field yield (×)", 0.2, 5, 0.05], ['dig', "Mining (×)", 0.2, 10, 0.05], ['hl', "Carriage over land (×)", 0.1, 3, 0.01], ['hw', "Carriage afloat (×)", 0.1, 3, 0.01], ['hr', "Carriage by rail (×); 0 is no railways yet", 0, 3, 0.01], ['want', "Demand for goods of comfort (×)", 0.2, 5, 0.05],
+  ['lit', "Literacy (points added)", -50, 80, 1], ['med', "Health (points added)", -30, 40, 1], ['birth', "Births (×)", 0.2, 2, 0.01], ['fuel', "Heating fuel per head (×)", 0.2, 5, 0.05],
+  ['hc', "Share of fuel bought as coal when wood and coal cost the same", 0, 0.95, 0.01]];
+ECO.eras = { v: {}, n: {} };
+function eraBuild() {
+  const E = ECO.eras || { v: {}, n: {} };
+  ERAS = ERA0.map(e => { const o = { ...e, ...(E.v[e.k] || {}) }; if (E.n[e.k]) o.n = E.n[e.k]; return o; });
+}
+const eraEdited = () => { const E = ECO.eras || {}; return Object.keys(E.v || {}).length + Object.keys(E.n || {}).length; };
+// one age at a time: the side panel is narrow, so the age is picked from a list and its numbers stand one under another
+let ERA_SEL = 'med';
+function eraTableHTML() {
+  const dis = editable ? '' : ' disabled', E = ECO.eras, e = ERAS.find(x => x.k === ERA_SEL) || ERAS[0], ed = k => Object.keys(E.v[k] || {}).length + (E.n[k] ? 1 : 0);
+  const pick = `<select data-erasel aria-label="Age to change">${ERA_GRP.map(([gn, a, b]) => `<optgroup label="${gn}">${ERAS.slice(a, b).map(x => `<option value="${x.k}"${x.k === e.k ? ' selected' : ''}>${esc(x.n)}${ed(x.k) ? ' *' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const z = ERA0.find(x => x.k === e.k);
+  const rows = ERAF.map(([f, lab, lo, hi, st]) => { const ch = E.v[e.k] && E.v[e.k][f] != null; return `<label class="ef"><span>${lab}${ch ? esc(tf(" (default @1)", z[f])) : ''}</span><input type="number" style="width:6em${ch ? ';font-weight:700' : ''}" data-eraf="${e.k}|${f}" min="${lo}" max="${hi}" step="${st}" value="${e[f]}"${dis}></label>`; }).join('');
+  const body = `<p class="note">Pick an age and change its numbers. Every value is against the default Middle Age. The ages can be renamed; their order and groups stay, as each power opens by the order of the ages. An age you changed is marked *.</p>`
+    + ecoIn("Era", pick) + ecoIn("Name of the age", `<input type="text" data-eran="${e.k}" maxlength="40" value="${esc(e.n)}"${dis}>`) + rows
+    + `<div class="btns"><button type="button" class="btn" data-erareset${eraEdited() ? '' : ' disabled'}${dis}>Reset every age</button></div>`;
+  return efold('eras', "Ages of this map", eraEdited() ? tf("@1 values changed", eraEdited()) : "Defaults", body, false);
+}
+{ const es = ecoStatesHTML; ecoStatesHTML = function () { return eraTableHTML() + es(); }; }
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (el.dataset && el.dataset.erasel != null) { if (ERAK[el.value] != null) { ERA_SEL = el.value; ecoRender(); } return; }
+  if (!editable || !el.dataset || (el.dataset.eraf == null && el.dataset.eran == null)) return;
+  const E = ECO.eras;
+  if (el.dataset.eran != null) { const k = el.dataset.eran, v = el.value.trim().slice(0, 40), z = ERA0.find(x => x.k === k); if (!z) return; if (!v || v === z.n) delete E.n[k]; else E.n[k] = v; }
+  else { const [k, f] = el.dataset.eraf.split('|'), F = ERAF.find(x => x[0] === f), z = ERA0.find(x => x.k === k), v = parseFloat(el.value); if (!F || !z || !isFinite(v)) return;
+    const w = clamp(v, F[2], F[3]), o = E.v[k] || (E.v[k] = {}); if (Math.abs(w - z[f]) < 1e-9) delete o[f]; else o[f] = w; if (!Object.keys(o).length) delete E.v[k]; }
+  eraBuild(); ecoChanged(false); ecoRender();
+});
+$('ecobody').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-erareset]'); if (!b || !editable) return; ECO.eras = { v: {}, n: {} }; eraBuild(); ecoChanged(false); ecoRender(); });
+{ const sr = ecoSerial; ecoSerial = function () { const o = sr(); if (eraEdited()) o.eras = JSON.parse(JSON.stringify(ECO.eras)); return o; }; }
+{ const ld = ecoLoad; ecoLoad = function (b) {
+  const E = { v: {}, n: {} }, r = b && b.eras && typeof b.eras === 'object' ? b.eras : {};
+  for (const z of ERA0) { const n = r.n && typeof r.n[z.k] === 'string' ? r.n[z.k].trim().slice(0, 40) : ''; if (n && n !== z.n) E.n[z.k] = n;
+    const v = r.v && r.v[z.k]; if (v && typeof v === 'object') for (const [f, , lo, hi] of ERAF) if (typeof v[f] === 'number' && isFinite(v[f])) { const w = clamp(v[f], lo, hi); if (Math.abs(w - z[f]) > 1e-9) (E.v[z.k] = E.v[z.k] || {})[f] = w; } }
+  ECO.eras = E; eraBuild(); ld(b); }; }
+// ---------- carriage: what each way costs on this map, what a line can carry, and how it fills (v0.33.0) ----------
+// The owner, 1 Dec 2026, on Claude's logistics audit: fix it as recommended. Three of the fixes live here:
+//  - each way's cost can be set for one map, from the costs the engine has always used or from the Roman proportions of the
+//    ORBIS model (Diocletian's edict: sea 1, river downstream 5, upstream 10, wagon 52), and a river costs more against its
+//    current than with it;
+//  - a line carries only so much a year: past what its kind of way takes in comfort, each load costs more (no hard wall);
+//  - a sea or river line carries more where its ports have the ships the town needs.
+const HAULF = [['sea', "Sea and lakes", 0.02, 5], ['river', "Great river", 0.05, 5], ['small', "Small rivers (against great rivers)", 0.2, 5], ['up', "Upriver (against downstream)", 1, 5],
+  ['quay', "Loading at a town's quay", 0.1, 5], ['bank', "Loading at a bank", 0.1, 5], ['rail', "Railway", 0.1, 5], ['road', "Roads", 0.1, 5], ['land', "Land off the roads", 0.1, 5],
+  ['dens', "Busy-line discount (1 is up to 25% off, 0 turns it off)", 0, 2], ['back', "Return-way discount (1 is up to 30% off, 0 turns it off)", 0, 2]];
+const HAULP = {
+  base: { name: "Engine defaults", v: { ...HAUL0 } },
+  // Roman: the sea and the rivers brought to the land's cost by the ORBIS proportions, the land left as it is (a cart road
+  // already doubles the price of grain in about 460 km, near ORBIS's 300)
+  roman: { name: "Roman proportions (ORBIS)", v: { ...HAUL0, sea: 0.12, river: 0.42, up: 2 } },
+};
+ECO.haul = { p: 'base', v: { ...HAUL0 } };
+function haulApply() { HAULM = { ...HAUL0, ...(ECO.haul && ECO.haul.v || {}) }; }
+const hv = (o, k) => o && typeof o[k] === 'number' ? o[k] : 1;
+const haulEdited = () => HAULF.some(([k]) => Math.abs(hv(ECO.haul.v, k) - 1) > 1e-9);
+// ---- what a line carries in comfort, in loads a year, by kind of way (Claude's numbers, set against the loads the test maps
+// and Gresland carry: their busiest lines run at about their comfort, most well under it)
+const LCAP = { sea: 60, river: 24, small: 6, rail: 40, road: 10, land: 3 };
+const LOADS = new Map();                           // each line's load, smoothed over the years (half last year, half before)
+let shipFill = new Map();
+function linkCap(L, cities) {
+  const sea = Math.max(0, L.wet - L.riv), riv = Math.max(0, L.riv - L.small), sm = L.small, rl = L.rail, rd = L.road, ln = Math.max(0, L.dry - L.rail - L.road), n = sea + riv + sm + rl + rd + ln;
+  if (!n) return Infinity;
+  const fa = shipFill.get(cities[L.ia].id), fb = shipFill.get(cities[L.ib].id), f = 0.5 + 0.5 * Math.min(1.5, ((fa == null ? 1 : fa) + (fb == null ? 1 : fb)) / 2);   // the ships the ports have
+  const wet = x => x * f;
+  return n / (sea / wet(LCAP.sea) + riv / wet(LCAP.river) + sm / wet(LCAP.small) + rl / LCAP.rail + rd / LCAP.road + ln / LCAP.land);
+}
+function linkCong(L, cities) {
+  const o = LOADS.get(L.id), v = o ? o.v : 0; if (!(v > 0)) { L.cap = linkCap(L, cities); L.load = 0; L.cong = 1; return 1; }
+  const cap = linkCap(L, cities), u = v / cap; L.cap = cap; L.load = u; L.cong = Math.min(10, 1 + u * u); return L.cong;
+}
+// v0.33.0, the owner's request of 1 Dec 2026 (one trip carries many trades): a line that runs busy costs less a load, for its
+// wagons and boats go out full and often, up to a quarter off at half its comfort; past its comfort the crowding takes over, so
+// a load's cost runs high when a line is idle, lowest at about a third of its comfort, and climbs when it is crammed. And the way with less on
+// it costs less, up to three tenths off when nothing comes back, for the carts and boats go back anyway. Both from the loads
+// of the years before, halved each year, so a line does not swing; both can be set from 0 to 2 in the carriage table.
+const DENS = 0.25, DENS_AT = 0.5, BACKD = 0.3, BACK_AT = 0.1;   // the return way counts once a line runs at a tenth of its comfort: carts go out and back on any line in use
+function linkShare(L, cities, dir) {
+  L.dsc = 0; if (dir > 0) L.bkF = 0; else L.bkB = 0;
+  const o = LOADS.get(L.id); if (!o || !(o.v > 0)) return 1;
+  const cap = isFinite(L.cap) ? L.cap : linkCap(L, cities); if (!isFinite(cap) || !(cap > 0)) return 1;
+  const w = Math.min(1, o.v / cap / DENS_AT); let m = 1;
+  if (HOOK.on('density')) { L.dsc = DENS * HAULM.dens * w; m *= 1 - L.dsc; }
+  if (HOOK.on('backhaul')) { const mine = dir > 0 ? o.f : o.b, t = o.f + o.b, sh = t > 0 ? mine / t : 0.5, b = BACKD * HAULM.back * Math.min(1, o.v / cap / BACK_AT) * Math.max(0, 1 - 2 * sh); if (dir > 0) L.bkF = b; else L.bkB = b; m *= 1 - b; }
+  return Math.max(0.2, m);
+}
+// what one way of a line costs: its kinds of way, each under the age of the two ends, and as full as it ran
+function linkDirCost(L, cities, dir) {
+  const c = dir > 0 ? L.cF : L.cB; if (!c) return L.cost;
+  let m = { l: 1, w: 1, r: 1, q: 1 };
+  if (HOOK.on('eraHaul')) { const a = eraModes(eraC(cities[L.ia])), b = eraModes(eraC(cities[L.ib])); m = { l: (a.l + b.l) / 2, w: (a.w + b.w) / 2, r: (a.r + b.r) / 2, q: (a.q + b.q) / 2 }; }
+  const A = cities[L.ia], B = cities[L.ib], pw = HOOK.on('lawWork') ? ((A && A.lx ? A.lx.haul : 1) + (B && B.lx ? B.lx.haul : 1)) / 2 : 1;   // v0.34.0: convicts mend the roads, so the way by land costs less (29zzk)
+  const s = c.w * m.w + c.r * m.r + c.l * m.l * pw + c.q * m.q; if (!(s > 0)) return L.cost;
+  return s * (HOOK.on('capacity') ? linkCong(L, cities) : 1) * linkShare(L, cities, dir);
+}
+// before the year: the ships each port had last year; after it: each line's load
+{ const ec = econCompute; econCompute = function () {
+  shipFill = new Map(); const E0 = ECON; if (E0 && E0.MK) E0.cities.forEach((c, k) => { const m = E0.MK[k].ships; if (m && m[1] > 0.01) shipFill.set(c.id, clamp((m[0] - m[3] + m[2]) / m[1], 0, 1.5)); });
+  haulApply();
+  const r = ec.apply(this, arguments);
+  try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); const o = LOADS.get(L.id); LOADS.set(L.id, o == null ? { v: L.vol, f: L.fwd, b: L.back } : { v: 0.5 * o.v + 0.5 * L.vol, f: 0.5 * o.f + 0.5 * L.fwd, b: 0.5 * o.b + 0.5 * L.back }); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
+  return r; }; }
+// what a stop is a stretch of, for its card (11)
+function stopWhy(L) { const M = ECON && ECON.links.find(x => x.id === L.on); return M ? tf("A stretch of the @1 from @2 to @3 that passes this community, so the community loads and unloads on that line", linkName(M), ECON.cities[M.ia].name, ECON.cities[M.ib].name) : "A stretch of a line that passes this community"; }
+// ---- the line's card: how full it runs, and a railway an age has not reached
+{ const tl = tradeLinkHTML; tradeLinkHTML = function (L) {
+  let h = tl(L); if (!L || L.fail || !ECON) return h;
+  const A = ECON.cities[L.ia], B = ECON.cities[L.ib];
+  if (isFinite(L.cap) && L.load != null) h += `<div class="tr${L.load > 1 ? ' mine' : ' w'}">${esc(tf("Carries about @1 loads a year in comfort; last year it ran at @2%", fmtL(L.cap), Math.round(100 * L.load)))}${L.cong > 1.05 ? esc(tf(" crowded: carriage costs @1% more", Math.round(100 * (L.cong - 1)))) : ''}</div>`;
+  if (L.dsc > 0.005) h += `<div class="tr w">${esc(tf("Busy line, wagons and boats go out full: carriage @1% off", Math.round(100 * L.dsc)))}</div>`;
+  for (const [b, X] of [[L.bkF, A], [L.bkB, B]]) if (b > 0.005) h += `<div class="tr w">${esc(tf("The return way from @1 carries less: @2% off", X.name, Math.round(100 * b)))}</div>`;
+  if (L.rail > 0 && (eraNoRail(A) || eraNoRail(B))) h += `<div class="tr mine">This railway runs in a state whose age has no railways: it is priced as a royal road</div>`;
+  if (L.cF && L.cB && Math.abs(L.cF.w - L.cB.w) > 0.01) h += `<div class="tr w">${esc(tf("Afloat out @1, back @2 (upriver costs more)", fmtL(L.cF.w), fmtL(L.cB.w)))}</div>`;
+  return h; }; }
+// ---- the table, at the top of the classes of goods
+function haulHTML() {
+  const dis = editable ? '' : ' disabled', H = ECO.haul, p = HAULP[H.p] ? H.p : 'custom';
+  const pick = `<select data-haulp${dis}>${Object.entries(HAULP).map(([k, x]) => `<option value="${k}"${k === p ? ' selected' : ''}>${x.name}</option>`).join('')}<option value="custom"${p === 'custom' ? ' selected' : ''}>Custom</option></select>`;
+  const rows = HAULF.map(([k, lab, lo, hi]) => ecoIn(lab, `<input type="number" style="width:6em" data-haul="${k}" min="${lo}" max="${hi}" step="0.01" value="${hv(H.v, k)}"${dis}>`)).join('');
+  const body = `<p class="note">Multipliers of what each way costs on this map; 1 is the engine's default. The Roman proportions come from Stanford's ORBIS model, worked from Diocletian's price edict: the sea cheapest, rivers about 5 times dearer, upriver 10 times, and wagons on land about 52 times. A river's way is known from its mouth; draw your own rivers from source to mouth.</p><p class="note">A busy line costs less a load, for its wagons and boats go out full and often; the way with less on it costs less again, for the wagons and boats go back anyway. Both follow the loads of the years before; set 0 to turn them off</p>`
+    + ecoIn("Preset", pick) + rows;
+  return efold('haul', "Carriage costs of this map", haulEdited() ? (HAULP[p] ? HAULP[p].name : "Custom") : "Defaults", body, false);
+}
+{ const ch = ecoCatsHTML; ecoCatsHTML = function () { return haulHTML() + ch(); }; }
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!editable || !el.dataset || (el.dataset.haul == null && el.dataset.haulp == null)) return;
+  if (el.dataset.haulp != null) { const P = HAULP[el.value]; if (!P) return; ECO.haul = { p: el.value, v: { ...P.v } }; }
+  else { const F = HAULF.find(f => f[0] === el.dataset.haul), v = parseFloat(el.value); if (!F || !isFinite(v)) return; ECO.haul.v[F[0]] = clamp(v, F[2], F[3]); ECO.haul.p = Object.keys(HAULP).find(k => HAULF.every(([q]) => Math.abs(hv(HAULP[k].v, q) - hv(ECO.haul.v, q)) < 1e-9)) || 'custom'; }
+  haulApply(); ecoChanged(true); ecoRender();
+});
+{ const sr = ecoSerial; ecoSerial = function () { const o = sr(); if (haulEdited()) o.haul = JSON.parse(JSON.stringify(ECO.haul)); return o; }; }
+{ const ld = ecoLoad; ecoLoad = function (b) {
+  const r = b && b.haul && typeof b.haul === 'object' ? b.haul : {}, v = { ...HAUL0 };
+  for (const [k, , lo, hi] of HAULF) if (r.v && typeof r.v[k] === 'number' && isFinite(r.v[k])) v[k] = clamp(r.v[k], lo, hi);
+  ECO.haul = { p: HAULP[r.p] ? r.p : 'custom', v }; if (!Object.keys(HAULP).some(k => k === ECO.haul.p)) ECO.haul.p = Object.keys(HAULP).find(k => HAULF.every(([q]) => Math.abs(hv(HAULP[k].v, q) - v[q]) < 1e-9)) || 'custom';
+  haulApply(); LOADS.clear(); ld(b); }; }
+// ---- the network kept from year to year (v0.33.0, Claude's fix 6 of the logistics audit) ----
+// The lines were laid anew every year though nothing they rest on had moved: a year of the extra-large test world spent two of
+// its five seconds on them. Now they are kept while everything they rest on is the same: the towns and their ranks and quays,
+// the user's lines, centres and parents, the ground, the roads and railways, the rivers and lanes, ice, walls, the states and
+// their quarrels, the carriage table, the hex's size and the switches. A line kept is a fresh copy, with this year's loads empty.
+const netHash = (h, x) => Math.imul(h ^ x, 16777619) >>> 0;
+function netSig(cities) {
+  let h = 2166136261;
+  const str = s => { s = String(s); for (let i = 0; i < s.length; i++) h = netHash(h, s.charCodeAt(i)); };
+  const arr = a => { for (let i = 0; i < a.length; i++) h = netHash(h, (a[i] * 1024) | 0); };
+  for (const c of cities) str(c.id + ':' + c.h + ':' + hubRank(c) + ':' + (c.port || 0) + ':' + (c.st || '') + ';');
+  str(JSON.stringify([...ED.tlinks]) + JSON.stringify([...ED.tlhid]) + JSON.stringify([...ED.tparent]) + JSON.stringify([...ED.hubs]));
+  for (let i = 0; i < N; i++) h = netHash(h, eff(i).charCodeAt(0));
+  for (const k of RDE) h = netHash(h, k); for (const k of RAILE) h = netHash(h, k ^ 0x5bd1e995);
+  arr(RDH); arr(NAVR); arr(RIVM); arr(RIVD); arr(LANE); arr(ICEF); arr(ICEX); arr(EDGEC); arr(NEARC); str(typeof ZO === 'string' ? ZO : '');
+  str(ECO.cells.join ? ECO.cells.join('') : ECO.cells); str(JSON.stringify(ECO.states.map(s => [s.id, s.sys, s.rel])));
+  str(JSON.stringify(HAULM) + EMAX + ':' + ECOX.km + ':' + RAIL_STEP + ':' + TU('rivalStep') + ':' + [...HOOK.off].join(','));
+  return h;
+}
+let NETC = null;
+{ const en = eNetwork; eNetwork = function (cities) {
+  if (!HOOK.on('netCache')) { NETC = null; return en(cities); }
+  const sig = netSig(cities), idx = new Map(cities.map((c, k) => [c.id, k]));
+  if (NETC && NETC.sig === sig && cities.length === NETC.n) {
+    cities.forEach(c => { const o = NETC.cs.get(c.id); if (!o) return; c.rank = o.rank; c.chosen = o.chosen; c.hub = o.hub; c.stop = o.stop; c.mesh = o.mesh; c.home = o.home != null && idx.has(o.home) ? idx.get(o.home) : -1; });
+    NETC.hits++; HOOK.on('localLinks'); HOOK.on('passStops');   // the kept lines hold the local tracks laid with them
+    return NETC.links.map(L => Object.assign({}, L, { ia: idx.get(L.a), ib: idx.get(L.b), vol: 0, fwd: 0, back: 0, goods: new Map(), cats: new Map(), cdir: new Map() }));
+  }
+  const out = en(cities);
+  NETC = { sig, n: cities.length, hits: 0, links: out.map(L => Object.assign({}, L)), cs: new Map(cities.map(c => [c.id, { rank: c.rank, chosen: c.chosen, hub: c.hub, stop: c.stop, mesh: c.mesh, home: c.home >= 0 ? cities[c.home].id : null }])) };
+  return out; }; }
+// ---------- the labour pool and the labour laws of workshops and fields (v0.34.0) ----------
+// The owner (1 Dec 2026) asked for workshop policies with many measures to choose from, the dark ones among them (children's
+// work, convicts' work), and for harvest standards; he took Claude's way of doing it:
+// 1. the hands come from the people: a town's workshops and fields are worked by its grown, as a share against the map's mean,
+//    so a town of children and old works less, and the map as a whole the same as before;
+// 2. each law moves one lever of that pool (who works, how long, how safe, who owns the field), and its price comes through
+//    the systems already there: health, deaths, children's deaths, literacy, unrest, leaving and coming;
+// 3. most of the price comes later: children kept from school grow up unlettered, so a town's skill falls over the years of
+//    a childhood (the stock D.lq, carried by the timeline), and the dead of long hours and of convict work are gone for good;
+// 4. the age's share of machine work sets what unskilled hands are worth: long hours, children and convicts give half their
+//    gain in a hand workshop and all of it under machines.
+// The old order of work (EREG, 29g) is read from old maps and turned into these laws. The figures are Claude's, set against
+// thirty years on both test maps (test t113): no law is better than the plain one in everything over thirty years, and the dark
+// ones gain early and lose later.
+const LAWG = {
+  hours: { n: "Working hours", o: {
+    one: { n: "One shift", d: "One day shift: the middle way" },
+    two: { n: "Two shifts", d: "The works run day and night: more goods, night pay to find, and night workers' health a little worse", out: 0.12, cost: 0.06, hp: -1, well: -2 },
+    long: { n: "Long hours", d: "Workers labour fourteen to sixteen hours a day: more goods, and tired, sick and injured people", out: 0.25, hp: -4, die: 0.001, well: -10, un: 4, move: 1.3, prof: 0.12, poor: 0.04, job: -0.02 },
+    non: { n: "Round the clock, shift after shift", dark: 1, d: "The machines never stop and the workers eat and sleep in the works: the most goods, and the most dead and runaways", out: 0.4, hp: -8, die: 0.003, well: -18, un: 10, move: 1.6, att: 0.85, prof: 0.18, poor: 0.06, job: -0.03 } } },
+  kids: { n: "Child labour", o: {
+    no: { n: "No child labour", d: "Children do not work in workshops or mines" },
+    app: { n: "Older children as apprentices", d: "Older children help in the workshops: a few more hands, somewhat less schooling", kw: 0.15, lq: 0.2 },
+    fac: { n: "Child labour in workshops", dark: 1, d: "Children work full days in the workshops: more goods at once, but they get no schooling and more of them die, and that generation grows up unskilled", kw: 0.35, lq: 0.5, kd: 1.3, hp: -3, well: -8, un: 5 },
+    mine: { n: "Children in mines and chimneys", dark: 1, d: "Small children crawl into mine galleries and chimneys: more ore, coal and fuel, and many children die", km: 0.5, lq: 0.4, kd: 1.6, hp: -6, well: -8, un: 8 } } },
+  pris: { n: "Convict labour", o: {
+    none: { n: "No convict labour", d: "Convicts stay in prison" },
+    works: { n: "Convicts on public works", d: "Convicts build and mend roads: carriage by land costs a little less", pr: 0.005, haul: 0.95, well: -1 },
+    lease: { n: "Convicts leased to mines and workshops", dark: 1, d: "Masters lease convicts for hard unpaid work: many convicts die, and they take the poor's work", pr: 0.02, prw: 2, die: 0.0015, un: 4, job: 0.02, move: 1.15 },
+    camp: { n: "Labour camps", dark: 1, d: "The state sends vagrants and the poor to camps to work for their food: much labour, and everyone afraid. Where one hand holds the power, fear keeps half the unrest down", pr: 0.04, prw: 1.5, die: 0.005, well: -12, un: 8, unAuto: 0.5, att: 0.85, tour: -0.2, job: 0.03 } } },
+  safe: { n: "Safety and welfare", o: {
+    none: { n: "None", d: "Sick or injured workers fend for themselves" },
+    doc: { n: "A works doctor", d: "A doctor treats the sick and injured workers, taking back half of what hard hours do to health", hp: 3, hcut: 0.5, cost: 0.03 },
+    ins: { n: "Accident insurance and compensation", d: "The injured and the families of the dead are paid: people live better, and the town draws incomers", well: 5, un: -3, att: 1.15, cost: 0.06, prof: -0.04 } } },
+  form: { n: "Form of production", o: {
+    fac: { n: "Workshops", d: "Craftsmen work together in workshops" },
+    home: { n: "Home crafts", d: "Less output, goods worth more, people live better; hard hours yield half as much" } } },
+  harv: { n: "Harvest labour", field: 1, o: {
+    seas: { n: "By the season", d: "Those who work the fields bring in the harvest" },
+    fam: { n: "The whole household in the fields", d: "Children help with the harvest: more hands in the fields, a little less schooling", fk: 0.3, lq: 0.1 },
+    levy: { n: "Harvest levy", d: "The state levies town folk to bring in the harvest: many more hands in the fields, fewer in the workshops", fld: 1.2, mk: 0.85, well: -6, un: 3 } } },
+  ten: { n: "Land tenure", field: 1, o: {
+    own: { n: "Farmers own their land", d: "Farmers own the land they work" },
+    share: { n: "Sharecropping", d: "Farmers rent the landlords' land and give them a share of the crop: the farmers grow poorer and the gap between rich and poor widens", poor: 0.03, well: -4 },
+    serf: { n: "Serfdom", dark: 1, d: "Serfs work their lords' land and may not leave: the fields yield a little more, people stay however hard their lives, serfs' children get no schooling, and they rise when hungry", fld: 1.05, lock: 0.3, lq: 0.15, well: -10, un: 4, unFam: 12, poor: 0.06 },
+    slave: { n: "Slave fields", dark: 1, slave: 1, d: "Slaves work their owners' great fields, where the state's slave law allows it; a slave in the fields counts for two free hands", sw: 2 / 1.5, die: 0.002, un: 6 } } },
+};
+const LAWK = Object.keys(LAWG), LAW0 = Object.fromEntries(LAWK.map(k => [k, Object.keys(LAWG[k].o)[0]]));
+const LAW_AUTO = new Set(['absmon', 'empire', 'junta', 'party', 'company']);   // forms of rule where one hand holds the power: fear keeps the camps quiet
+// v0.34.0 (the owner's go-ahead of 2 Dec 2026): every law's numbers can be set for the map, one measure at a time, as the ages
+// can (29zzi). LAWG0 keeps the defaults; ECO.laws holds the owner's changes (v: numbers, n: names); lawBuild lays them over.
+const LAWG0 = JSON.parse(JSON.stringify(LAWG));
+// [field, label, low, high, step, the value when the measure does not name it]
+const LAWF = {
+  out: ["More workshop output (0.25 is 25%)", 0, 2, 0.01, 0], cost: ["Cost, as a share of the workshops' goods", 0, 0.5, 0.01, 0],
+  hp: ["Health (points)", -30, 30, 0.5, 0], die: ["More deaths a person a year (0.001 is one in a thousand)", 0, 0.05, 0.0005, 0],
+  well: ["Well-being (points)", -50, 50, 1, 0], un: ["Unrest (points)", -30, 30, 0.5, 0], unAuto: ["Unrest where one hand holds the power (times)", 0, 2, 0.05, 1],
+  unFam: ["More unrest in hunger (points)", 0, 40, 1, 0], move: ["People leaving (times)", 0.1, 3, 0.05, 1], att: ["Pull on incomers (times)", 0.3, 2, 0.05, 1],
+  tour: ["Pull on travellers (plus or minus)", -1, 1, 0.05, 0], prof: ["More of the profit to the rich", -0.3, 0.3, 0.01, 0], poor: ["More poverty", 0, 0.3, 0.01, 0],
+  job: ["More out of work (share of the workers)", -0.1, 0.1, 0.005, 0], kw: ["What one child does in the workshops, as a share of a grown hand", 0, 1, 0.05, 0],
+  km: ["More ore and fuel, per share of children to grown", 0, 2, 0.05, 0], lq: ["Share of children kept from school", 0, 1, 0.05, 0], kd: ["Children's deaths (times)", 1, 4, 0.05, 1],
+  pr: ["Convicts, as a share of the people", 0, 0.2, 0.005, 0], prw: ["What one convict does, in free hands", 0, 4, 0.1, 0], haul: ["Carriage over land (×)", 0.5, 1.5, 0.01, 1],
+  hcut: ["Share of what working hours do to health that is taken back", 0, 1, 0.05, 0], fk: ["What one child does in the fields, as a share of a grown hand", 0, 1, 0.05, 0],
+  fld: ["Hands in the fields (times)", 0.5, 2, 0.05, 1], mk: ["Workshop output (times)", 0.3, 1.5, 0.01, 1], lock: ["Serfs who may leave (times the usual)", 0, 1, 0.05, 1], sw: ["Slaves in the fields (times what the slave law counts)", 0.5, 3, 0.05, 1],
+};
+const LAWGF = { hours: ['out', 'cost', 'hp', 'die', 'well', 'un', 'move', 'att', 'prof', 'poor', 'job'], kids: ['kw', 'km', 'lq', 'kd', 'hp', 'well', 'un'], pris: ['pr', 'prw', 'die', 'haul', 'well', 'un', 'unAuto', 'job', 'move', 'att', 'tour'],
+  safe: ['hp', 'hcut', 'cost', 'well', 'un', 'att', 'prof'], harv: ['fk', 'fld', 'mk', 'lq', 'well', 'un'], ten: ['fld', 'lock', 'lq', 'poor', 'well', 'un', 'unFam', 'sw', 'die'] };
+ECO.laws = { v: {}, n: {} };
+function lawBuild() { const L = ECO.laws; for (const g of LAWK) for (const k of Object.keys(LAWG0[g].o)) { const v = L.v[g] && L.v[g][k] || {}, n = L.n[g] && L.n[g][k]; LAWG[g].o[k] = Object.assign({}, LAWG0[g].o[k], v, n ? { n } : {}); } }
+const lawEdited = () => { let n = 0; const L = ECO.laws || {}; for (const g of Object.keys(L.v || {})) for (const k of Object.keys(L.v[g])) n += Object.keys(L.v[g][k]).length; for (const g of Object.keys(L.n || {})) n += Object.keys(L.n[g]).length; return n; };
+ECO.lawc = {};
+Object.assign(ETUNE, {
+  labAgeOn: [1, 0, 1, 1, "Labour comes from the grown: 1 means a town of many children or old works less, 0 counts the whole town as before", "Labour laws"],
+  labSkill: [0.15, 0, 1, 0.05, "Grown who never went to school: workshop output falls by this much when a whole generation went without", "Labour laws"],
+  labLit: [0.6, 0, 1, 0.05, "Grown who never went to school: literacy above the floor falls by this much when a whole generation went without", "Labour laws"],
+});
+// a state's law, and a town's own where it sets one
+const lawSt = s => { const o = {}, L = s && s.law || {}; for (const k of LAWK) o[k] = LAWG[k].o[L[k]] ? L[k] : LAW0[k]; return o; };
+function lawOf(id, s) { const o = lawSt(s), c = ECO.lawc[id] || {}; for (const k of LAWK) if (LAWG[k].o[c[k]]) o[k] = c[k]; return o; }
+const lawSlaveOk = s => !s || s.sys === 'anar' || (s.slave && s.slave !== 'abol');
+// each town's share of children and of the grown, this year or as its peoples' lives make them
+function lawAges(id) { try { const ka = kaOf(dynC(), id, null), S = kaSum(ka), T = S[0] + S[1] + S[2]; if (T > 0) return [S[0] / T, S[1] / T]; } catch (e) { } return [0.35, 0.52]; }
+const lawQ = (id, q) => { const D = dynC(); return D ? (D.lq && D.lq[id]) || 0 : q; };   // the share of the grown kept from school as children: steady when no years run
+// what the laws do to one town (c.lx), from its state's age and its own ages
+function lawFx(c, a, k, abar) {
+  const s = eraSt(c), L = lawOf(c.id, s), e = eraOf(s), m = 0.5 + 0.5 * Math.min(1, (e.ps || 0) / 0.8), hand = L.form === 'home' ? 0.5 : 1, on = HOOK.on('lawWork');
+  const x = { L, out: 1, dig: 1, fld: 1, mk: 1, cost: 0, prof: 0, poor: 0, job: 0, move: 1, att: 1, tour: 0, haul: 1, kd: 1, sw: 1, lq: 0, hp: [], die: [], well: [], un: [], pr: 0, kw: 0, a, k, base: 1, Q: 0 };
+  x.base = HOOK.on('labPool') && TU('labAgeOn') > 0 ? clamp(a / Math.max(0.1, abar), 0.6, 1.5) : 1;
+  if (!on) { x.out = x.base; x.fld = x.base; return x; }
+  const O = {}; for (const g of LAWK) O[g] = LAWG[g].o[L[g]];
+  if (O.ten.slave && !lawSlaveOk(s)) O.ten = LAWG.ten.o.own;
+  const H = O.hours, K = O.kids, P = O.pris, S = O.safe, V = O.harv, T = O.ten, ab = Math.max(0.1, abar);
+  x.kw = (K.kw || 0) * m; x.pr = P.pr || 0;
+  const pool = x.base + x.kw * k / ab + x.pr * (P.prw || 0) * m / ab;
+  let lq = 1 - (1 - (K.lq || 0)) * (1 - (V.lq || 0)) * (1 - (T.lq || 0)); x.lq = lq; x.Q = lawQ(c.id, lq);
+  x.out = pool * (1 + (H.out || 0) * m * hand) * (1 - TU('labSkill') * x.Q) * (V.mk || 1);
+  x.dig = (1 + (K.km || 0) * k / ab) * (1 + x.pr * (P.prw || 0) / ab);
+  x.fld = x.base * (1 + (V.fk || 0) * k / ab) * (V.fld || 1) * (T.fld || 1);
+  for (const o of [H, K, P, S, V, T]) {
+    x.cost += o.cost || 0; x.prof += o.prof || 0; x.poor += o.poor || 0; x.job += o.job || 0; x.move *= o.move || 1; x.move *= o.lock || 1; x.att *= o.att || 1; x.tour += o.tour || 0; x.haul *= o.haul || 1; x.kd *= o.kd || 1; x.sw *= o.sw || 1;
+    const ua = o.unAuto != null && s && LAW_AUTO.has(s.gov) ? o.unAuto : 1;
+    if (o.well) x.well.push([o.n, o.well]); if (o.un || o.unFam) x.un.push([o.n, (o.un || 0) * ua, (o.unFam || 0) * ua]); if (o.die) x.die.push([o.n, o.die]);
+  }
+  const hhp = (H.hp || 0) * (1 - clamp(S.hcut || 0, 0, 1)); if (hhp) x.hp.push([H.n, hhp]); if (K.hp) x.hp.push([K.n, K.hp]); if (S.hp) x.hp.push([S.n, S.hp]);
+  return x;
+}
+// before the year: each town's hands
+{ const sp = socPrep; socPrep = function (cities) {
+  sp(cities);
+  try {
+    const ag = cities.map(c => lawAges(c.id)); let w = 0, t = 0; cities.forEach((c, k) => { const p = Math.max(0, c.people || c.pop || 0); w += p * ag[k][1]; t += p; }); const abar = t > 0 ? w / t : 0.52;
+    cities.forEach((c, k) => {
+      const x = lawFx(c, ag[k][1], ag[k][0], abar); c.lx = x;
+      c.reg = x.L.form === 'home' ? 'home' : 'shift';
+      c.work = (c.reg === 'home' ? TU('regHomeOut') : 1) * (1 + TU('labMake') * c.lab) * x.out;
+      c.att = clamp(c.att + x.tour, 0, 1);
+    });
+  } catch (err) { console.error('labour', err); }
+}; }
+// the children in the mines and the convicts dig more of what is dug
+{ const ed = eraDig; eraDig = function (cities, prod) { ed(cities, prod); if (!HOOK.on('lawWork')) return; const byId = new Map(EGOODS.map(g => [g.id, g]));
+  cities.forEach((c, k) => { const x = c.lx; if (!x || Math.abs(x.dig - 1) < 1e-6) return; for (const [id, v] of prod[k]) { const g = byId.get(id); if (g && (DIGCAT.has(g.cat) || g.cat === 'coal')) prod[k].set(id, v * x.dig); } }); }; }
+// the children kept from school, carried by the years: the share of the grown who never learned moves toward the share of the
+// children kept from it, over a childhood
+{ const da = dynAdvance; dynAdvance = function (C, E) { const D = da(C, E); try {
+  const D0 = C.dyn || {}; D.lq = {};
+  for (const c of E.cities) { const q = c.lx ? c.lx.lq : 0, q0 = D0.lq && D0.lq[c.id] != null ? D0.lq[c.id] : 0, q1 = q0 + (q - q0) / Math.max(4, TU('popChildY')); if (q1 > 1e-4) D.lq[c.id] = simRound(q1); }
+} catch (err) { console.error('labour years', err); } return D; }; }
+// the children's deaths in the town's year of ages (29zzg)
+{ const pc = popCtx; popCtx = function (id, k, D, ka) { const o = pc(id, k, D, ka); const c = ECON && ECON.cities[k]; o.km = c && c.lx && c.id === id ? c.lx.kd : 1; return o; }; }
+// health
+{ const ho = healthOf; healthOf = function (r, k) { const H = ho(r, k); try {
+  const c = r.c, x = c && c.lx; if (!x || !x.hp.length || (typeof lockOf === 'function' && lockOf('health', c.id))) return H;
+  const cap = typeof ceilOf === 'function' ? ceilOf('health', c.id) : null;
+  for (const [t, v0] of x.hp) { const v = v0 > 0 && cap ? Math.max(0, Math.min(v0, cap.v - H.score)) : v0; if (Math.abs(v) < 0.05) continue; H.parts.push([tf("Labour: @1", t), Math.round(v * 10) / 10]); H.score += v; }
+  if (typeof hRedo === 'function') hRedo(H, c.id);
+} catch (err) { console.error('labour health', err); } return H; }; }
+// saving: the states' laws travel with the states; the towns' own here; old maps' order of work becomes the laws
+{ const ld = ecoLoad; ecoLoad = function (b) {
+  ld(b); b = b || {}; ECO.lawc = {};
+  const raw = new Map((Array.isArray(b.states) ? b.states : []).filter(x => x && typeof x.id === 'string').map(x => [x.id, x]));
+  const clean = (o, keep0) => { const L = {}; if (o && typeof o === 'object') for (const k of LAWK) if (typeof o[k] === 'string' && LAWG[k].o[o[k]] && (keep0 || o[k] !== LAW0[k])) L[k] = o[k]; return L; };   // a town keeps a first choice: it may opt out of its state's law
+  const fromReg = r => r === 'home' ? { form: 'home' } : r === 'sweat' ? { hours: 'long' } : r === 'care' ? { hours: 'two', safe: 'ins' } : {};
+  for (const s of ECO.states) { const r = raw.get(s.id) || {}; const L = Object.assign(fromReg(r.reg), clean(r.law)); if (Object.keys(L).length) s.law = L; else delete s.law; s.reg = ''; }
+  for (const [id, v] of Object.entries(b.lawc || {}).slice(0, 4000)) { const L = clean(v, true); if (Object.keys(L).length) ECO.lawc[ecoStr(id, 120)] = L; }
+  for (const [id, r] of Object.entries(ECO.regime || {})) { const L = Object.assign(fromReg(r), ECO.lawc[id] || {}); if (Object.keys(L).length) ECO.lawc[id] = L; }
+  ECO.regime = {};
+}; }
+{ const sr = ecoSerial; ecoSerial = function () { const o = sr(); if (Object.keys(ECO.lawc).length) o.lawc = JSON.parse(JSON.stringify(ECO.lawc)); return o; }; }
+// the forms
+const lawOpt = (g, cur, first) => (first != null ? `<option value="">${esc(first)}</option>` : '') + Object.entries(LAWG[g].o).map(([k, o]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(o.n)}</option>`).join('');
+function lawStateHTML(s, dis) {
+  const L = lawSt(s); let h = `<h5>Labour laws</h5><div class="tr w">The state sets every law; a town can set any one of its own in its card</div>`;
+  for (const g of LAWK) {
+    const o = LAWG[g].o[L[g]];
+    h += ecoIn(LAWG[g].n, `<select data-f="law:${g}"${dis}>${lawOpt(g, L[g])}</select>`) + `<div class="tr w${o.dark ? ' lawdark' : ''}">${esc(o.d)}${g === 'ten' && o.slave && !lawSlaveOk(s) ? ' ' + esc("This state has abolished slavery, so slave fields do nothing yet") : ''}</div>`;
+  }
+  return `<div class="ssec lawsec">${h}</div>`;
+}
+const lawPc = v => Math.round(v * 1000) / 10;
+function lawCityHTML(c, dis) {
+  const s = eraSt(c), base = lawSt(s), own = ECO.lawc[c.id] || {}, x = c.lx; let h = '';
+  for (const g of LAWK) h += `<div class="optrow"><span class="lbl">${esc(LAWG[g].n)}</span><select data-sf="law:${g}"${dis}>${lawOpt(g, own[g] || '', tf("As the state (@1)", LAWG[g].o[base[g]].n))}</select></div>`;
+  if (x) {
+    const t = [];
+    if (Math.abs(x.base - 1) >= 0.01) t.push(tf("The grown are @1% of the town: it works @2 times as much as the map's average town", Math.round(100 * x.a), x.base.toFixed(2)));
+    if (x.kw > 0) t.push(tf("Children, @1% of the town, work in the workshops, each doing about @2% of a grown worker's share", Math.round(100 * x.k), Math.round(100 * x.kw)));
+    if (x.L.kids === 'mine') t.push(tf("Children in the mines: @1% more ore and fuel dug", Math.round(100 * (x.dig - 1))));
+    if (x.pr > 0) t.push(tf("About @1 convicts", socN(x.pr * (c.people || 0))));
+    if (x.Q >= 0.005) t.push(tf("About @1% of the grown never went to school as children: fewer read, and the crafts are poorer", Math.round(100 * x.Q)));
+    else if (x.lq > 0) t.push(tf("@1% of the children are kept from school; it shows when they grow up", Math.round(100 * x.lq)));
+    const die = x.die.reduce((a, p) => a + p[1], 0); if (die > 0) t.push(tf("@1 more deaths a thousand a year", (die * 1000).toFixed(1)));
+    if (x.kd > 1.001) t.push(tf("Children die @1 times as often", x.kd.toFixed(1)));
+    if (Math.abs(x.out - 1) >= 0.01) t.push(tf("Workshop output ×@1", x.out.toFixed(2)));
+    if (Math.abs(x.fld - 1) >= 0.01) t.push(tf("Hands in the fields ×@1", x.fld.toFixed(2)));
+    if (t.length) h += `<div class="tr w">${t.map(esc).join(' · ')}</div>`;
+  }
+  return `<details class="efold lawfold" data-fold="lawc"><summary>${ico('hammer')} The town's labour laws</summary>${h}</details>`;
+}
+function lawSet(L, g, v, keep0) { if (!LAWG[g]) return false; if (LAWG[g].o[v] && (keep0 || v !== LAW0[g])) L[g] = v; else delete L[g]; return true; }
+$('ecobody').addEventListener('change', e => {
+  const el = e.target, f = el && el.dataset ? el.dataset.f || '' : ''; if (!editable || !f.startsWith('law:')) return;
+  const box = el.closest('[data-s]'), s = box ? ECO.states.find(x => x.id === box.dataset.s) : null; if (!s) return;
+  const L = s.law || {}; if (!lawSet(L, f.slice(4), el.value)) return; if (Object.keys(L).length) s.law = L; else delete s.law;
+  ecoChanged(false); ecoRender();
+});
+$('tradebody').addEventListener('change', e => {
+  const el = e.target, f = el && el.dataset ? el.dataset.sf || '' : ''; if (!editable || !f.startsWith('law:') || !tsel) return;
+  const L = ECO.lawc[tsel] || {}; if (!lawSet(L, f.slice(4), el.value, true)) return; if (Object.keys(L).length) ECO.lawc[tsel] = L; else delete ECO.lawc[tsel];
+  ecoChanged(false); renderTradeCard();
+});
+// the table of the laws' numbers, in the states tab under the ages' table: one measure at a time
+let LAW_SEL = 'hours:long';
+const lawV0 = (g, k, f) => { const o = LAWG0[g].o[k]; return o[f] != null ? o[f] : LAWF[f][4]; };
+function lawTableHTML() {
+  const dis = editable ? '' : ' disabled', L = ECO.laws, [g, k] = LAW_SEL.split(':'), o = LAWG[g].o[k], ed = (g, k) => Object.keys(L.v[g] && L.v[g][k] || {}).length + (L.n[g] && L.n[g][k] ? 1 : 0);
+  const pick = `<select data-lawsel aria-label="Measure to edit">${LAWK.filter(x => LAWGF[x]).map(x => `<optgroup label="${esc(LAWG[x].n)}">${Object.keys(LAWG[x].o).map(y => `<option value="${x}:${y}"${x === g && y === k ? ' selected' : ''}>${esc(LAWG[x].o[y].n)}${ed(x, y) ? ' *' : ''}</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const rows = LAWGF[g].map(f => { const [lab, lo, hi, st, d0] = LAWF[f], v = o[f] != null ? o[f] : d0, ch = L.v[g] && L.v[g][k] && L.v[g][k][f] != null; return `<label class="ef"><span>${esc(lab)}${ch ? esc(tf(" (default @1)", lawV0(g, k, f))) : ''}</span><input type="number" style="width:6em${ch ? ';font-weight:700' : ''}" data-lawf="${g}:${k}:${f}" min="${lo}" max="${hi}" step="${st}" value="${v}"${dis}></label>`; }).join('');
+  const body = `<p class="note">Pick a measure and set its numbers for this map. What hard hours, children and convicts add counts in full once the age works with machines, and half in a hand workshop. Measures you have changed are marked *</p>`
+    + ecoIn("Measure", pick) + ecoIn("Name", `<input type="text" data-lawn="${g}:${k}" maxlength="40" value="${esc(o.n)}"${dis}>`) + `<div class="tr w">${esc(o.d)}</div>` + rows
+    + `<div class="btns"><button type="button" class="btn" data-lawreset${lawEdited() ? '' : ' disabled'}${dis}>Reset every measure</button></div>`;
+  return efold('laws', "This map's labour laws", lawEdited() ? tf("@1 values changed", lawEdited()) : "Defaults", body, false);
+}
+{ const es = ecoStatesHTML; ecoStatesHTML = function () { return lawTableHTML() + es(); }; }   // above the states, after the ages' table (29zzi)
+$('ecobody').addEventListener('change', e => {
+  const el = e.target; if (!el || !el.dataset) return;
+  if (el.dataset.lawsel != null) { const [g, k] = el.value.split(':'); if (LAWG[g] && LAWG[g].o[k]) { LAW_SEL = el.value; ecoRender(); } return; }
+  if (!editable || (el.dataset.lawf == null && el.dataset.lawn == null)) return;
+  const L = ECO.laws;
+  if (el.dataset.lawn != null) { const [g, k] = el.dataset.lawn.split(':'), z = LAWG0[g] && LAWG0[g].o[k]; if (!z) return; const v = el.value.trim().slice(0, 40), m = L.n[g] || (L.n[g] = {}); if (!v || v === z.n) delete m[k]; else m[k] = v; if (!Object.keys(m).length) delete L.n[g]; }
+  else { const [g, k, f] = el.dataset.lawf.split(':'), F = LAWF[f], v = parseFloat(el.value); if (!F || !LAWG0[g] || !LAWG0[g].o[k] || !isFinite(v)) return;
+    const w = clamp(v, F[1], F[2]), G = L.v[g] || (L.v[g] = {}), o = G[k] || (G[k] = {}); if (Math.abs(w - lawV0(g, k, f)) < 1e-9) delete o[f]; else o[f] = w; if (!Object.keys(o).length) delete G[k]; if (!Object.keys(G).length) delete L.v[g]; }
+  lawBuild(); ecoChanged(false); ecoRender();
+});
+$('ecobody').addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-lawreset]'); if (!b || !editable) return; ECO.laws = { v: {}, n: {} }; lawBuild(); ecoChanged(false); ecoRender(); });
+{ const sr = ecoSerial; ecoSerial = function () { const o = sr(); if (lawEdited()) o.laws = JSON.parse(JSON.stringify(ECO.laws)); return o; }; }
+{ const ld = ecoLoad; ecoLoad = function (b) {
+  const L = { v: {}, n: {} }, r = b && b.laws && typeof b.laws === 'object' ? b.laws : {};
+  for (const g of LAWK) for (const k of Object.keys(LAWG0[g].o)) {
+    const n = r.n && r.n[g] && typeof r.n[g][k] === 'string' ? r.n[g][k].trim().slice(0, 40) : ''; if (n && n !== LAWG0[g].o[k].n) (L.n[g] = L.n[g] || {})[k] = n;
+    const v = r.v && r.v[g] && r.v[g][k]; if (v && typeof v === 'object') for (const f of LAWGF[g] || []) if (typeof v[f] === 'number' && isFinite(v[f])) { const F = LAWF[f], w = clamp(v[f], F[1], F[2]); if (Math.abs(w - lawV0(g, k, f)) > 1e-9) { const G = L.v[g] = L.v[g] || {}; (G[k] = G[k] || {})[f] = w; } }
+  }
+  ECO.laws = L; lawBuild(); ld(b); }; }
 // ---------- what is being typed survives a redraw (v0.19.6) ----------
 // The owner and a friend working in one room found that text being typed sometimes vanished (26 Nov 2026). A change heard
 // from the room reloads a document and redraws the panels: the economy card is written afresh and the community's form is
@@ -16046,7 +16767,15 @@ return {
     wildOf: id => { const c = ECON && ECON.cities.find(x => x.id === id); return c ? { wild: c.wild || {}, pop: c.pop, walled: !!wildRisk(c).walled } : null; },
     lead: sid => { const s = ECO.states.find(x => x.id === sid), R = s ? ruler(s) : null, D = dynC(); return R ? { m: R.M.id, age: R.age, lean: R.lean, skill: R.skill, crisis: R.crisis, y0: R.y0, hist: D && D.rh ? D.rh[sid] || [] : [] } : null; },
     store: id => { const T = storeTier(id), C = dynC() ? SIMC : null; return { t: T.t, by: T.by, stock: C && C.stock[id] || {} }; },
-    brushReach: () => { const r = typeof reachNow === 'function' ? reachNow() : null; return r ? { n: r.n, cells: r.cells.length, all: r.all, tint: r.tint } : null; }, surf: () => { const s = surfSheet(); return { on: surfOn, any: !!s, stat: surfStat, seas: clSeas, seasons: (climEnsure().seas || []).map(x => [x.id, x.name]) }; }, terrainSig: () => { let h = 0; for (let i = 0; i < N; i++) h = (h * 31 + eff(i).charCodeAt(0)) | 0; return h; }, ice: () => { let w = 0, wf = 0, r = 0, rf = 0; for (let i = 0; i < N; i++) { if (isW(eff(i))) { w++; wf += ICEF[i]; } else if (NAVR[i]) { r++; rf += ICEF[i]; } } let fish = 0; if (ECON) for (const m of ECON.prod) for (const g of ['lakefish', 'seafish', 'shellfish']) fish += m.get(g) || 0; return { water: w ? wf / w : 0, river: r ? rf / r : 0, fish, towns: ECON ? ECON.cities.map(c => [c.id, c.ice || 0]) : [] }; }, moveDiag: () => { const E = ECON; if (!E) return null; const inn = new Float64Array(E.cities.length), out = new Float64Array(E.cities.length); for (const [k, j, q, w] of SOCPAIRS) { if (w === 'seas') continue; inn[j] += q; out[k] += q; } const dm = new Float64Array(E.cities.length), dmo = new Float64Array(E.cities.length); for (const [k, j, q] of DYNMOVE) { dm[j] += q; dmo[k] += q; } const hurt = E.cities.map((c, k) => { const F = fuelState(c, k); return F ? F.short * F.cw * townFx(c).harm : 0; }); const worse = (L, kk, jj, qq) => { let n = 0, q = 0, all = 0; for (const f of L) { if (f[3] === 'seas') continue; all += f[qq]; if (hurt[f[jj]] > hurt[f[kk]] + 0.1) { n++; q += f[qq]; } } return { n, q: Math.round(q), all: Math.round(all) }; }; const towns = E.cities.map((c, k) => { const F = fuelState(c, k), x = DYN.city.get(c.id); return { id: c.id, name: c.name, s: F ? F.short * F.cw * townFx(c).harm : 0, ratio: F ? F.ratio : null, cw: F ? F.cw : 0, inn: inn[k], out: out[k], tin: dm[k], tout: dmo[k], att: x ? x.att : null, people: c.people }; }); const dist = L => { let q = 0, d = 0, far = 0, top = 0; const inn = new Float64Array(E.cities.length); for (const f of L) { if (f[3] === 'seas') continue; const dd = dynHex(E.cities[f[0]].h, E.cities[f[1]].h); q += f[2]; d += f[2] * dd; if (dd > 20) far += f[2]; inn[f[1]] += f[2]; } for (const v of inn) top = Math.max(top, v); return { people: Math.round(q), avgHex: q > 0 ? +(d / q).toFixed(1) : 0, farShare: q > 0 ? +(far / q).toFixed(3) : 0, routes: L.filter(f => f[3] !== 'seas').length, biggestTake: Math.round(top) }; }; return { towns, colder: { settled: worse(SOCPAIRS, 0, 1, 2), year: worse(DYNMOVE, 0, 1, 2) }, dist: { settled: dist(SOCPAIRS), year: dist(DYNMOVE) } }; }, fxIce: () => { if (!fxSet && ECON) fxSet = fxBuild(); const FZ = typeof iceNowSet === 'function' ? iceNowSet() : null; if (!fxSet) return null; let wetN = 0, ice = 0; const t = performance.now() / 1000; for (const m of fxSet.movers) { const w = m.w; let tau = (m.t0 + t) % w.dur; if (m.dir < 0) tau = w.dur - tau; const r = fxAt(w, tau); if (!r[3]) continue; wetN++; const h = hexAt(r[0], r[1]); if (FZ && h >= 0 && FZ[h]) ice++; } let lines = 0; if (FZ) for (const w of fxSet.lines) if (w.P.some((q, i) => (w.wet[i] || w.wet[i - 1]) && (h => h >= 0 && FZ[h])(hexAt(q[0], q[1])))) lines++; return { frozen: FZ ? FZ.reduce((a, v) => a + v, 0) : 0, wet: wetN, onIce: ice, linesOnIce: lines, lines: fxSet.lines.length, seas: clSeas }; }, buy: () => { const E = ECON; if (!E) return null; return E.cities.map((c, k) => { const B = buyOf(k), sh = c.short || {}, br = c.broke || {}; const fr = (cat => { const m = E.MK[k][cat]; return m && m[1] > 0 ? (Math.min(m[0], m[1]) + m[2]) / m[1] : 1; }); return { id: c.id, name: c.name, ki: c.ki, people: c.people, y: E.buy && E.buy[k] ? E.buy[k].y : 0, cash: B ? B.cash : 0, spare: B ? B.spare : 0, have: B ? B.have : null, spent: B ? B.spent : null, lack: B ? B.lack.map(x => x[0]) : [], foodShort: (sh.grain || 0) + (sh.protein || 0), foodBroke: (br.grain || 0) + (br.protein || 0), grain: fr('grain'), protein: fr('protein') }; }); }, seasDt: (id, dt) => { const L = clOwnSeasons(), s = L.find(x => x.id === id); if (!s) return false; s.dt = dt; clChanged(); return true; }, pop: id => { const P = POPY.get(id); return P ? JSON.parse(JSON.stringify({ info: P.info, kidDeath: P.kidDeath })) : null; }, ka: id => { const D = dynC(); return D && D.ka ? D.ka[id] || null : null; }, warmth: () => { const E = ECON; if (!E) return null; return { towns: E.cities.map((c, k) => { const F = fuelState(c, k), x = townFx(c), H = HEALTH.get(c.id); return { id: c.id, h: c.h, fuel: E.MK[k].fuel ? E.MK[k].fuel[1] : 0, ratio: F ? F.ratio : null, cw: F ? F.cw : 0, fx: { fuel: x.fuel, fw: x.fw, hib: x.hib, cs: x.cs }, pen: H ? (H.parts.find(p => /เชื้อเพลิงไม่พอ/.test(p[0])) || [0, 0])[1] : 0 }; }), herds: smigNow().length, herdsNow: clSeas ? smigNow().filter(f => f.seas.includes(clSeas)).length : 0, wild: wildAll().length, wildPeople: wildAll().reduce((a, w) => a + w.n, 0), pairs: SOCPAIRS.length, moves: moveFlows().length, whys: [...new Set(moveFlows().map(f => f.why))], hist: [...TL.hist.entries()].map(([y, h]) => [y, h.ck ? Object.keys(h.ck).length : -1]) }; }, kin: id => kinMix(id), kinWhy: id => kinWhyNow(id), kinRul: id => { const s = govState(id); return s ? { st: s.id, cap: typeof dynCapId === 'function' ? dynCapId(s) : null, r: kinRulers(s, null) } : null; }, kinFood: id => kinFood(id), kinWork: (id, cat) => kinWork(id, cat), kinLife: id => kinLife(id), kinFit: (kid, id) => { const o = kinById(kid); return o ? kinFit(o, kinHexOf(id)) : null; },
+    brushReach: () => { const r = typeof reachNow === 'function' ? reachNow() : null; return r ? { n: r.n, cells: r.cells.length, all: r.all, tint: r.tint } : null; }, surf: () => { const s = surfSheet(); return { on: surfOn, any: !!s, stat: surfStat, seas: clSeas, seasons: (climEnsure().seas || []).map(x => [x.id, x.name]) }; }, terrainSig: () => { let h = 0; for (let i = 0; i < N; i++) h = (h * 31 + eff(i).charCodeAt(0)) | 0; return h; }, ice: () => { let w = 0, wf = 0, r = 0, rf = 0; for (let i = 0; i < N; i++) { if (isW(eff(i))) { w++; wf += ICEF[i]; } else if (NAVR[i]) { r++; rf += ICEF[i]; } } let fish = 0; if (ECON) for (const m of ECON.prod) for (const g of ['lakefish', 'seafish', 'shellfish']) fish += m.get(g) || 0; return { water: w ? wf / w : 0, river: r ? rf / r : 0, fish, towns: ECON ? ECON.cities.map(c => [c.id, c.ice || 0]) : [] }; }, moveDiag: () => { const E = ECON; if (!E) return null; const inn = new Float64Array(E.cities.length), out = new Float64Array(E.cities.length); for (const [k, j, q, w] of SOCPAIRS) { if (w === 'seas') continue; inn[j] += q; out[k] += q; } const dm = new Float64Array(E.cities.length), dmo = new Float64Array(E.cities.length); for (const [k, j, q] of DYNMOVE) { dm[j] += q; dmo[k] += q; } const hurt = E.cities.map((c, k) => { const F = fuelState(c, k); return F ? F.short * F.cw * townFx(c).harm : 0; }); const worse = (L, kk, jj, qq) => { let n = 0, q = 0, all = 0; for (const f of L) { if (f[3] === 'seas') continue; all += f[qq]; if (hurt[f[jj]] > hurt[f[kk]] + 0.1) { n++; q += f[qq]; } } return { n, q: Math.round(q), all: Math.round(all) }; }; const towns = E.cities.map((c, k) => { const F = fuelState(c, k), x = DYN.city.get(c.id); return { id: c.id, name: c.name, s: F ? F.short * F.cw * townFx(c).harm : 0, ratio: F ? F.ratio : null, cw: F ? F.cw : 0, inn: inn[k], out: out[k], tin: dm[k], tout: dmo[k], att: x ? x.att : null, people: c.people }; }); const dist = L => { let q = 0, d = 0, far = 0, top = 0; const inn = new Float64Array(E.cities.length); for (const f of L) { if (f[3] === 'seas') continue; const dd = dynHex(E.cities[f[0]].h, E.cities[f[1]].h); q += f[2]; d += f[2] * dd; if (dd > 20) far += f[2]; inn[f[1]] += f[2]; } for (const v of inn) top = Math.max(top, v); return { people: Math.round(q), avgHex: q > 0 ? +(d / q).toFixed(1) : 0, farShare: q > 0 ? +(far / q).toFixed(3) : 0, routes: L.filter(f => f[3] !== 'seas').length, biggestTake: Math.round(top) }; }; return { towns, colder: { settled: worse(SOCPAIRS, 0, 1, 2), year: worse(DYNMOVE, 0, 1, 2) }, dist: { settled: dist(SOCPAIRS), year: dist(DYNMOVE) } }; }, fxIce: () => { if (!fxSet && ECON) fxSet = fxBuild(); const FZ = typeof iceNowSet === 'function' ? iceNowSet() : null; if (!fxSet) return null; let wetN = 0, ice = 0; const t = performance.now() / 1000; for (const m of fxSet.movers) { const w = m.w; let tau = (m.t0 + t) % w.dur; if (m.dir < 0) tau = w.dur - tau; const r = fxAt(w, tau); if (!r[3]) continue; wetN++; const h = hexAt(r[0], r[1]); if (FZ && h >= 0 && FZ[h]) ice++; } let lines = 0; if (FZ) for (const w of fxSet.lines) if (w.P.some((q, i) => (w.wet[i] || w.wet[i - 1]) && (h => h >= 0 && FZ[h])(hexAt(q[0], q[1])))) lines++; return { frozen: FZ ? FZ.reduce((a, v) => a + v, 0) : 0, wet: wetN, onIce: ice, linesOnIce: lines, lines: fxSet.lines.length, seas: clSeas }; }, pipe: () => ECON ? ECON.cities.map((c, k) => { const F = fuelState(c, k); return { id: c.id, name: c.name, ki: c.ki, b: c.pipeB || 0, cShare: c.cShare, pipe: c.pipe || 0, n: c.pipeN || 0, heat: c.heatF || 0, fuel: (ECON.MK[k].fuel || [])[1] || 0, r: F ? F.ratio : null }; }) : null, mkCat: cat => { const E = ECON; return E ? E.cities.map((c, k) => ({ name: c.name, ki: c.ki, people: Math.round(c.pop * ECO.unit), mk: (E.MK[k][cat] || []).map(v => Math.round(v * 1000) / 1000), want: c.land ? c.land.want : null, farm: c.land ? c.land.farm : null, lack: c.land ? Math.round(c.land.lack * 100) / 100 : null, cut: c.foodCut, need: Math.round((E.need[k][cat] || 0) * 1000) / 1000, hs: c.cm ? c.cm.hs : null, grain: c.cm ? c.cm.grain : null })) : null; }, fuelMuls: () => ECON ? ECON.cities.map(c => { const o = { ...c }; delete o._wf; const x = townFx(o); return [c.name, Math.round(fuelMul(o) * 1000) / 1000, Math.round(x.fuel * 1000) / 1000, x.fw, Object.keys(kinMix(c.id) || {}).join('+'), (ECO.kin || []).map(k => k.id + ':' + copeOf(k).join('/')).join(' ')]; }) : null, stEcon: () => { const E = ECON; if (!E) return null; const o = {}; E.cities.forEach((c, k) => { const s = c.st || '-', x = o[s] || (o[s] = { people: 0, towns: 0, made: 0, mp: 0, mn: 0, have: 0, spent: 0, gdp: 0, food: 0, fneed: 0, fuel: 0, fw: 0 }); const p = c.pop * ECO.unit; x.people += p; x.towns++;
+      for (const [g, v] of E.prod[k]) if (g.includes(':')) x.made += v; for (const cat of EMADEC) { const pr = E.P1 && E.P1[k] && E.P1[k][cat]; if (pr > 0 && ECAT[cat]) { x.mp += pr / ECAT[cat].v; x.mn++; } }
+      const B = typeof buyOf === 'function' ? buyOf(k) : null; if (B) { x.have += B.have || 0; x.spent += B.spent || 0; } const r = DYN.city && DYN.city.get(c.id); if (r) x.gdp += r.gdp || 0;
+      for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { x.food += Math.max(0, m[0] - m[3] + m[2]); x.fneed += m[1]; } } const F = fuelState(c, k); if (F) { x.fuel += F.ratio * p; x.fw += p; } });
+      for (const x of Object.values(o)) { x.madePrice = x.mn ? x.mp / x.mn : null; x.food = x.fneed ? x.food / x.fneed : null; x.fuel = x.fw ? x.fuel / x.fw : null; delete x.mp; delete x.mn; delete x.fneed; delete x.fw; } return o; }, logi: () => { const E = ECON; if (!E) return null; const L = E.links || [], C = E.cities; const lone = C.filter((c, k) => !L.some(l => !l.fail && (l.ia === k || l.ib === k))).map(c => c.name); const fail = L.filter(l => l.fail).length; const ntInf = []; C.forEach((c, i) => { let n = 0; C.forEach((d, j) => { if (i !== j && !isFinite(E.NT[i][j])) n++; }); if (n) ntInf.push([c.name, n]); }); let wet = 0, dry = 0, rail = 0, road = 0; for (const l of L) { wet += l.wet || 0; dry += l.dry || 0; rail += l.rail || 0; road += l.road || 0; } const vs = L.filter(l => !l.fail).map(l => ({ t: l.tier, v: +l.vol.toFixed(2), cap: isFinite(l.cap) ? +l.cap.toFixed(1) : null, u: l.load != null ? +l.load.toFixed(2) : null, g: l.cong != null ? +l.cong.toFixed(2) : null })).sort((a, b) => b.v - a.v); const pc = f => vs.length ? vs[Math.floor(f * (vs.length - 1))].v : 0; return { local: L.filter(l => l.tier === 'local' && !l.fail).length, volTop: vs.slice(0, 6), volP50: vs.length ? vs[Math.floor(vs.length / 2)].v : 0, volP10: pc(0.1), over: vs.filter(x => x.u > 1).length, towns: C.length, links: L.length, fail, lone, ntInf: ntInf.slice(0, 12), ntInfN: ntInf.length, rounds: E.rounds, prof: E.prof, ms: E.ms, steps: { wet, dry, rail, road }, km: ECOX.km, heapMax: HMAX2, N, EMAX, capHit: E.capHit }; }, detour: lim => { const E = ECON; if (!E) return null; const C = E.cities, out = []; C.forEach((a, i) => { const s = eSearch(a.h, null); C.forEach((b, j) => { if (j <= i) return; const t = b.h * 2, d = S2[t] === s ? G2[t] : Infinity; if (!(d < (lim || 30)) || !(d > 0)) return; const cost = Math.min(...E.links.filter(L => !L.fail).map(L => L.cost)); out.push([a.name, b.name, +d.toFixed(2), +E.NT[i][j].toFixed(2), +(E.NT[i][j] / d).toFixed(2)]); }); }); out.sort((x, y) => y[4] - x[4]); const r = out.map(x => x[4]).sort((x, y) => x - y), q = f => r.length ? r[Math.floor(f * (r.length - 1))] : null; return { pairs: out.length, med: q(0.5), p90: q(0.9), max: q(1), worst: out.slice(0, 6) }; }, netShape: () => ECON ? JSON.stringify({ L: ECON.links.map(L => [L.id, L.tier, L.a, L.b, +L.cost.toFixed(6), L.states ? L.states.length : -1, L.cF ? +(L.cF.w + L.cF.r + L.cF.l + L.cF.q).toFixed(6) : 0, L.cB ? +(L.cB.w + L.cB.r + L.cB.l + L.cB.q).toFixed(6) : 0]).sort(), C: ECON.cities.map(c => [c.id, c.rank, c.home >= 0 ? ECON.cities[c.home].id : null, c.hub, c.mesh]) }) : null, wetCosts: () => { const E = ECON; let w = 0, asym = 0; for (const L of E.links) { if (L.fail || !L.cF) continue; w += L.cF.w + L.cB.w; if (Math.abs(L.cF.w - L.cB.w) > 0.01) asym++; } return { w, asym }; }, railLine: () => { const E = ECON; const L = E.links.filter(L => !L.fail && L.rail > 0).sort((a, b) => b.rail - a.rail)[0]; if (!L) return null; const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(L); return { id: L.id, rail: L.rail, cost: linkDirCost(L, E.cities, 1), card: d.textContent }; }, passBy: () => { const E = ECON; const at = new Map(E.cities.map((c, k) => [c.h, k])); let n = 0, both = 0; const towns = new Set(); for (const L of E.links) { if (L.fail || !L.states) continue; for (const t of L.states.slice(1, -1)) { const k = at.get(t >> 1); if (k != null && k !== L.ia && k !== L.ib) { n++; towns.add(k); if (E.links.some(M => !M.fail && ((M.ia === k && (M.ib === L.ia || M.ib === L.ib)) || (M.ib === k && (M.ia === L.ia || M.ia === L.ib))))) both++; break; } } } return { lines: E.links.filter(L => !L.fail).length, linesThroughTowns: n, alreadyLinked: both, townsPassed: towns.size, towns: E.cities.length }; }, haulSum: () => { const E = ECON; if (!E) return null; let v = 0, ton = 0, d = 0, b = 0, n = 0, stops = 0; for (const L of E.links) { if (L.fail) continue; v += L.vol; ton += L.vol * L.cost; if (L.tier === 'stop') stops++; if (L.vol > 0) { n++; d += (L.dsc || 0) * L.vol; b += ((L.bkF || 0) * L.fwd + (L.bkB || 0) * L.back); } } return { vol: +v.toFixed(2), volCost: +ton.toFixed(1), dsc: v ? +(d / v).toFixed(3) : 0, bk: v ? +(b / v).toFixed(3) : 0, busy: n, stops, flows: E.flows.length }; }, pickLink: k => { const E = ECON; if (!E) return null; const L = k === 'stop' ? E.links.find(L => L.tier === 'stop' && !L.fail && L.vol > 0) || E.links.find(L => L.tier === 'stop' && !L.fail) : E.links.filter(L => !L.fail && L.dsc > 0.03 && ((L.bkF || 0) + (L.bkB || 0)) > 0.02).sort((a, b) => b.vol - a.vol)[0]; if (L) selectLink(L.id); return L ? L.id : null; }, lawRows: () => ECON ? ECON.cities.map(c => { const x = c.lx; return x ? { id: c.id, st: c.st, people: c.people, a: x.a, k: x.k, base: x.base, out: x.out, fld: x.fld, dig: x.dig, kw: x.kw, pr: x.pr, lq: x.lq, Q: x.Q, kd: x.kd, cost: x.cost, L: x.L, die: x.die.reduce((a, p) => a + p[1], 0), un: x.un.reduce((a, p) => a + p[1], 0), work: c.work, reg: c.reg } : { id: c.id }; }) : [], badCats: () => ECON ? [...new Set(ECON.prod.flatMap(P => [...P.keys()]).filter(id => !ECAT[catOf(id)]).map(id => id + '>' + catOf(id)))].slice(0, 20) : null, pickTown: id => { setMode('trade'); selectTrade(id); }, netHits: () => NETC ? NETC.hits : null, hooks: () => [...HOOK.hit].sort(), hookOff: list => { HOOK.off = new Set(list || []); HOOK.hit.clear(); ecoChanged(true); ecoRender(); }, sig: () => { const E = ECON; if (!E) return null; const o = { hs: 0, dy: 0, fu: 0 }; E.cities.forEach((c, k) => { for (const [cat, v] of Object.entries(E.need[k])) o['n.' + cat] = (o['n.' + cat] || 0) + v; for (const [g, v] of E.prod[k]) { const cat = catOf(g); o['p.' + cat] = (o['p.' + cat] || 0) + v; } for (const [cat, m] of Object.entries(E.MK[k])) o['m.' + cat] = (o['m.' + cat] || 0) + m[0] + m[2] + m[3]; const H = HEALTH.get(c.id); if (H) o.hs += H.score; const x = DYN.city && DYN.city.get(c.id); if (x) o.dy += x.birth * 1e3 + x.lit; const F = fuelState(c, k); if (F) o.fu += F.ratio; }); return o; }, fuelOnes: () => ECON ? ECON.cities.every(c => Math.abs(fuelMul(c) - 1) < 1e-9) : null, normals: () => { const E = ECON; if (!E) return null; let P = 0, fS = 0, fB = 0, fu = 0, fn = 0, hs = 0, b = 0, d = 0, lit = 0, broke = 0, cold = 0, wP = 0; const st = {};
+      E.cities.forEach((c, k) => { const p = c.pop * ECO.unit; P += p; for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { fS += Math.max(0, m[0] - m[3] + m[2]); fB += m[1]; } }
+        const F = fuelState(c, k); if (F && F.cw > 0.1) { fu += F.ratio * p; fn += p; if (F.short > 0.1) cold++; } const H = HEALTH.get(c.id); if (H) hs += H.score * p; const x = DYN.city && DYN.city.get(c.id); if (x) { b += x.birth * p; d += x.death * p; lit += x.lit * p; wP += p; }
+        if (c.broke && Object.keys(c.broke).length) broke++; const s = c.st || '-'; st[s] = (st[s] || 0) + p; });
+      return { towns: E.cities.length, people: Math.round(P), food: fB ? fS / fB : 1, fuel: fn ? fu / fn : null, coldTowns: cold, health: hs / Math.max(1, P), birth: wP ? b / wP : null, death: wP ? d / wP : null, lit: wP ? lit / wP : null, broke, byState: st }; }, eraNeed: cat => { const E = ECON; if (!E) return null; let mine = 0, other = 0; E.cities.forEach((c, k) => { const v = E.need[k][cat] || 0; if (energyKey(eraSt(c)) === cat) mine += v; else other += v; }); return { mine, other }; }, coalDiag: () => { const E = ECON, st = ECO.states[0]; let o = { fS: 0, fN: 0, cS: 0, cN: 0, cImp: 0, hC: 0, eN: 0, r: 0, n: 0, allCoalS: 0 }; E.cities.forEach((c, k) => { const q = E.MK[k].coal; if (q) o.allCoalS += q[0]; if (c.sto !== st) return; const f = E.MK[k].fuel; o.fS += f[0] - f[3] + f[2]; o.fN += f[1]; if (q) { o.cS += q[0] - q[3] + q[2]; o.cN += q[1]; o.cImp += q[2]; } o.hC += c.hCoal || 0; o.eN += c.eNeed || 0; const F = fuelState(c, k); if (F) { o.r += F.ratio; o.n++; } }); o.r /= Math.max(1, o.n); for (const k in o) o[k] = Math.round(o[k] * 1000) / 1000; return o; }, era: () => { const E = ECON; if (!E) return null; return E.cities.map((c, k) => { let made = 0, all = 0; for (const [g, v] of E.prod && E.prod[k] ? E.prod[k] : []) { all += v; if (g.includes(':') && g.split(':')[0] in EWORK) made += v; } const x = DYN.city && DYN.city.get(c.id), H = HEALTH.get(c.id); return { id: c.id, name: c.name, st: c.st, era: eraC(c).k, en: energyKey(eraSt(c)), port: c.port, eNeed: c.eNeed, eFill: c.eFill, pop: c.pop, made, lit: x ? x.lit : null, birth: x ? x.birth : null, hs: H ? H.score : null, life: H ? H.life : null }; }); }, buy: () => { const E = ECON; if (!E) return null; return E.cities.map((c, k) => { const B = buyOf(k), sh = c.short || {}, br = c.broke || {}; const fr = (cat => { const m = E.MK[k][cat]; return m && m[1] > 0 ? (Math.min(m[0], m[1]) + m[2]) / m[1] : 1; }); return { id: c.id, name: c.name, ki: c.ki, people: c.people, y: E.buy && E.buy[k] ? E.buy[k].y : 0, cash: B ? B.cash : 0, spare: B ? B.spare : 0, have: B ? B.have : null, spent: B ? B.spent : null, lack: B ? B.lack.map(x => x[0]) : [], foodShort: (sh.grain || 0) + (sh.protein || 0), foodBroke: (br.grain || 0) + (br.protein || 0), grain: fr('grain'), protein: fr('protein') }; }); }, seasDt: (id, dt) => { const L = clOwnSeasons(), s = L.find(x => x.id === id); if (!s) return false; s.dt = dt; clChanged(); return true; }, pop: id => { const P = POPY.get(id); return P ? JSON.parse(JSON.stringify({ info: P.info, kidDeath: P.kidDeath })) : null; }, ka: id => { const D = dynC(); return D && D.ka ? D.ka[id] || null : null; }, warmth: () => { const E = ECON; if (!E) return null; return { towns: E.cities.map((c, k) => { const F = fuelState(c, k), x = townFx(c), H = HEALTH.get(c.id); return { id: c.id, h: c.h, fuel: E.MK[k].fuel ? E.MK[k].fuel[1] : 0, ratio: F ? F.ratio : null, cw: F ? F.cw : 0, fx: { fuel: x.fuel, fw: x.fw, hib: x.hib, cs: x.cs }, pen: H ? (H.parts.find(p => /เชื้อเพลิงไม่พอ/.test(p[0])) || [0, 0])[1] : 0 }; }), herds: smigNow().length, herdsNow: clSeas ? smigNow().filter(f => f.seas.includes(clSeas)).length : 0, wild: wildAll().length, wildPeople: wildAll().reduce((a, w) => a + w.n, 0), pairs: SOCPAIRS.length, moves: moveFlows().length, whys: [...new Set(moveFlows().map(f => f.why))], hist: [...TL.hist.entries()].map(([y, h]) => [y, h.ck ? Object.keys(h.ck).length : -1]) }; }, kin: id => kinMix(id), kinWhy: id => kinWhyNow(id), kinRul: id => { const s = govState(id); return s ? { st: s.id, cap: typeof dynCapId === 'function' ? dynCapId(s) : null, r: kinRulers(s, null) } : null; }, kinFood: id => kinFood(id), kinWork: (id, cat) => kinWork(id, cat), kinLife: id => kinLife(id), kinFit: (kid, id) => { const o = kinById(kid); return o ? kinFit(o, kinHexOf(id)) : null; },
     edu: id => { const e = eduOf(id); return { lit: e.lit, cost: e.cost, doc: e.doc, craft: e.craft, sch: e.sch, inst: e.inst, pol: e.pol }; },
     grow: id => ({ now: growNow(id), built: growBuilt(id), qd: growQd(id) }),
     dynCar: () => { const D = dynC(); return D ? JSON.parse(JSON.stringify(D)) : null; }, dynHist: () => [...TL.hist.entries()].map(([y, h]) => [y, h.w]), dstat: () => DSTAT.map(x => x[0]), toScreen: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + x * view.s, r.top + view.y + y * view.s]; }, traits: () => ({ cul: Object.keys(CULT), rel: Object.keys(RELT) }), view: () => BEL.view, stat: (st, id) => { const o = statGet(st, id); return o ? { v: o.v, t: o.t, parts: o.parts, extra: o.extra || '', locked: !!o.locked, cap: o.cap == null ? null : o.cap } : null; }, ctrl: id => { const o = ctrlOf(id); return o ? { v: o.v, km: o.km } : null; }, factions: sid => { const s = ECO.states.find(x => x.id === sid); return s ? factionsOf(s).map(g => ({ k: g.k, n: g.n, share: g.share, u: g.u, lv: g.lv })) : []; }, legitX: sid => { const s = ECO.states.find(x => x.id === sid), L = s ? legitOf(s) : null; return L ? { L: L.L, exp: L.exp.v, gap: L.gap, target: L.target } : null; }, events: () => JSON.parse(JSON.stringify(TL.events)), whatif: () => !!WHATIF, profile: id => profileCity(id), profileS: sid => { const s = ECO.states.find(x => x.id === sid); return s ? profileState(s) : ''; }, intens: () => ECON ? ECON.cities.map(c => [c.id, c.land ? c.land.intens || 1 : 1]) : [], soilStep: (s0, it, id) => { const k = ECON.cities.findIndex(c => c.id === id); const cr = landCare(id, k, govState(id)); return dynSoilStep(s0, it, cr); }, woodStep: (w0, over, id) => { const k = ECON.cities.findIndex(c => c.id === id); return dynWoodStep(w0, over, 0, landCare(id, k, govState(id))); }, bank: () => Object.fromEntries([...ORGBANK].map(([id, B]) => [id, { start: B.start, in: B.in, want: B.want, pay: B.pay, end: B.end, ratio: B.ratio, towns: B.towns }])), tl: () => ({ on: TL.on, from: TL.from, to: TL.to, cur: TL.cur, keys: tlYears(), ck: [...SIMK.keys()].sort((a, b) => a - b), run: simRun ? { y: simRun.y, t: simRun.t } : null, ms: (TL.ms || []).slice(), ms2: (TL.ms2 || []).slice(), sim: ECON && ECON.sim ? { money: ECON.sim.next.money, cap: Object.keys(ECON.sim.next.cap).length, stock: Object.values(ECON.sim.next.stock).reduce((a, o) => a + Object.values(o).reduce((x, y) => x + y, 0), 0) } : null }), tlGo: y => tlShow(y), tlForget: () => { SIMK.clear(); }, tlFold: y => { const s = tlFold(y); return s ? s.economy : null; }, econProf: () => ECON ? { ms: Math.round(ECON.ms), prof: ECON.prof } : null, massif: () => ({ a: msfAlpha(), step: msfStep(), mts: msfList().length, peaks: msfBand(msfStep()).length, rs: R * view.s, nl: MSF.nl, nb: MSF.nb }), msfTime: () => { const t0 = performance.now(); for (let k = 0; k < 5; k++) { ctx.save(); ctx.setTransform(dpr * view.s, 0, 0, dpr * view.s, dpr * view.x, dpr * view.y); massifDraw(ctx, false); ctx.restore(); } return +((performance.now() - t0) / 5).toFixed(2); }, detail: () => ({ on: !!DTL.cv, s: DTL.s, ms: DTL.ms, n: DTL.n || 0, w: DTL.cv ? DTL.cv.width : 0, h: DTL.cv ? DTL.cv.height : 0, shk: SHK, ls: LS }), setView: s => { view.s = s; clampView(); requestDraw(); }, trv: () => trvTest(), rail: () => railTest(), seas: () => ({ any: seasAny, on: clSeas, lines: seasLines().length, R: (() => { const R = seasRatio(); if (!R) return null; let lo = 9, hi = 0; for (let i = 0; i < N; i++) if (!isW(eff(i))) { lo = Math.min(lo, R.r[i]); hi = Math.max(hi, R.r[i]); } return [lo, hi]; })() }), nav: () => { let a = 0, b = 0; for (let i = 0; i < N; i++) { if (NAVR[i] === 1) a++; else if (NAVR[i] === 2) b++; } return { small: a, big: b }; }, comFx: id => { const c = visibleCities().find(v => v.id === id); return c ? comFx(id, c.kind) : null; }, routes: () => { ensureRoutes(); return visibleRoutes().map(r => { const g = geoOf(r); return { id: r.id, cls: r.cls, a: r.a, b: r.b, via: (r.via || []).map(p => [p[0], p[1]]), ok: !!(g && !g.fail), mid: g && !g.fail ? g.q[g.q.length >> 1] : null, len: g && !g.fail ? g.len : 0 }; }); }, rsel: () => rsel, tlsel: () => tlsel, mapXY: (x, y) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + x * view.s, r.top + view.y + y * view.s]; }, linkVia: id => { const L = ECON && ECON.links.find(x => x.id === id); return L ? (L.via || []).map(p => [p[0], p[1]]) : null; }, linkMidMap: id => { const L = ECON && ECON.links.find(x => x.id === id); if (!L || !L.geo) return null; const q = L.geo.runs[0].q; return q[q.length >> 1]; }, reach: () => REACH ? { n: REACH.n, cells: REACH.cells.length, all: REACH.all, tint: REACH.tint } : null, mm: () => ({ now: mapModeNow(), vt: ADM.vt, view: BEL.view, fill: ECO.admv.fill, pu: ADM.pu, pt: ADM.pt, pm: ADM.pm, sel: ADM.sel, fillNow: admFillNow(), bn: ADM.bn, bsize, eco: ecoBrushN }), hexC: i => [CX[i], CY[i]], cityAll: () => visibleCities().map(c => ({ id: c.id, name: c.name, x: c.x, y: c.y, h: hexAt(c.x, c.y), st: ECO.cells[hexAt(c.x, c.y)] })), tip: () => ({ shown: tip.shown, fold: TIP.fold, x: TIP.x, y: TIP.y, text: tipBody.textContent }), avoid: v => { AVOID_ON = !!v; scheduleEcon(50); }, cities: () => ECON ? ECON.cities.map((c, k) => ({ id: c.id, name: c.name, kind: c.kind, h: c.h, st: c.st, rank: c.rank, pop: c.pop, through: c.through, seat: ECOX.seat[k], short: c.short ? Object.keys(c.short).length : 0 })) : [], econ: () => ECON ? { ms: Math.round(ECON.ms), ver: ECON.ver, rounds: ECON.rounds, flows: ECON.flows.length, vol: ECON.flows.reduce((x, f) => x + f.amt, 0), goods: ECON.flows.reduce((x, f) => x + (f.cat === 'labor' ? 0 : f.amt), 0), gflows: ECON.flows.filter(f => f.cat !== 'labor').length, val: ECON.flows.reduce((x, f) => x + f.amt * ECAT[f.cat].v, 0), via: ECON.flows.filter(f => f.via).length, broker: ECON.flows.filter(f => f.broker >= 0).length, hub: ECON.flows.filter(f => f.hub).length, links: ECON.links.length, hostile: ECON.links.filter(L => L.hostile > 0).length, bad: ECON.flows.filter(f => !isFinite(f.amt) || !isFinite(f.cost)).length, cross: ECON.flows.filter(f => ECON.cities[f.from].st !== ECON.cities[f.to].st).length, rivals: ECON.flows.filter(f => { const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; return a && b && a !== b && (a.rel[b.id] === 'rival' || b.rel[a.id] === 'rival'); }).length } : null, gdp: () => ecoIncome(ecoGdp()).map(r => ({ id: r.c.id, name: r.c.name, st: r.s ? r.s.id : '.', gdp: r.gdp, inc: r.inc, people: r.people, well: r.well, well0: r.well0, trvWell: r.trvWell || 0, met: r.met, rich: r.rich, reg: r.c.reg, lab: r.c.lab, reach: r.c.reach, lack: r.c.land ? r.c.land.lack : 0, att: r.c.att, work: r.c.work, cls: r.cls, clsW: r.clsW, metB: r.metB, metO: r.metO, rich0: r.c.rich0, stable: r.stable, sur: r.sur, why: r.wellWhy, made: r.made, tw: (() => { const A = climEnsure(); return A && A.tw ? A.tw[r.c.h] : null; })(), demo: r.demo, tourWhy: r.tourWhy, pol: r.c.pol ? { k: r.c.pol.k, tools: [...r.c.pol.tools], top: [...r.c.pol.top], def1: r.c.pol.def1 } : null })), soc: () => { ecoIncome(ecoGdp()); return SOC ? { mean: SOC.mean, tot: SOC.tot, cs: SOC.cls ? clsSum(SOC.cls) : null, fx: ECON && ECON.fx ? [...ECON.fx] : [], books: [...SOC.books.values()].map(b => ({ id: b.s.id, out: b.out, inn: b.inn, gdp: b.gdp, def: b.def, pen: b.pen, net: b.net, lost: b.lost, won: b.won, tourIn: b.tourIn, tourOut: b.tourOut, stable: b.stable, fx: b.fx, cs: b.cls ? clsSum(b.cls) : null, plan: b.plan ? { k: b.plan.k, tools: [...b.plan.tools], top: [...b.plan.top], def1: b.plan.def1 } : null })) } : null; }, grid: () => ({ N, COLS, ROWS }), labor: () => { const rows = ecoIncome(ecoGdp()); return SLAVE ? { tot: SLAVE.tot, price: SLAVE.price, mean: SLAVE.mean, flows: SLAVE.flows.map(f => ({ a: ECON.cities[f.a].id, b: ECON.cities[f.b].id, n: f.n, t: f.t, h: f.h, by: f.by, legs: f.way.length, mids: f.mids.map(k => ECON.cities[k].id) })), rows: rows.map(r => ({ id: r.c.id, st: r.c.st, people: r.people, inc: r.inc, held: r.slave ? r.slave.held : 0, out: r.slave ? r.slave.out : 0, bought: r.slave ? r.slave.bought : 0 })) } : null; }, fieldsOf: id => { if (!ECON || !ECON.land) return null; const k = ECON.cities.findIndex(c => c.id === id), L = ECON.land; let a = 0, b = 0; for (let i = 0; i < N; i++) if (L.own[i] === k && L.use[i] >= 1 && L.use[i] !== 5) { b++; if (ECON.hin[i] === k) a++; } return [a, b]; }, crossBasic: () => { if (!ECON) return null; let x = 0, all = 0; for (const f of ECON.flows) { if (!SOC_BASIC.has(f.cat)) continue; all += f.amt; const a = ECON.cities[f.from].sto, b = ECON.cities[f.to].sto; if (a !== b) x += f.amt; } return { cross: x, all }; }, reachOf: id => { if (!ECON || !ECON.hin) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const P = reachOf(k); return { ni: P.ni, no: P.no, nw: P.nw, reach: ECON.cities[k].reach, sel: reachSel() }; }, cityBook: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b && (b[0] || b[1])) o[cat] = Array.from(b, v => +v.toFixed(2)); } const c = ECON.cities[k]; return { o, foodCut: c.foodCut, land: c.land, pop: c.pop, unit: ECO.unit, cm: c.cm, ki: c.ki, kind: c.kind, goods: Object.fromEntries([...ECON.prod[k]].map(([g, v]) => [g, +v.toFixed(3)])), need: Object.fromEntries(Object.entries(ECON.need[k]).map(([g, v]) => [g, +v.toFixed(2)])) }; }, ptOwners: () => visiblePoints().map(p => { const h = p.h != null ? p.h : hexAt(p.x, p.y), k = ECON && ECON.hin && h >= 0 ? ECON.hin[h] : -1; return [p.k, p.name || '', h, h >= 0 ? eff(h) : '', k >= 0 ? ECON.cities[k].name : null]; }), climTw: () => { const A = climEnsure(); return Array.from(A.tw, v => Math.round(v)); }, ground: () => groundNow().join(''), harv: id => { if (!ECON) return null; const c = ECON.cities.find(c => c.id === id); return c && c.harv ? JSON.parse(JSON.stringify(c.harv)) : null; }, harvAll: () => ECON ? ECON.cities.map(c => c.harv ? [c.id, c.harv.L, c.harv.hexes, c.harv.d, c.harv.eff.grain, c.harv.est, c.pop] : null).filter(Boolean) : [], harvPasses: () => ECON ? !!ECON.harvL : null, worldBook: () => { if (!ECON) return null; const o = {}; for (const cat of ECATS) { const t = [0, 0, 0, 0]; for (let k = 0; k < ECON.cities.length; k++) { const b = ECON.MK[k][cat]; if (b) for (let q = 0; q < 4; q++) t[q] += b[q]; } if (t[0] || t[1]) o[cat] = t.map(v => +v.toFixed(1)); } return o; }, needOf: (id, cat) => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : ECON.need[k][cat]; }, market: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); if (k < 0) return null; const o = {}; for (const cat of ECATS) { const b = ECON.MK[k][cat]; if (b) o[cat] = Array.from(b); } return { book: o, prod: ECON.prod[k].size, price: Object.assign({}, ECON.P1[k]) }; }, nt: (a, b) => { if (!ECON) return null; const i = ECON.cities.findIndex(c => c.id === a), j = ECON.cities.findIndex(c => c.id === b); return i < 0 || j < 0 ? null : ECON.NT[i][j]; }, lines: () => ECON ? ECON.links.filter(L => !L.fail).map(L => ({ a: ECON.cities[L.ia].id, b: ECON.cities[L.ib].id, wet: L.wet, dry: L.dry })) : [], bridges: () => { const r = cv.getBoundingClientRect(), out = []; for (const rt of visibleRoutes()) { if (rt.t !== 'road') continue; const g = geoOf(rt); if (!g || g.fail) continue; for (const b of g.bridges) { let d = Infinity; for (let i = 0; i + 1 < g.q.length; i++) { const px = g.q[i][0], py = g.q[i][1], dx = g.q[i + 1][0] - px, dy = g.q[i + 1][1] - py, l2 = dx * dx + dy * dy, w = l2 > 0 ? Math.max(0, Math.min(1, ((b.x - px) * dx + (b.y - py) * dy) / l2)) : 0; d = Math.min(d, Math.hypot(px + dx * w - b.x, py + dy * w - b.y)); } out.push({ x: r.left + view.x + b.x * view.s, y: r.top + view.y + b.y * view.s, off: d, a: b.a }); } } return out; }, linkCard: li => { const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(ECON.links[li]); return d.textContent; }, cityCard: k => { const d = document.createElement('div'); d.innerHTML = tradeCityHTML(k); return d.textContent; }, drawOrder: () => { const seq = {}; let n = 0; const g = drawOverGround, r = drawRoutes, t = drawTrade, m = drawNames; drawOverGround = function () { seq.ground = ++n; return g.apply(this, arguments); }; drawRoutes = function () { seq.routes = ++n; return r.apply(this, arguments); }; drawTrade = function () { seq.trade = ++n; return t.apply(this, arguments); }; drawNames = function () { seq.names = ++n; return m.apply(this, arguments); }; try { draw(); } finally { drawOverGround = g; drawRoutes = r; drawTrade = t; drawNames = m; } return seq; }, landSheet: () => { const cvs = landSheet(); return { on: !!cvs, any: landAny, key: landKey, w: cvs ? cvs.width : 0, ms: Math.round(landMs) }; }, landPx: i => { if (!landSheet()) return null; return Array.from(LLC.getImageData(Math.round(CX[i] * LS), Math.round(CY[i] * LS), 1, 1).data); }, landUse: () => { landCompute(); return LAND ? { use: Array.from(LAND.use), own: Array.from(LAND.own) } : null; }, raid: () => { if (!ECON) return null; raidCompute(); let n = 0, cx = 0, cy = 0; for (let i = 0; i < N; i++) if (RAID.zone[i] >= 0) { n++; cx += CX[i]; cy += CY[i]; } return { st: [...RAID.st.values()].map(o => ({ id: o.s.id, reach: +o.reach.toFixed(2), hexes: o.hexes, cities: o.cities })), n, mid: n ? [cx / n / G.w, cy / n / G.h] : null, show: raidShow }; }, foodAll: () => { if (!ECON) return null; return ECON.cities.map(c => { const f = foodOf(c.id); return f ? [...new Set([...f.low, ...f.mid, ...f.hi].map(d => d.id))] : []; }); }, health: () => { if (!ECON) return null; ecoIncome(ecoGdp()); return { c: [...HEALTH].map(([id, H]) => ({ id, s: Math.round(H.score), lv: H.lv, life: H.life, parts: H.parts })), st: [...HSTATE.values()].map(o => ({ id: o.s.id, s: Math.round(o.score), lv: o.lv })) }; }, slaves: () => { if (!ECON) return null; const S = slaveNow().S; return S ? { ...S.tot } : { held: 0 }; }, slaveLoad: () => { if (!ECON) return null; const S = slaveNow().S; return S ? { links: [...S.load].map(([li, x]) => ({ li, fwd: x[0], back: x[1], a: ECON.links[li].ia, b: ECON.links[li].ib })), tRef: S.tRef, haul: S.tot.haul } : null; }, land: () => { landCompute(); return LAND ? { tot: LAND.tot, total: LAND.total, crop: LAND.crop, haHex: LAND.haHex, short: LAND.short, rows: LAND.rows.map((r, k) => ({ id: ECON.cities[k].id, people: Math.round(ECON.cities[k].pop * ECO.unit), ...r })) } : null; }, eco: () => JSON.parse(JSON.stringify(ecoSerial())), army: () => [...ARMY.st.values()].map(R => ({ id: R.s.id, men: R.men, want: R.want, can: R.can, pow: R.pow, ready: { ...R.ready }, units: Object.fromEntries(Object.entries(R.units).map(([k, u]) => [k, { men: u.men, regs: u.regs }])), seats: R.seats.slice() })), armyNeedOf: id => ({ ...(ARMY.need.get(id) || {}) }), mk: () => { const M = mkBuild(); return M ? { n: M.regions.length, seas: M.seas.length, regions: M.regions.map(R => ({ name: R.name, cities: R.cities.length, cats: Object.keys(R.cat).length, grain: R.cat.grain ? { P: R.cat.grain.P, rows: R.cat.grain.rows.map(r => ({ sup: r.sup, dem: r.dem, stock0: r.stock0, price: r.price })) } : null })) } : null; }, fisc: () => { const rows = ecoIncome(ecoGdp()); return { st: [...FISC.st.values()].map(S => ({ id: S.s.id, rev: { ...S.rev }, total: S.total, leak: S.leak, kept: S.kept, reach: S.reach, bud: { ...S.bud }, treasury: S.treasury, gdp: S.gdp, build: S.build, local: S.local })), units: [...FISC.unit].map(([id, U]) => ({ id, ...U })), rows: rows.map(r => ({ id: r.c.id, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, stab: r.stab, well: r.well, parts: { ...(r.taxParts || {}) } })), flows: ECON.flows.filter(f => f.cat !== 'labor' && rows[f.from].s && rows[f.to].s && rows[f.from].s !== rows[f.to].s).map(f => ({ a: rows[f.from].s.id, b: rows[f.to].s.id, cat: f.cat, amt: f.amt })) }; }, screenToMap: (x, y) => toMap(x, y), adm: () => { const X = admIndex(); return { units: ECO.adm.map(u => ({ ...u, st: X.st.get(u.id), hexes: X.hexes.get(u.id).length, cities: X.cities.get(u.id).length })), sel: ADM.sel, lv: ADM.lv, names: { ...ECO.admn }, states: ECO.states.map(s => s.id), cells: ECO.cells.filter(z => z !== '.').length }; }, admAt: (x, y) => { const h = hexAt(x, y); return h >= 0 ? admChain(h) : null; }, bel: () => ({ cul: JSON.parse(JSON.stringify(ECO.cul)), rel: JSON.parse(JSON.stringify(ECO.rel)), culn: ECO.culc.filter(Boolean).length, reln: ECO.relc.filter(Boolean).length, tithe: JSON.parse(JSON.stringify(BEL.tithe || {})), city: ECON ? ECON.cities.map(c => { const b = belCity(c.id); return { id: c.id, cul: b.cul && b.cul.id, rel: b.rel && b.rel.id }; }) : [], far: ECON ? ECON.links.filter(L => L.belFar > 0).length : 0 }), belSpread: (k, n) => belSpread(k, n), belStates: k => belFromStates(k), musicSeek: left => { if (SND.song) SND.song.currentTime = Math.max(0, SND.song.duration - left); }, music: () => ({ on: !!SND.music, paused: SND.song ? SND.song.paused : null, t: SND.song ? SND.song.currentTime : 0, loop: !!(SND.song && SND.song.loop), dur: SND.song ? SND.song.duration : 0, vol: SND.song ? SND.song.volume : 0, src: SND.song ? SND.song.src.slice(0, 40) : '' }), tripT: (veh, a, b) => { const old = MS.trip.veh; MS.trip.veh = veh; MS.cache = null; const r = tripReach(a, b), d = r.T[b]; let n = 0; for (let v = b; v >= 0 && n < 99999; v = r.prev[v]) n++; MS.trip.veh = old; MS.cache = null; return { d: isFinite(d) ? d : -1, hexes: n }; }, cityHexes: () => visibleCities().map(c => ({ h: hexAt(c.x, c.y), name: c.name, wet: (() => { const h = hexAt(c.x, c.y); for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && isW(eff(v))) return true; } return false; })(), river: (() => { const h = hexAt(c.x, c.y); return (typeof NAVR !== 'undefined' && NAVR[h] > 0) || RV[h] === '1'; })() })), b19: () => ({ sz: ECO.sz.map(z => ({ ...z })), szn: ECO.szc.filter(Boolean).length, notes: { ...ECO.notes }, world: { ...ECO.world }, ruler: MS.ruler.length, trip: JSON.parse(JSON.stringify(MS.trip)), legs: tripLegs().map(L => L.days), tool: MS.tool, crop: CROP.on, rect: cropRect(), fk: Object.fromEntries(Object.entries(FK).map(([c, k]) => [c, { name: k.name, look: k.look || 'mark', pk: k.pk || '' }])), feat: ECO.feat.filter(c => c !== '.').length, pts: visiblePoints().length, ptl: ptLike().length }), prodOf: id => { if (!ECON) return null; const k = ECON.cities.findIndex(c => c.id === id); return k < 0 ? null : { prod: Object.fromEntries(ECON.prod[k]), mine: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].mine : 0, spec: ECON.cities[k].spec || '', intens: ECON.land && ECON.land.rows[k] ? ECON.land.rows[k].intens || 1 : 1 }; }, specFitList: id => { const v = visibleCities().find(c => c.id === id); if (!v) return []; const c = { id, x: v.x, y: v.y, h: hexAt(v.x, v.y) }; return Object.keys(SPEC).filter(k => specFits(c, k)); }, ecoPaintNow: () => [ecoPaint, ecoTab, mode], pickCity: id => { setMode('city'); selectCity(id); }, admBoss: id => { const r = admUpCity(id), b = r.u && r.u.seat && r.u.seat !== id ? r.u : r.p; return b ? b.seat || 'u:' + b.id : ''; }, roadCount: () => visibleRoutes().filter(r => r.t === 'road').length, cityXY: id => { const v = visibleCities().find(c => c.id === id); if (!v) return null; const r = cv.getBoundingClientRect(); return [r.left + v.x * view.s + view.x, r.top + v.y * view.s + view.y]; }, vcount: () => visibleCities().length, stCount: () => ECO.states.length, admCount: () => ECO.adm.length, landOfStates: () => ECO.cells.filter(x => x !== '.').length, layerHoles: () => { let n = 0, px = 0; for (const i of painted) { if (isW(eff(i))) continue; let inner = true; for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v < 0 || !painted.has(v) || isW(eff(v))) { inner = false; break; } } if (!inner) continue; n++; const d = LC.getImageData(Math.round((CX[i] - R) * LS), Math.round((CY[i] - R) * LS), Math.round(2 * R * LS), Math.round(2 * R * LS)).data; for (let q = 3; q < d.length; q += 4) if (d[q] < 250) px++; } return { hexes: n, px }; }, featPaint: (list, code) => { for (const i of list) ECO.feat[i] = code; featStamp++; FEATW.key = -1; requestDraw(); return list.filter(i => ECO.feat[i] === code && !!featAt(i)).length; }, riverHexes: () => { const out = []; for (let i = 0; i < N; i++) if (RV[i] === '1' || (typeof NAVR !== 'undefined' && NAVR[i] > 0)) out.push(i); return out; }, cropTest: (a, b) => { CROP.a = a; CROP.b = b; const rc = cropRect(); return rc ? cropBuild(rc, "Test") : null; }, szWell: () => { const rows = ecoIncome(ecoGdp()); return rows.filter(r => r.zone).map(r => ({ id: r.c.id, well: r.well })); }, linkZones: () => ECON ? ECON.links.filter(L => L.zone).map(L => ({ id: L.id, lv: L.zone.lv, share: L.zone.share, danger: L.danger })) : [], rivers: () => ED.rivers.map(U => ({ id: U.id, kind: U.kind, n: U.pts.length, pts: U.pts.map(q => [q[0], q[1]]) })), riverDraw: (pts, kind) => { const ops = riverJoin(pts, kind); doOp(ops.length > 1 ? { k: 'm', ops } : ops[0]); return ops.length; }, endAt: (x, y, ex) => endAt(x, y, ex), pts: () => ED.points.size, iptool: () => iptool, cityAt: id => { const c = visibleCities().find(x => x.id === id); return c ? [c.x, c.y] : null; }, R: () => R, vs: () => view.s, tax: () => { const rows = ecoIncome(ecoGdp()); return { rows: rows.map(r => ({ id: r.c.id, kind: r.c.kind, s: r.s ? r.s.id : null, tax: r.tax || 0, back: r.taxBack || 0, rate: r.taxRate || 0, well: r.well, inc: r.inc, gdp: r.gdp, people: r.people, tw: r.taxWell || 0 })), books: SOC ? [...SOC.books.values()].map(b => ({ id: b.s.id, sys: b.s.sys, tax: b.tax || 0, use: b.taxUse || '', tr: b.treasury || 0, gdp: b.gdp })) : [] }; }, ecoSet: b => { ecoLoad(b); ecoChanged(true); ecoRender(); }, orgs: () => [...orgValues(ecoIncome(ecoGdp()))].map(([id, v]) => ({ id, ...v })), cityXY: id => { const c = visibleCities().find(x => x.id === id), r = cv.getBoundingClientRect(); return c ? [r.left + view.x + c.x * view.s, r.top + view.y + c.y * view.s] : null; }, hexXY: i => { const r = cv.getBoundingClientRect(); return [r.left + view.x + CX[i] * view.s, r.top + view.y + CY[i] * view.s]; }, flowsOf: () => ECON ? ECON.flows.map(f => ({ a: ECON.cities[f.from].id, b: ECON.cities[f.to].id, cat: f.cat, amt: f.amt, org: f.org || null, broker: f.broker })) : [], tune: () => ({ ...ECO.tune }), pt: (fx, fy) => { const r = cv.getBoundingClientRect(); return [r.left + view.x + fx * G.w * view.s, r.top + view.y + fy * G.h * view.s]; }, way: (a, b) => { const C = ECON.cities, i = C.findIndex(c => c.name === a), j = C.findIndex(c => c.name === b); if (i < 0 || j < 0 || !ECOX.on) return null; const w = ecoWay(i, j); return [a, ...(w.mids || []).map(k => C[k].name), b].join('>') + ' t=' + w.t.toFixed(1) + ' direct=' + ECOX.NT[i][j].toFixed(1); }, linkAt: k => { const L = ECON && ECON.links[k]; if (!L || !L.states) return null; const t = L.states[L.states.length >> 1], h = t >> 1, r = cv.getBoundingClientRect(); return [r.left + view.x + (t & 1 && NAVR[h] ? NPX[h] : CX[h]) * view.s, r.top + view.y + (t & 1 && NAVR[h] ? NPY[h] : CY[h]) * view.s, L.id, L.danger, L.dauto ? L.dauto.lv : -1]; } },

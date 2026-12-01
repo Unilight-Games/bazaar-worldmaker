@@ -83,7 +83,7 @@ const EPOL = {
 };
 const EPOL_SYS = { trad: ['aust'], feud: ['tariff', 'aust'], merc: ['tariff', 'subst', 'subsidy'], cap: ['dev', 'subsidy', 'tour'], soc: ['subst', 'aust', 'tariff'], anar: [] };
 const EPOL_COST = { tariff: [3, 0], subsidy: [0, 0.02], dev: [4, 0], subst: [0, 0.02], aust: [6, 0], tour: [0, 0.01] };   // at full strength: points of well-being lost, share of the city's income spent
-const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
+const SOC_BASIC = new Set(['grain', 'protein', 'salt', 'fuel', 'coal', 'timber', 'stone', 'cloth', 'tools']), SOC_FOOD = new Set(['grain', 'protein']), SOC_LUX = new Set(['luxury', 'rare', 'books', 'tech', 'herbs', 'perfume', 'carpet', 'jewelry']), SOC_STAPLE = new Set(['grain', 'protein', 'salt', 'fuel']);
 ECO.regime = {}; ECO.demo = {};
 let SOC = null;
 
@@ -159,7 +159,7 @@ function socApply(rows) {
   // the order of work, and the workshops' wage bill under the two-shift order
   rows.forEach((r, k) => {
     r.exX = 0; const c = r.c; let made = 0; for (const m of EMADEC) { const mk = E.MK[k][m]; if (mk) made += mk[0] * (E.P1[k][m] || 1) * ECAT[m].v; } made *= per; r.made = made;
-    if (c.reg === 'home') { r.inc += TU('regHomeVal') * made; r.gdp += TU('regHomeVal') * made; } else if (c.reg === 'care') r.inc -= TU('regCareCost') * made;
+    if (c.reg === 'home') { r.inc += TU('regHomeVal') * made; r.gdp += TU('regHomeVal') * made; } if (c.lx && c.lx.cost > 0) r.inc -= c.lx.cost * made;   // v0.34.0: the night shift's pay and the workers' care (29zzk)
     if (c.pol) { let cost = 0; for (const t of c.pol.tools) cost += EPOL_COST[t][1]; r.inc -= c.pol.k * cost * r.gdp; }
   });
   // each state's books in goods, at the buyer's price; and what a greater neighbour squeezed out of a smaller one
@@ -185,7 +185,8 @@ function socApply(rows) {
     add('ทำนาเข้มข้นเพราะที่ดินไม่พอ', -TU('intWell') * (((c.land && c.land.intens) || 1) - 1));   // v0.19.7
     add('รายได้ต่อหัวเทียบค่าเฉลี่ย', 8 * clamp(Math.log2(Math.max(0.01, r.rich)), -1, 1));
     add('องค์กรในเมือง', Math.min(15, 100 * orgWell(c)));
-    add(EREG[c.reg][0], c.reg === 'sweat' ? -TU('regSweatWell') : c.reg === 'home' || c.reg === 'care' ? TU('regWell') : 0);
+    if (c.reg === 'home') add(EREG.home[0], TU('regWell'));
+    if (c.lx) for (const [t, v] of c.lx.well) add(t, v);   // v0.34.0: the labour laws (29zzk)
     if (c.pol) for (const t of c.pol.tools) add(EPOL[t][0], -c.pol.k * EPOL_COST[t][0]);
     for (const [w, v] of r.taxWhy || []) add(w, v);   // v0.19.0: taxes, the state's spending and its order (29m)
     r.well0 = clamp(w, 0, 100); r.wellWhy = why;
@@ -221,14 +222,14 @@ function socApply(rows) {
   // people on the move
   // v0.31.1 (the owner, 30 Nov 2026: why do people still move to towns with no fuel?): a town that freezes for want of fuel draws
   // few, however rich (29zzf moveWarmth)
-  const A = rows.map((r, k) => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.reg === 'sweat' ? 0.85 : r.c.reg === 'care' ? 1.15 : 1) * (typeof moveWarmth === 'function' ? moveWarmth(r.c, k) : 1)));
+  const A = rows.map((r, k) => Math.max(0.02, (r.well / 100) * Math.sqrt(clamp(r.rich, 0.2, 3)) * (r.c.lx ? r.c.lx.att : 1) * (typeof moveWarmth === 'function' ? moveWarmth(r.c, k) : 1)));
   const groups = new Map(); rows.forEach((r, k) => { const key = r.s || null; (groups.get(key) || groups.set(key, []).get(key)).push(k); });
   const mIn = new Float64Array(n), mOut = new Float64Array(n), sIn = new Float64Array(n), sOut = new Float64Array(n), mobile = rows.map((r, k) => { const d = socDemo(r.c.id); return base[k] * Math.min(0.6, (1 - d.nat) * d.mob); });
   const CLM = climEnsure(), tw = rows.map(r => CLM && CLM.tw ? CLM.tw[r.c.h] : 0), harsh = new Float64Array(n), move = TU('migMove'), abroad = TU('migWorld');
   if (typeof SOCPAIRS !== 'undefined') SOCPAIRS = [];   // v0.29.0: who moves where, for the map of movement (29zzf)
   for (const [s, ks] of groups) {
     let pw = 0, aw = 0; for (const k of ks) { pw += base[k]; aw += A[k] * base[k]; } const abar = pw > 0 ? aw / pw : 1;
-    let pool = 0; for (const k of ks) { const o = mobile[k] * move * clamp((abar - A[k]) / abar + 0.25, 0.05, 1) * (rows[k].c.reg === 'sweat' ? 1.3 : 1) * (rows[k].stable ? 1 - TU('balStay') : 1); mOut[k] = o; pool += o; }
+    let pool = 0; for (const k of ks) { const o = mobile[k] * move * clamp((abar - A[k]) / abar + 0.25, 0.05, 1) * (rows[k].c.lx ? rows[k].c.lx.move : 1) * (rows[k].stable ? 1 - TU('balStay') : 1); mOut[k] = o; pool += o; }
     const outs = []; let ws = 0; for (let j = 0; j < n; j++) { const o = rows[j].s || null; if (o === s || ecoRival(s, o)) continue; const w = A[j] * base[j]; outs.push([j, w]); ws += w; }
     const away = ws > 0 ? pool * abroad : 0, home = pool - away, mode = s && ESPREAD[s.spread] ? s.spread : 'nat';
     const wt = k => mode === 'clump' ? Math.pow(A[k] * base[k], 1.8) : mode === 'even' ? A[k] : A[k] * base[k];
@@ -331,7 +332,7 @@ function socStateForm(s) {                           // a state's choices: how i
   if (s.sys === 'anar') return `<div class="tr w">ดินแดนที่ไม่มีรัฐไม่มีนโยบายดุลการค้า คนย้ายเข้าตามแรงดึงดูดของแต่ละเมือง</div>`;
   const on = new Set(Array.isArray(s.pol) ? s.pol : EPOL_SYS[s.sys] || []), list = polList(s), b = SOC && SOC.books.get(s.id), dis = editable ? '' : ' disabled';
   let h = ecoIn('การกระจายตัวของคนย้ายเข้า', `<select data-f="sspread"${dis}>${socOpt(ESPREAD, s.spread || 'nat')}</select>`) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
-    + ecoIn('ระเบียบงานของโรงงานในรัฐ', `<select data-f="sreg"${dis}>${socOpt(EREG, s.reg || 'shift')}</select>`) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} เมืองที่ตั้งระเบียบของตัวเองในการ์ดเมืองใช้ของตัวเอง</div>`
+    + lawStateHTML(s, dis)
     + `<div class="tr">สิ่งที่รัฐทำเมื่อขาดดุลการค้า <span class="w">ใช้ข้อแรกก่อน ยิ่งขาดดุลลึกยิ่งใช้หลายข้อ ชี้ที่ชื่อเพื่อดูผลดีและผลเสีย</span></div><div class="polset">`
     + Object.entries(EPOL).map(([k, z]) => `<label title="${esc(z[1] + ' ข้อเสีย: ' + z[2])}"><input type="checkbox" data-f="spol" data-k="${k}"${on.has(k) ? ' checked' : ''}${dis}> ${z[0]}</label>`).join('') + `</div>`
     + (list.length > 1 ? ecoIn('ใช้ข้อไหนก่อน', `<select data-f="spol1"${dis}>${list.map((k, i) => `<option value="${k}"${i === 0 ? ' selected' : ''}>${EPOL[k][0]}</option>`).join('')}</select>`) : '')
@@ -392,7 +393,7 @@ function socCityHTML(k) {
     + `<div class="tr">ค่าแรง <b>${c.lab >= 0.005 ? 'ถูกกว่าค่ากลาง ' + ecoPc(c.lab) + '%' : c.lab <= -0.005 ? 'แพงกว่าค่ากลาง ' + ecoPc(-c.lab) + '%' : 'ค่ากลาง'}</b> <span class="w">โรงงานผลิต ×${c.work.toFixed(2)} · เก็บเกี่ยวรอบเมืองได้ไกล ${c.reach} ช่อง</span></div>`;
   if (c.land && c.land.intens > 1.01) h += `<div class="tr">ทำนาเข้มข้น <b>×${c.land.intens.toFixed(2)}</b> <span class="w">ที่ดินรอบเมืองไม่พอ จึงทดน้ำ ปลูกหลายรอบ และใส่ปุ๋ยมากขึ้น ความเป็นอยู่ลดลงเล็กน้อย</span></div>`;
   if (c.land && c.land.lack >= 0.01) h += `<div class="tr">ที่ดินไม่พอ <b>${ecoPc(c.land.lack)}%</b> <span class="w">เมืองจึงผลิตอาหารได้ ${ecoPc(c.foodCut)}% ของที่ผืนดินให้ ส่วนที่ขาดต้องซื้อเข้า</span></div>`;
-  h += `<div class="optrow"><span class="lbl">ระเบียบงานของโรงงาน</span><select data-sf="reg"${dis}>${socOpt(EREG, own, 'ตามรัฐ' + (c.sto && c.sto.reg ? ' (' + EREG[c.sto.reg][0] + ')' : ' (โรงงานกะเดียว)'))}</select></div><div class="tr w">${EREG[c.reg][1]}</div>`
+  h += lawCityHTML(c, dis)   // v0.34.0 (29zzk)
     + `<div class="optrow soclot"><label title="ส่วนของคนในเมืองที่ตั้งรกรากและไม่ย้าย">ดั้งเดิม <input type="number" data-sf="nat" min="30" max="99" step="1" value="${Math.round(d.nat * 100)}"${dis}>%</label><label title="คนที่ไม่ได้ตั้งรกรากพร้อมย้ายแค่ไหน 1 คือค่ากลาง">พร้อมย้าย <input type="number" data-sf="mob" min="0" max="3" step="0.1" value="${d.mob.toFixed(1)}"${dis}></label><label title="เสน่ห์ของเมืองต่อนักท่องเที่ยว 1 คือค่ากลาง">เสน่ห์ <input type="number" data-sf="charm" min="0" max="5" step="0.1" value="${d.charm.toFixed(1)}"${dis}></label><button type="button" class="btn" data-sf="dice"${dis}>สุ่มใหม่</button></div>`
     + `<div class="tr w">สามค่านี้เมืองได้มาจากการสุ่มตอนสร้างเมือง${ECO.demo[c.id] ? ' และถูกตั้งเองแล้ว' : ''}</div>`;
   return h;
@@ -447,7 +448,7 @@ function classSplit(c, P) {                          // the city's money by clas
   const sys = c.sto ? c.sto.sys : '', cut = clamp(c.lab || 0, -0.1, 0.5), reg = c.reg || 'shift';
   let hi = 0, mid = 0, low = 0;
   const rh = clamp((RENT_HI[sys] != null ? RENT_HI[sys] : 0.35) * (1 + cut), 0.02, 0.9); hi += P.rent * rh; mid += P.rent * (1 - rh) * 0.3; low += P.rent * (1 - rh) * 0.7;   // landlords, the small holders, and those who work the land
-  const pf = clamp((PROF_HI[sys] != null ? PROF_HI[sys] : 0.35) + 0.6 * cut + (reg === 'sweat' ? 0.12 : reg === 'care' ? -0.08 : 0), 0.03, 0.85), prof = P.made * pf;
+  const pf = clamp((PROF_HI[sys] != null ? PROF_HI[sys] : 0.35) + 0.6 * cut + (c.lx ? c.lx.prof : 0), 0.03, 0.85), prof = P.made * pf;
   if (reg === 'home') { hi += prof * 0.2; mid += prof * 0.8; } else { hi += prof * 0.6; mid += prof * 0.4; } mid += (P.made - prof) * 0.15; low += (P.made - prof) * 0.85;   // the foremen and clerks are paid more than the hands
   mid += P.comm * 0.75; hi += P.comm * 0.25 + P.slave;
   const sur = P.surplus || 0; hi += sur * 0.5; mid += sur * 0.5; low -= sur;
@@ -463,7 +464,7 @@ function classSplit(c, P) {                          // the city's money by clas
 }
 function classHeads(c, free, held, metB) {           // the free people by class, as shares of them
   const sys = c.sto ? c.sto.sys : '', reg = c.reg || 'shift', hi = HI_N[c.ki] * (HI_SYS[sys] || 1), mid = MID_N[c.ki] * (MID_SYS[sys] || 1) + (c.fx ? c.fx.mid : 0), rest = Math.max(0, 1 - hi - mid);
-  const out = clamp(TU('jobless') + 0.4 * Math.max(0, c.lab || 0) + 0.6 * held / Math.max(1, free + held) + 0.3 * (1 - (metB == null ? 1 : metB)) + (reg === 'sweat' ? -0.02 : reg === 'home' ? -0.01 : 0), 0.01, 0.6);
+  const out = clamp(TU('jobless') + 0.4 * Math.max(0, c.lab || 0) + 0.6 * held / Math.max(1, free + held) + 0.3 * (1 - (metB == null ? 1 : metB)) + (c.lx ? c.lx.job : 0) + (reg === 'home' ? -0.01 : 0), 0.01, 0.6);
   return { hi, mid, low: rest * (1 - out), poor: rest * out };
 }
 function socRich(cities, prod) {                     // before the year's trade: roughly how the money will fall, and what the country brings up from its own ground
@@ -605,8 +606,9 @@ ecoStatesHTML = function () {
       + `<div class="ssec"><h5>ระบอบและกฎหมาย</h5>` + (!anar && typeof govStateForm === 'function' ? govStateForm(s) : '') + ecoIn('ระบอบเศรษฐกิจ', sel('ssys', ESYS, s.sys)) + `<div class="tr w">${ESYS[s.sys][1]}</div>`
       + (anar ? `<div class="tr w">แรงงานทาส: ดินแดนที่ไม่มีรัฐค้าทาสเสรีเสมอ</div>` : ecoIn('แรงงานทาส', sel('sslave', ESLAVE, s.slave || 'abol')) + `<div class="tr w">${ESLAVE[s.slave || 'abol'][1]}</div>` + (typeof raidStateHTML === 'function' ? raidStateHTML(s) : '') + ((s.slave || 'abol') !== 'abol' && typeof ESBUY !== 'undefined' ? ecoIn('ผู้ซื้อทาสได้', sel('ssbuy', ESBUY, s.sbuy || 'auto')) + `<div class="tr w">${ESBUY[s.sbuy || 'auto'][1]}${!s.sbuy ? ' ตอนนี้: ' + ESBUY[slaveBuyers(s)][0] : ''}</div>` : ''))
       + (s.sys === 'soc' ? ecoCapHTML(s) : '') + `</div>`
+      + (anar || typeof eraStateForm !== 'function' ? '' : eraStateForm(s))   // v0.33.0 (29zzi)
       + (anar ? '' : `<div class="ssec"><h5>ผู้คนและการทำงาน</h5>` + ecoIn('คนย้ายเข้ากระจายตัว', sel('sspread', ESPREAD, s.spread || 'nat')) + `<div class="tr w">${ESPREAD[s.spread || 'nat'][1]}</div>`
-        + ecoIn('ระเบียบงานของโรงงาน', sel('sreg', EREG, s.reg || 'shift')) + `<div class="tr w">${EREG[s.reg || 'shift'][1]} เมืองที่ตั้งระเบียบของตัวเองในการ์ดเมืองใช้ของตัวเอง</div></div>`)
+        + `</div>` + lawStateHTML(s, dis))   // v0.34.0: the labour laws (29zzk)
       + (anar ? '' : `<div class="ssec"><h5 data-sec="fisc">การคลัง ภาษีศุลกากร และการคว่ำบาตร</h5>${taxStateForm(s)}</div>`)   // v0.19.0 (29m)
       + (others.length ? `<div class="ssec"><h5>ความสัมพันธ์กับรัฐอื่น</h5><div class="srel">${others.map(o => `<label><i class="sdot" style="background:${o.color}"></i><span>${esc(o.name)}</span><select data-f="srel" data-o="${o.id}"${dis}><option value="">เป็นกลาง</option><option value="ally"${(s.rel[o.id] || o.rel[s.id]) === 'ally' ? ' selected' : ''}>พันธมิตร</option><option value="rival"${(s.rel[o.id] || o.rel[s.id]) === 'rival' ? ' selected' : ''}>คู่อริ</option></select></label>`).join('')}</div><div class="tr w">พันธมิตรไม่กดราคากัน คู่อริไม่ค้ากันและเส้นทางผ่านแดนกันแพงขึ้น</div></div>` : '')
       + (anar ? '' : `<div class="ssec"><h5>เมื่อขาดดุลการค้า</h5><div class="polset">` + Object.entries(EPOL).map(([k, z]) => `<label title="${esc(z[1] + ' ข้อเสีย: ' + z[2])}"><input type="checkbox" data-f="spol" data-k="${k}"${on.has(k) ? ' checked' : ''}${dis}> ${z[0]}</label>`).join('') + `</div>`

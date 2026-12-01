@@ -24,6 +24,30 @@ on_disk = sorted(f for f in os.listdir(os.path.join(SRC, 'runtime')) if f.endswi
 assert sorted(order) == on_disk, 'src/runtime/ORDER.txt and the files of src/runtime/ disagree: %s' % sorted(set(order) ^ set(on_disk))
 runtime = ''.join(rd(os.path.join(SRC, 'runtime', f)) for f in order)
 
+# v0.33.0: a // comment in the middle of a line that holds code after it swallows that code (the climate's cloth, herbs and
+# tools were lost so from v0.29.0 to v0.32.0). The build stops on a comment whose text reads as code: an assignment to a
+# dotted name with *=, +=, -= or /=, a const or let, or a call ended with ";". A comment that is prose does not read so.
+def _swallowed(path):
+    bad = []
+    code_like = re.compile(r'(\b[A-Za-z_$][\w$]*(\.[\w$]+|\[[^\]]+\])+\s*(\*=|\+=|-=|/=)\s*\S)|(\b(const|let)\s+[A-Za-z_$][\w$]*\s*=\s*\S)|([A-Za-z_$][\w$.]*\([^()]*\)\s*;\s*[A-Za-z_$])|(\bfor\s*\((const|let)\s+[A-Za-z_$][\w$]*\s+(of|in)\s)|(\b[A-Za-z_$][\w$]*\[[A-Za-z_$][\w$]*\]\s*=\s*[A-Za-z_$(])')
+    for n, line in enumerate(rd(path).splitlines(), 1):
+        q = None; i = 0
+        while i < len(line) - 1:
+            ch = line[i]
+            if q:
+                if ch == '\\': i += 2; continue
+                if ch == q: q = None
+            elif ch in '\'"`': q = ch
+            elif ch == '/' and line[i + 1] == '/' and line[:i].strip():
+                prev = line[:i].rstrip()[-1:]
+                if prev not in '(,=:[!&|?+\\' and code_like.search(line[i + 2:]): bad.append('%s:%d' % (os.path.basename(path), n))
+                break
+            elif ch == '/' and line[i + 1] == '/': break
+            i += 1
+    return bad
+_bad = [b for f in order for b in _swallowed(os.path.join(SRC, 'runtime', f))] + [b for f in ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'shell.js', 'hub.js', 'policy.js', 'tutor.js'] for b in _swallowed(os.path.join(SRC, f))]
+assert not _bad, 'a // comment swallows code on: ' + ', '.join(_bad)
+
 # ---------------------------------------------------------------- files
 ENGINE = ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'shell.js', 'hub.js', 'policy.js', 'tutor-lines.js', 'tutor.js']
 wr('engine/runtime.js', runtime)

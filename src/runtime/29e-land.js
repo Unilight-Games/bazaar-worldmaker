@@ -51,7 +51,13 @@ function landPlan(cities) {
     const c = E.cities[k], r = rows[k], P = c.pop * ECO.unit; r.need = P * crop / 100;             // square kilometres of ploughland
     if (c.h < 0) continue;
     let nF = Math.round(P * crop / (haHex * LAND_TILL)), nW = Math.round(P * wood / (haHex * 0.8)), nM = P >= LAND_MINE ? Math.min(12, 1 + Math.floor((P - LAND_MINE) / 2.5e5)) : specMine(c) ? 1 : 0;   // v0.19.7: a mining village opens its mine whatever its size
-    r.want = nF; r.wantW = nW; r.wantM = nM; if (!nF && !nW && !nM) continue;
+    r.want = nF; r.wantW = nW; r.wantM = nM;
+    // v0.33.0 (the owner, 1 Dec 2026, on Claude's finding): a town that needs less than half a hex of fields, which on a map of
+    // 30 to 60 km hexes is every town of a few thousand, had its need rounded to none and was fed by the wild yield of its
+    // hinterland alone. Now it ploughs within its own hex and the six round it, too small to paint, wherever one of them can
+    // be farmed (open ground, fields the map shows, forest it can clear, slopes it can terrace, a feature that takes fields).
+    r.wantF = 0; if (!nF && HOOK.on('landSmall')) { const raw = P * crop / (haHex * LAND_TILL); if (raw > 0) { let can = false; for (const u of [c.h, ...[0, 1, 2, 3, 4, 5].map(j => NB[c.h * 6 + j])]) { if (u < 0) continue; const b = eff(u); if (LAND_FARM.has(b) || LAND_OPEN.has(b) || FOREST.has(b) || b === 'M' || featFarmAt(u)) { can = true; break; } } if (can) { r.wantF = raw; r.lack = 0; } } }   // a town with no ground to plough in reach stays as it was: fed by its hinterland and by trade, and not counted short of land
+    if (!nF && !nW && !nM) continue;
     // what kind of country the city stands in, read off the land within two hexes of it
     let nl = 0, nf = 0, nm = 0; { let rg = [c.h]; const sn = new Set(rg); for (let d = 0; d <= 2; d++) { const nx = []; for (const u of rg) { const b = eff(u); if (!isW(b)) { nl++; if (FOREST.has(b)) nf++; else if (b === 'M') nm++; } for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !sn.has(v)) { sn.add(v); nx.push(v); } } } rg = nx; } }
     // How much of a forest city it is decides what share of its forest it gardens, hex by hex, and likewise its slopes: a city
@@ -99,7 +105,7 @@ function landPlan(cities) {
 // mines laid out for the city's own people brought in. Now they feed the share of the city they were laid out for: the fields its
 // grain and part of its meat, at the yield the climate allows; the felled woods its timber and firewood; the mines its stone and
 // ore. Where the hinterland's own yield is the larger, that stands. A city short of land keeps the gap, and buys or goes without.
-const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore'];
+const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore', 'coal'];
 const landClimY = c => clamp(c.cm ? c.cm.hs : 1, 0.15, 1.15) * clamp(c.cm && c.cm.grain > 0 ? c.cm.grain : 1, 0.3, 1);
 function landGood(cat) { for (const g of EGOODS) if (g.cat === cat && !g.off) return g; return null; }
 function landYield(cities, prod, need, LP) {
@@ -112,7 +118,7 @@ function landYield(cities, prod, need, LP) {
       if (t > 0) { const f = q / t; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) prod[k].set(g.id, prod[k].get(g.id) * f); }
       else { const g = landGood(cat); if (g) prod[k].set(g.id, q); }
     };
-    if (r.want >= 1) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
+    if (r.want >= 1 || r.wantF > 0) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c) * (HOOK.on('eraYield') ? eraC(c).yld : 1); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
     if (r.wantW >= 1) { const w = Math.min(1, r.logged / r.wantW); for (const cat of LAND_FELL) lift(cat, need[k][cat] * w); }
     if (r.wantM >= 1) { const m = Math.min(1, r.mine / r.wantM); for (const cat of LAND_DIG) lift(cat, need[k][cat] * m); }
     r.yield = landClimY(c);

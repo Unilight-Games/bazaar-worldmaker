@@ -45,16 +45,20 @@ function econCompute() {
   });
   featProd(cities, prod, own, dist);                // what the features of the ground bring in (v0.16.0)
   harvApply(cities, prod, own, dist);                     // how many hands work each hex: the yield of a hex rises and falls with them (v0.15.0)
+  eraDig(cities, prod);   // v0.33.0: what the state's age digs up (29zzi)
   socRich(cities, prod); mark('prod');                            // how the city's money falls between its classes, and what its country brings up: what its people will want
   // what each city needs, before its workshops
   const need = cities.map(c => {
     const m = {}; for (const cat of ECATS) m[cat] = ENEED[cat][c.ki] * c.pop * socNeed(c, cat) + armyNeed(c, cat); if (!c.port) m.ships = 0;
-    m.fuel *= c.cm.fuel * (typeof fuelMul === 'function' ? fuelMul(c) : 1);   // v0.29.0: each people's way with the cold, and the warmth of the ground (29zzf) m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools;   // what the climate asks of the city
+    // v0.29.0: each people's way with the cold, and the warmth of the ground (29zzf); v0.33.0: what the state's age burns (29zzi)
+    m.fuel *= c.cm.fuel * (HOOK.on('fuelMul') ? fuelMul(c) : 1) * (HOOK.on('eraFuel') ? eraC(c).fuel : 1);
+    if (HOOK.on('climNeed')) { m.cloth *= c.cm.cloth; m.herbs *= c.cm.herbs; m.tools *= c.cm.tools; }   // what the climate asks of the city
+    if (HOOK.on('eraWant')) eraWant(c, m); if (HOOK.on('eraHeat')) eraHeat(c, m); else c.hCoal = 0;   // v0.33.0: a later age asks more of the workshops, and heats with coal
     return m;
   });
   // the workshops' plan: what each could make at full supply, and what that takes
   const plan = cities.map((c, k) => {
-    const H = Hs[k], cn = ECANON[c.id] || {}, z = c.zone, ind = c.pop * EIND[c.ki] * c.fx.ind, p = {};
+    const H = Hs[k], cn = ECANON[c.id] || {}, z = c.zone, ind = c.pop * EIND[c.ki] * c.fx.ind * (HOOK.on('eraInd') ? eraInd(c) : 1), p = {};
     const ore = (prod[k].get('iron') || 0) + (prod[k].get('copper') || 0);
     const spec = {
       tools: 0.6 + (ore > 0.4 ? 0.8 : 0),
@@ -72,6 +76,8 @@ function econCompute() {
     const sm = c.spec && typeof SPEC !== 'undefined' && SPEC[c.spec] ? SPEC[c.spec][5] : '';   // v0.21.0: a workshop village (29z)
     for (const m of EMADEC) { const v = ind * EWORK[m].base * (spec[m] != null ? spec[m] : 1) * (cn[m] || 1) * orgProd(c, m) * socMake(c, m) * (m === sm ? SPEC_MADE * [1, 1, 1.4, 2, 3.2][c.ki] : 1); if (v > 0.01) p[m] = v; }   // a village that lives by one craft works at it like a town
     for (const m in p) for (const [cat, q] of Object.entries(EWORK[m].in)) need[k][cat] += p[m] * q;
+    if (HOOK.on('eraHeat')) eraWorkFuel(c, p, need[k]); else c.wCoal = 0;   // v0.33.0: part of the forges' fuel bought as coal
+    if (HOOK.on('eraWork')) eraWorkNeed(c, p, need[k]); else c.eNeed = 0; if (HOOK.on('heatPipe')) heatPipe(c, p, need[k]); else c.pipe = 0;   // v0.33.0: the power the state's works burn, and the heat its pipes bring home (29zzi)
     return p;
   });
   landYield(cities, prod, need, LP); mark('plan');                // what the city's own fields, felled woods and mines bring in (v0.14.2)
@@ -81,17 +87,23 @@ function econCompute() {
   // to be sorted and sent on, and pays the quay both ways, as it does wherever it changes between boat and caravan.
   const wetEnd = (L, atA) => { const st = L.states; if (!st) return false; for (let q = 1; q <= 2 && q < st.length; q++) if (st[atA ? q : st.length - 1 - q] & 1) return true; return false; };
   const adj = cities.map(() => []);
-  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const lc = ecoLinkCost(L, cities) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); adj[L.ia].push([L.ib, lc, li, wa, wb]); adj[L.ib].push([L.ia, lc, li, wb, wa]); });
+  // v0.33.0: each way of a line costs what it costs that way (upriver dearer), by kind under each end's age, and dearer as it fills (29zzj)
+  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const k = ecoLinkCost(L, cities) / Math.max(1e-9, L.cost) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); adj[L.ia].push([L.ib, k * linkDirCost(L, cities, 1), li, wa, wb]); adj[L.ib].push([L.ia, k * linkDirCost(L, cities, -1), li, wb, wa]); });
   const NT = [], NWAY = [];                         // NWAY[i][j]: the lines from i to j, each as [line, +1 from its first city or -1]
   for (let i = 0; i < n; i++) {                     // states: a city, reached by land (2k) or still afloat (2k + 1)
     const d = new Float64Array(2 * n).fill(Infinity), pv = new Int32Array(2 * n).fill(-1), pl = new Int32Array(2 * n).fill(-1), done = new Uint8Array(2 * n); d[2 * i] = 0;
+    // v0.33.0: the nearest state not yet settled comes off a heap (it was found by looking through all of them, which made the
+    // whole table grow with the cube of the number of towns)
+    const QH = [], qpush = (k, f) => { QH.push([f, k]); let j = QH.length - 1; while (j > 0) { const p = (j - 1) >> 1; if (QH[p][0] <= f) break; [QH[p], QH[j]] = [QH[j], QH[p]]; j = p; } };
+    const qpop = () => { const top = QH[0], last = QH.pop(); if (QH.length) { QH[0] = last; let j = 0; for (;;) { const a = 2 * j + 1, b = a + 1; let m = j; if (a < QH.length && QH[a][0] < QH[m][0]) m = a; if (b < QH.length && QH[b][0] < QH[m][0]) m = b; if (m === j) break; [QH[m], QH[j]] = [QH[j], QH[m]]; j = m; } } return top; };
+    qpush(2 * i, 0);
     for (;;) {
-      let u = -1, bd = Infinity; for (let k = 0; k < 2 * n; k++) if (!done[k] && d[k] < bd) { bd = d[k]; u = k; }
+      let u = -1; while (QH.length) { const [f, k] = qpop(); if (!done[k] && f === d[k]) { u = k; break; } }
       if (u < 0) break; done[u] = 1;
       const k = u >> 1, afloat = u & 1, through = afloat && k !== i && !cities[k].stop;
       for (const [v, c, li, wOut, wIn] of adj[k]) {
         const g = d[u] + (through && wOut ? Math.max(0.05, c - 2 * EQUAY) : c), t = 2 * v + (wIn ? 1 : 0);
-        if (g < d[t]) { d[t] = g; pv[t] = u; pl[t] = li; }
+        if (g < d[t]) { d[t] = g; pv[t] = u; pl[t] = li; qpush(t, g); }
       }
     }
     const row = new Float64Array(n), ways = [];
@@ -112,7 +124,7 @@ function econCompute() {
   const left = cities.map(() => new Map());         // what each city still has to sell, by good
   const P0 = cities.map(() => ({})), P1 = cities.map(() => ({}));   // prices before and after trade, as a share of the base value
   const MK = cities.map(() => ({})), PV = cities.map(() => ({}));   // PV: the worth of a city's own make of each class, by its goods (v0.23.0)                // each category's book in each city: [made, wanted, bought in, sold out]
-  let rounds = 0, phase = -1;
+  let rounds = 0, phase = -1; const capHit = [];   // v0.33.0: the classes whose market ran out of rounds before it cleared
   // v0.32.0 (the owner, 30 Nov 2026): a town buys only as far as it can pay (29zzh): MONEY is what each still has to spend, in
   // base value; the needful goods are bought first and the fine ones last
   const MONEY = typeof buyMoney === 'function' ? buyMoney(cities, prod, need, plan) : null;
@@ -180,6 +192,7 @@ function econCompute() {
       for (const ph of ecoPhases()) { phase = ph; hn = 0;      // who may trade with whom, in turn: a lord's due, then the realm, then the world
       for (let a = 0; a < ns; a++) for (let b = 0; b < nd; b++) { const m = earn(a, b); if (m > 0) hput(m, a, b, vS[a], vD[b]); }
       for (let round = 0; round < 4000; round++) {   // a guard only: a market of 180 cities clears in about 1300 rounds
+        if (round === 3999 && !capHit.includes(cat)) capHit.push(cat);
         let ta = -1, tb = -1, tm = 0;
         while (hn) {
           const m = Hm[0], a = Ha[0], b = Hb[0], cur = Hva[0] === vS[a] && Hvb[0] === vD[b];
@@ -215,10 +228,11 @@ function econCompute() {
   allocate(ERAW, (k, cat) => [...prod[k]].filter(([id]) => catOf(id) === cat)); mark('trade');
   // the workshops run as far as their scarcest input allows
   cities.forEach((c, k) => {
+    const ef = HOOK.on('eraWork') ? eraWorkFill(c, need[k], got[k]) : 1, fam = fuelFamilyFill(c, need[k], got[k]);   // v0.33.0: and as far as their power reaches
     for (const m in plan[k]) {
-      let f = 0, q = 0; for (const [cat, x] of Object.entries(EWORK[m].in)) { f += x * (need[k][cat] > 0 ? Math.min(1, got[k][cat] / need[k][cat]) : 1); q += x; }
+      let f = 0, q = 0; for (const [cat, x] of Object.entries(EWORK[m].in)) { f += x * (cat === 'fuel' && ECAT.coal ? fam : need[k][cat] > 0 ? Math.min(1, got[k][cat] / need[k][cat]) : 1); q += x; }   // v0.33.0: fuel is wood and coal together
       f = q ? f / q : 1;                             // a workshop short of one input still makes some, with what it has
-      const v = plan[k][m] * f; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
+      const v = plan[k][m] * f * ef; if (v > 0.01) prod[k].set(madeId(m, c.zone), v);
     }
   });
   if (MONEY && typeof buyCredit === 'function') buyCredit(cities, prod, need, EMADEC, MONEY);   // v0.32.0: what the workshops made to spare is money too
@@ -240,7 +254,7 @@ function econCompute() {
   for (const f of flows) { const val = f.amt * ECAT[f.cat].v, seen = new Set([f.from]); let at = f.from; for (const [li] of f.way) { const L = links[li]; at = L.ia === at ? L.ib : L.ia; seen.add(at); } for (const k of seen) cities[k].through += val; }
   const top = Math.max(0, ...cities.map(c => c.through));
   for (const c of cities) { c.level = c.rank; c.sug = !(top > 0) ? 0 : c.through >= 0.5 * top ? 3 : c.through >= 0.2 * top ? 2 : c.through >= 0.05 * top ? 1 : 0; }
-  ECON = { ver: (ECON ? ECON.ver : 0) + 1, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
+  ECON = { ver: (ECON ? ECON.ver : 0) + 1, capHit, plan, cities, prod, need, got, left, flows, links, bundles: null, NT, NWAY, P0, P1, MK, PV, rounds, prof: PM, land: LP, hin: own, hout: outer, ms: 0 };
   LP.ver = ECON.ver; landCompute();
   mark('econ'); try { socYear(ECON); } catch (err) { console.error('society', err); }   // who ends up where and with what: people on the move, visitors, slaves as a class of goods, each state's books
   mark('society'); ECON.bundles = eBundles(links, cities); mark('bundles'); ECON.ms = performance.now() - t0;

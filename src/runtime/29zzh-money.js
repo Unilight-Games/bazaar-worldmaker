@@ -16,7 +16,7 @@ Object.assign(ETUNE, {
 // a great town draws rents, dues and fees from all around it, a hamlet only what its own hands earn
 const BUY_RANK = [2.5, 1.8, 1, 0.8, 0.6];
 // the order a town spends in: what keeps it alive, then what keeps it working, then the rest, and the fine things last
-const BUY_FIRST = ['grain', 'protein', 'fuel', 'salt', 'cloth', 'food', 'medicine', 'herbs', 'timber', 'tools', 'clothing', 'build', 'stone', 'fert', 'feed', 'ore', 'livestock', 'textile', 'leather', 'soap', 'oil', 'sugar', 'drink', 'pottery', 'furniture', 'ships', 'arms', 'paper', 'books', 'tech', 'mana'];
+const BUY_FIRST = ['grain', 'protein', 'fuel', 'coal', 'salt', 'cloth', 'food', 'medicine', 'herbs', 'timber', 'tools', 'clothing', 'build', 'stone', 'fert', 'feed', 'ore', 'livestock', 'textile', 'leather', 'soap', 'oil', 'sugar', 'drink', 'pottery', 'furniture', 'ships', 'arms', 'paper', 'books', 'tech', 'mana'];
 function buyOrder(cats) {
   const rank = c => { const i = BUY_FIRST.indexOf(c); return i >= 0 ? i : SOC_LUX.has(c) ? 200 : 100; };
   return [...cats].sort((a, b) => rank(a) - rank(b));
@@ -32,10 +32,14 @@ function buySpare(k, prod, need, cats) {
 }
 function buyMoney(cities, prod, need, plan) {
   // with the rule off, the book is still kept (what each would spend), and nobody runs out
+  const last = new Map(); if (ECON && ECON.P1) ECON.cities.forEach((o, k) => last.set(o.id, ECON.P1[k]));
   const M = new Float64Array(cities.length); BUYBOOK = cities.map(() => ({ cash: 0, spare: 0, made: 0, spent: 0, by: {}, y: 0 })); const on = !!TU('buyOn');
   cities.forEach((c, k) => {
     let rent = 0; for (const [id, x] of prod[k]) { const cat = catOf(id); if (ECAT[cat] && !ECAT[cat].people) rent += x * ECAT[cat].v * pvOf(id); }
-    let made = 0; if (plan && plan[k]) for (const [m, q] of Object.entries(plan[k])) if (ECAT[m]) made += q * ECAT[m].v;   // what its workshops would make at full supply
+    // what its workshops would make at full supply, at what such goods fetched in the town after last year's trade (v0.33.0:
+    // at their base worth, a state whose works made five times as much had five times the coin, though the glut had sunk
+    // their price; the first year, with no year before it, takes the base worth)
+    const lp = last.get(c.id); let made = 0; if (plan && plan[k]) for (const [m, q] of Object.entries(plan[k])) if (ECAT[m]) made += q * (HOOK.on('buyPx') && lp && lp[m] > 0 ? Math.min(lp[m], ECAT[m].v * 1.5) : ECAT[m].v);
     const cash = TU('buyCash') * BUY_RANK[c.ki] * (rent + made), spare = buySpare(k, prod, need, ERAW);
     M[k] = on ? cash + spare : Infinity; BUYBOOK[k].cash = cash; BUYBOOK[k].spare = spare; BUYBOOK[k].y = rent + made;
   });

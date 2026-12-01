@@ -45,6 +45,7 @@ const hubRank = c => ED.hubs.has(c.id) ? ED.hubs.get(c.id) : autoRank(c);
 const linkKey = (a, b) => 'a:' + [a, b].sort().join('~');
 const plainLink = L => ({ id: L.id, a: L.a, b: L.b, mode: LMODE[L.mode] ? L.mode : 'auto', via: (L.via || []).map(p => [r1(p[0]), r1(p[1])]) });
 const EATT = new Uint8Array(N * 2), EATTK = 0.7;   // the states the lines laid so far run through
+const LOCAL_KM = 300, LOCAL_N = 2;                 // v0.33.0: how far a community's local tracks reach, and to how many neighbours (Claude's numbers)
 const eWalk = (prev, t) => { const out = []; let g = 0; while (t >= 0 && g++ < N * 2) { out.push(t); t = prev[t]; } return out.reverse(); };
 // the cheapest way from one state to another for one kind of line: by land only, by water (land only near its own cities), or both
 const EPV = new Int32Array(N * 2);
@@ -110,10 +111,17 @@ function eGeo(states, A, B) {                      // the drawn line: runs afloa
 function eLinkOf(L, cities, ia, ib, r) {
   const A = cities[ia], B = cities[ib];
   Object.assign(L, { ia, ib, states: r ? r.states : null, legs: r ? r.legs || [0] : [0], cost: r ? Math.max(0.05, r.cost) : Infinity, fail: !r,
-    vol: 0, fwd: 0, back: 0, goods: new Map(), cats: new Map(), cdir: new Map(), wet: 0, dry: 0, road: 0, rail: 0 });
+    vol: 0, fwd: 0, back: 0, goods: new Map(), cats: new Map(), cdir: new Map(), wet: 0, dry: 0, road: 0, rail: 0, riv: 0, small: 0 });
+  // v0.33.0: what the way costs each way, by kind: afloat (w), by rail (r), over land (l), and at a quay or bank (q). Upriver
+  // costs more than down (29zzj), so the two ways can differ; the age's carriage falls on each kind apart (29zzi)
+  L.cF = { w: 0, r: 0, l: 0, q: 0 }; L.cB = { w: 0, r: 0, l: 0, q: 0 };
   if (r) for (let i = 0; i < r.states.length - 1; i++) {
-    const a = r.states[i], b = r.states[i + 1]; if ((a & 1) !== (b & 1)) continue;
-    if (a & 1) L.wet++; else { L.dry++; const k = nbIndex(a >> 1, b >> 1); if (k >= 0 && RAILE.has((a >> 1) * 6 + k)) L.rail++; else if (k >= 0 && RDE.has((a >> 1) * 6 + k)) L.road++; }
+    const a = r.states[i], b = r.states[i + 1], k = (a & 1) === (b & 1) && !(a & 1) ? nbIndex(a >> 1, b >> 1) : -1;
+    const m = (a & 1) !== (b & 1) ? 'q' : (a & 1) ? 'w' : k >= 0 && RAILE.has((a >> 1) * 6 + k) ? 'r' : 'l';
+    const f = eStep(a, b), g = eStep(b, a); if (isFinite(f)) L.cF[m] += f; if (isFinite(g)) L.cB[m] += g; else if (isFinite(f)) L.cB[m] += f;
+    if ((a & 1) !== (b & 1)) continue;
+    if (a & 1) { L.wet++; if (!(WATR[a >> 1] && WATR[b >> 1])) { L.riv++; if (NAVR[a >> 1] === 1 || NAVR[b >> 1] === 1) L.small++; } }
+    else { L.dry++; if (m === 'r') L.rail++; else if (k >= 0 && RDE.has((a >> 1) * 6 + k)) L.road++; }
   }
   L.geo = r ? eGeo(r.states, A, B) : null;
   return L;
@@ -188,12 +196,56 @@ function eNetwork(cities) {
       lay(id, p, k, 'branch', st[0] === cities[p].h * 2 ? { states: st, cost: ePathCost(st), legs: [0] } : null);
     }
   }
+  // v0.33.0 (the owner: Claude's fix 1 of the logistics audit): each community also trades with its nearest neighbours by local
+  // tracks, the two nearest it has no line to within LOCAL_KM, so two villages side by side under different centres no longer
+  // send their goods up through both. A local line costs what its way costs; it does not draw the main lines to it.
+  if (HOOK.on('localLinks')) {
+    const lim = LOCAL_KM / (ECOX.km * 34) * 2.4, pv = new Int32Array(N * 2), have = new Set(out.map(L => linkKey(L.a, L.b))), byH = new Map();
+    cities.forEach((c, k) => { if (!byH.has(c.h)) byH.set(c.h, k); });
+    for (const [id, o] of ED.tlinks) have.add(linkKey(o.a, o.b));
+    cities.forEach((c, k) => {
+      const s = eSearch(c.h, pv, lim), near = [];
+      cities.forEach((d, j) => { if (j === k || d.h === c.h) return; const t = d.h * 2; if (S2[t] === s) near.push([G2[t], j]); });
+      near.sort((x, y) => x[0] - y[0]); let n = 0;
+      for (const [, j] of near) {
+        if (n >= LOCAL_N) break; const key = linkKey(c.id, cities[j].id); if (have.has(key)) { n++; continue; }
+        const id = want(k, j, 'local'); have.add(key); n++; if (!id) continue;
+        const st = eWalk(pv, cities[j].h * 2); if (st[0] !== c.h * 2) continue;
+        out.push(eLinkOf({ id, a: c.id, b: cities[j].id, mode: 'auto', via: [], tier: 'local', auto: true, own: false }, cities, k, j, { states: st, cost: ePathCost(st), legs: [0] }));
+      }
+    });
+  }
   // the user's own lines, and the page's lines the user bent or changed
   for (const [id, o] of ED.tlinks) {
     const ia = idx.get(o.a), ib = idx.get(o.b); if (ia == null || ib == null || ia === ib || ED.tlhid.has(id)) continue;
     const auto = id.startsWith('a:'), tier = !auto ? 'user' : tiers.get(id) || (cities[ia].rank >= 2 && cities[ib].rank >= 2 ? 'main' : 'branch');
     const r = eRoute(o, cities[ia], cities[ib], EATT);
     out.push(eLinkOf({ ...plainLink(o), tier, auto, own: true }, cities, ia, ib, r)); if (r) mark(r.states);
+  }
+  // v0.33.0, the owner's request of 1 Dec 2026 (a line that passes a town lets the town trade on it): a town that a line runs
+  // through, with no line of its own to either end, gets a stop: the stretch from each end to the town, laid along the line's
+  // own way, so the town loads and unloads where the line already goes. A town with a line to an end trades along it already.
+  if (HOOK.on('passStops')) {
+    const byH = new Map(), have = new Set(out.filter(L => !L.fail).map(L => linkKey(L.a, L.b))), add = [];
+    cities.forEach((c, k) => { if (!byH.has(c.h)) byH.set(c.h, k); });
+    for (const L of out) {
+      if (L.fail || !L.states || L.tier === 'stop') continue;
+      const st = L.states, seen = new Set();
+      for (let j = 1; j < st.length - 1; j++) {
+        const k = byH.get(st[j] >> 1); if (k == null || k === L.ia || k === L.ib || seen.has(k)) continue;
+        seen.add(k); const c = cities[k];
+        if (have.has(linkKey(c.id, L.a)) || have.has(linkKey(c.id, L.b))) continue;
+        const land = c.h * 2, sa = st.slice(0, j + 1), sb = st.slice(j);
+        if (sa[sa.length - 1] !== land) sa.push(land); if (sb[0] !== land) sb.unshift(land);
+        const ca = ePathCost(sa), cb = ePathCost(sb); if (!isFinite(ca) || !isFinite(cb)) continue;
+        for (const [ia, ib, sx, cx] of [[L.ia, k, sa, ca], [k, L.ib, sb, cb]]) {
+          const key = linkKey(cities[ia].id, cities[ib].id); if (have.has(key)) continue; have.add(key);
+          const id = want(ia, ib, 'stop'); if (!id) continue;
+          add.push(eLinkOf({ id, a: cities[ia].id, b: cities[ib].id, mode: 'auto', via: [], tier: 'stop', auto: true, own: false, on: L.id }, cities, ia, ib, { states: sx, cost: Math.max(0.05, cx), legs: [0] }));
+        }
+      }
+    }
+    out.push(...add);
   }
   return out;
 }

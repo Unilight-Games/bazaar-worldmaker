@@ -87,7 +87,7 @@ function priceHTML(k) {                             // every class the city make
 function tradeLinkHTML(L) {
   const A = ECON.cities[L.ia], B = ECON.cities[L.ib], v = linkVol(L);
   let h = `<h3>${linkName(L)}</h3><div class="tr"><b>${esc(A.name)} กับ${esc(B.name)}</b></div>`;
-  h += `<div class="tr w">${L.tier === 'main' ? 'ระหว่างศูนย์ระดับ 2 ขึ้นไปสองแห่ง' : L.tier === 'trunk' ? 'ระหว่างศูนย์หลักสองแห่ง ของผ่านศูนย์ภาคระหว่างทางโดยไม่ต้องขึ้นฝั่ง' : L.tier === 'branch' ? 'จากเมืองเข้าศูนย์ที่มันส่งของให้' : L.tier === 'lore' ? esc((loreOf(L) || {}).why || 'เส้นประจำ') : editable ? 'เส้นที่วางเพิ่ม' : 'สองเมืองนี้ค้าขายกันเป็นประจำ'}${editable && L.own && L.auto ? ' · ดัดทางหรือเปลี่ยนแบบเส้นไว้' : ''}</div>`;
+  h += `<div class="tr w">${L.tier === 'main' ? 'ระหว่างศูนย์ระดับ 2 ขึ้นไปสองแห่ง' : L.tier === 'trunk' ? 'ระหว่างศูนย์หลักสองแห่ง ของผ่านศูนย์ภาคระหว่างทางโดยไม่ต้องขึ้นฝั่ง' : L.tier === 'branch' ? 'จากเมืองเข้าศูนย์ที่มันส่งของให้' : L.tier === 'local' ? 'ระหว่างชุมชนใกล้กัน ใช้ค้ากันเองโดยไม่ต้องผ่านศูนย์' : L.tier === 'stop' ? esc(stopWhy(L)) : L.tier === 'lore' ? esc((loreOf(L) || {}).why || 'เส้นประจำ') : editable ? 'เส้นที่วางเพิ่ม' : 'สองเมืองนี้ค้าขายกันเป็นประจำ'}${editable && L.own && L.auto ? ' · ดัดทางหรือเปลี่ยนแบบเส้นไว้' : ''}</div>`;
   h += L.fail ? `<div class="tr mine">หาทางแบบ${esc(LMODE[L.mode])}ระหว่างสองเมืองนี้ไม่ได้ ของจึงไม่วิ่งบนเส้นนี้</div>` : `<div class="tr">${howText(L)}</div>`;
   if (!L.fail) h += v >= 0.03 ? `<div class="tr">ขนส่ง ${fmtL(v)} หน่วย <span class="w">จาก${esc(A.name)} ${fmtL(L.fwd)} · จาก${esc(B.name)} ${fmtL(L.back)}</span></div>` + goodRows([...linkGoods(L)].sort((a, b) => b[1] - a[1]).filter(([, x]) => x >= 0.05).slice(0, 10)) : '<div class="tr w">ยังไม่มีของวิ่ง</div>';
   if (editable) {
@@ -102,7 +102,7 @@ function tradeAllHTML() {
   const tot = fs.reduce((a, f) => a + f.amt, 0), wet = fs.filter(f => f.by === 'water').reduce((a, f) => a + f.amt, 0), car = fs.filter(f => f.by === 'caravan').reduce((a, f) => a + f.amt, 0);
   const pct = v => tot ? Math.round(100 * v / tot) : 0, ok = E.links.filter(L => !L.fail);
   const cnt = t => ok.filter(L => L.tier === t).length, hubs = E.cities.filter(c => c.hub);
-  let h = `<h3>เครือข่าย</h3><div class="tr">เส้นการค้า ${ok.length} เส้น เส้นสายใหญ่ ${cnt('trunk')} เส้นหลัก ${cnt('main')} เส้นสาขา ${cnt('branch')}${editable ? (cnt('lore') ? ` เส้นประจำ ${cnt('lore')}` : '') + ` เส้นที่วางเพิ่ม ${cnt('user')}` : cnt('lore') + cnt('user') ? ` เส้นประจำ ${cnt('lore') + cnt('user')}` : ''}</div>`;
+  let h = `<h3>เครือข่าย</h3><div class="tr">เส้นการค้า ${ok.length} เส้น เส้นสายใหญ่ ${cnt('trunk')} เส้นหลัก ${cnt('main')} เส้นสาขา ${cnt('branch')} ทางท้องถิ่น ${cnt('local')}${cnt('stop') ? ` ทางแวะ ${cnt('stop')}` : ''}${editable ? (cnt('lore') ? ` เส้นประจำ ${cnt('lore')}` : '') + ` เส้นที่วางเพิ่ม ${cnt('user')}` : cnt('lore') + cnt('user') ? ` เส้นประจำ ${cnt('lore') + cnt('user')}` : ''}</div>`;
   const shared = (E.bundles || []).filter(ch => ch.ls.length > 1).length;
   if (shared) h += `<div class="tr w">ช่วงที่หลายเส้นวิ่งร่วมกัน ${shared} ช่วง วาดเป็นเส้นเดียวที่หนาตามของรวม</div>`;
   h += `<div class="tr"><b>ศูนย์กระจายสินค้า ${hubs.length} แห่ง</b></div>`;
@@ -115,6 +115,7 @@ function tradeAllHTML() {
   if (editable && up.length) h += `<div class="tr w">ของผ่านมากกว่าระดับที่ตั้งไว้ ${up.map(c => esc(c.name) + ' เหมาะกับระดับ ' + c.sug).join(' · ')}</div>`;
   const alone = E.cities.filter((c, k) => !ok.some(L => L.ia === k || L.ib === k));
   if (editable && alone.length) h += `<div class="tr mine">ยังไม่มีเส้นการค้ามาถึง ${alone.map(c => esc(c.name)).join(' · ')}</div>`;
+  if (E.capHit && E.capHit.length) h += `<div class="tr mine">${esc(tf('ตลาดของ @1 หมุนครบ 4,000 รอบก่อนลงตัว ราคาปีนี้ของหมวดเหล่านี้อาจยังไม่นิ่ง', E.capHit.map(c => ECAT[c] ? ECAT[c].name : c).join(' ')))}</div>`;   // v0.33.0
   const bad = E.links.filter(L => L.fail);
   if (editable && bad.length) h += `<div class="tr mine">เส้นที่หาทางไม่ได้ ${bad.length} เส้น</div>`;
   h += `<h3>ภาพรวม${tcat ? ' · ' + esc(ECAT[tcat].name) : ''}</h3><div class="tr">${E.cities.length} เมือง ค้าขาย ${fs.length} คู่ รวม ${fmtL(tot)} หน่วย ทางน้ำล้วน ${pct(wet)}% คาราวานล้วน ${pct(car)}% ที่เหลือต่อกันสองทาง</div>`;

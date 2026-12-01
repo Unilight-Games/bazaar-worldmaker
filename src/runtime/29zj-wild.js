@@ -50,6 +50,9 @@ function wildKinds() {
   return K;
 }
 WK = wildKinds();
+// v0.34.0: the tables the year reads are rebuilt on any change of goods or carriage (ecoApply clears the goods' index), and
+// the wild beasts' goods were lost with them, so a town's card failed on its game and its furs: register them again after
+{ const ea = ecoApply; ecoApply = function () { ea(); try { wildRegister(); } catch (err) { console.error('wild goods', err); } }; }
 function wildChanged(tables) { WK = wildKinds(); wStamp++; WD.key = ''; wildRegister(); ecoChanged(!!tables); if (mode === 'info' && iptool === 'animal') wildCard(); requestDraw(); }
 function wildRegister() {
   for (const id of [...GBY.keys()]) if (id.startsWith('an.')) GBY.delete(id);

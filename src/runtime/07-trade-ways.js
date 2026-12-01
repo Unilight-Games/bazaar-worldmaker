@@ -9,6 +9,13 @@ const NAVW = 2.2;
 // times a ship's river: small loads, slow going. Both numbers are Claude's.
 const NAVBIG = 3.3, ESMALL = 3.5;
 const WATR = new Uint8Array(N), NAVR = new Uint8Array(N), RIVM = new Uint8Array(N), PORTZ = new Uint8Array(N);
+// v0.33.0: which way a river flows, for each link of it: RIVD[u] bit k set when going from u to its k-th neighbour is downstream
+const RIVD = new Uint8Array(N);
+// v0.33.0 (the owner, 1 Dec 2026): what each way costs, as multipliers of the base costs below, for one map (29zzj sets them
+// from ECO.haul): the sea and the lakes, the great rivers, the small boats' rivers, going upriver, a quay, a bank, the railway,
+// the roads, and open land
+const HAUL0 = { sea: 1, river: 1, small: 1, up: 1, quay: 1, bank: 1, rail: 1, road: 1, land: 1, dens: 1, back: 1 };   // dens, back: the discounts of a busy line and of the return way (29zzj)
+let HAULM = { ...HAUL0 };
 const ICEF = new Float32Array(N), ICEX = new Float32Array(N).fill(1);   // v0.28.1: the share of the year a hex lies frozen, and what that does to a boat's step (29zze)
 const NPX = new Float32Array(N), NPY = new Float32Array(N), NPC = new Uint16Array(N);
 function eLink(u, v) { const k = nbIndex(u, v); if (k < 0) return; RIVM[u] |= 1 << k; RIVM[v] |= 1 << REVK[k]; }
@@ -45,6 +52,18 @@ function eWaterways() {
     eRiverRun(xs, ys, runs, r.kind === 'big' || r.kind === 'canal' ? 2 : 1);
   }
   for (let i = 0; i < N; i++) if (NPC[i]) { NPX[i] /= NPC[i]; NPY[i] /= NPC[i]; } else { NPX[i] = CX[i]; NPY[i] = CY[i]; }
+  // which way each stretch flows (v0.33.0): the end beside the sea or a lake is its mouth; failing that, the end beside another
+  // navigable river (a tributary joins its main stream); failing both, the stretch flows as it was drawn, source first
+  RIVD.fill(0);
+  const wetBy = h => { for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && WATR[v]) return true; } return false; };
+  const navBy = (h, own) => { for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && NAVR[v] && !own.has(v)) return true; } return false; };
+  for (const r of runs) {
+    const own = new Set(r.hs), a = r.hs[0], b = r.hs[r.hs.length - 1];
+    let fwd = true; if (r.hs.length > 1) { const wa = wetBy(a), wb = wetBy(b); if (wa !== wb) fwd = wb; else { const na = navBy(a, own), nb = navBy(b, own); if (na !== nb) fwd = nb; } }
+    const seq = fwd ? r.hs : r.hs.slice().reverse();
+    for (let i = 0; i + 1 < seq.length; i++) { const k = nbIndex(seq[i], seq[i + 1]); if (k >= 0) RIVD[seq[i]] |= 1 << k; }
+    r.mouth = seq[seq.length - 1];
+  }
   // a river that ends a step short of the sea, a lake or another river flows on into it: each end of a stretch is joined to the
   // nearest water or navigable river beside it, so a mouth reaches the sea and a tributary its main stream
   for (const r of runs) {
@@ -56,7 +75,7 @@ function eWaterways() {
         const v = NB[h * 6 + k]; if (v < 0 || own.has(v) || !(WATR[v] || NAVR[v])) continue;
         const d = Math.hypot((NAVR[v] ? NPX[v] : CX[v]) - p[0], (NAVR[v] ? NPY[v] : CY[v]) - p[1]); if (d < bd) { bd = d; best = v; }
       }
-      if (best >= 0 && bd <= 1.6 * DY) eLink(h, best);
+      if (best >= 0 && bd <= 1.6 * DY) { eLink(h, best); if (h === r.mouth) { const k = nbIndex(h, best); if (k >= 0) RIVD[h] |= 1 << k; } else { const k = nbIndex(best, h); if (k >= 0 && !WATR[best]) RIVD[best] |= 1 << k; } }
     }
   }
   // how far each water hex lies from the shore: boats keep to the coast, so their lanes gather along it
@@ -121,12 +140,15 @@ let RAIL_STEP = 0.3;                                  // one hex by rail, agains
 const CAR = { g: 2.4, s: 2.4, v: 2.4, x: 2.4, h: 2.4, e: 2.4, p: 2.6, r: 2.5, y: 2.6, u: 4, c: 3, d: 4.2, t: 4.5, n: 6, f: 3.6, o: 3.4, k: 5, j: 6, w: 6, m: 5.5, a: 3.6, M: 9 };
 function caravanStep(u, k, v) {
   const x = EX[u * 6 + k];
-  if (RAILE.has(u * 6 + k)) return RAIL_STEP;     // a train: cheaper than the best road (v0.17.0)
-  if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95; }
-  const b = eff(v); let c = (b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3;
+  if (RAILE.has(u * 6 + k)) return RAIL_STEP * HAULM.rail;     // a train: cheaper than the best road (v0.17.0)
+  if (RDE.has(u * 6 + k)) { const lv = Math.min(RDH[u], RDH[v]); return (lv >= 3 ? 0.6 : lv === 2 ? 0.75 : 0.95) * HAULM.road; }
+  const b = eff(v); let c = ((b === 'a' || ZO[v] === 'J') && !NEARC[v] ? 30 : CAR[b] || 3) * HAULM.land;
   return c + (x & 2 ? 3 : x & 1 ? 0.3 : 0) * (1 - Math.min(ICEF[u], ICEF[v])) + EDGEC[u * 6 + k];   // v0.28.1: a frozen river is crossed on the ice   // v0.23.0: a wall in the way
 }
-const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3, EMAX = 320;
+const ESEA = 0.11, ELAKE = 0.13, ERIV = 0.22, EQUAY = 0.5, EBANK = 3;
+// how far the searches for lines reach, in cost (v0.33.0: set by the hex's real size, 29-economy, so a fine map reaches as far
+// in kilometres as a coarse one: 320 at Gresland's 34 km a hex, about 4,500 km over open grass)
+let EMAX = 320;
 const EWILDR = 12;   // a river through the Florans' jungle away from the towns: boats creep, and pay for it
 // The price rule: price = base × (1 + 0.75 × clamp((buy − sell) / min(buy, sell), −1, 1)), here as a share of the base
 const eShare = (buy, sell) => { const m = Math.min(buy, sell); if (m <= 1e-6) return buy > sell + 1e-6 ? 1.75 : sell > buy + 1e-6 ? 0.25 : 1; return 1 + 0.75 * Math.max(-1, Math.min(1, (buy - sell) / m)); };
@@ -141,7 +163,7 @@ const ECLASS = {
   norm: { name: 'ของทั่วไป', e: 1, eta: 0.5, lo: 0.3, hi: 3, why: 'ราคาขึ้นได้ถึง 3 เท่า แพงแล้วคนซื้อน้อยลง' },
   lux: { name: 'ของฟุ่มเฟือย', e: 1.5, eta: 0.6, lo: 0.25, hi: 3, why: 'ของหายากราคาแกว่งแรง ขึ้นได้ถึง 3 เท่า แต่แพงแล้วคนซื้อน้อยลงมากที่สุด' },
 };
-const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
+const ECLS0 = { grain: 'need', protein: 'need', salt: 'need', fuel: 'need', coal: 'need', medicine: 'need', luxury: 'lux', rare: 'lux', jewelry: 'lux', perfume: 'lux', carpet: 'lux', mana: 'lux' };
 const eCls = cat => ECLASS[ECAT[cat] && ECAT[cat].el] || ECLASS.norm;
 const eX = C => C.e / (1 + C.e * C.eta) * TU('priceSteep');
 function ePrice(cat, buy, sell) {               // the price of a class in a market, as a share of its base value
@@ -155,7 +177,8 @@ const EKAPPA = 0.078;   // a unit of travel cost, in base value per load of bulk
 const G2 = new Float32Array(N * 2), D2 = new Uint32Array(N * 2), S2 = new Uint32Array(N * 2);
 const HP2 = new Int32Array(N * 14), HF2 = new Float32Array(N * 14);
 let HN2 = 0, st2 = 0;
-function hpush2(id, f) { let i = HN2++; while (i > 0) { const p = (i - 1) >> 1; if (HF2[p] <= f) break; HP2[i] = HP2[p]; HF2[i] = HF2[p]; i = p; } HP2[i] = id; HF2[i] = f; }
+let HMAX2 = 0;   // v0.33.0: the most the heap held (the arrays hold N × 14; a write past them is lost without a word)
+function hpush2(id, f) { let i = HN2++; if (HN2 > HMAX2) HMAX2 = HN2; while (i > 0) { const p = (i - 1) >> 1; if (HF2[p] <= f) break; HP2[i] = HP2[p]; HF2[i] = HF2[p]; i = p; } HP2[i] = id; HF2[i] = f; }
 function hpop2() {
   const top = HP2[0], lid = HP2[--HN2], lf = HF2[HN2]; let i = 0;
   for (;;) { let c = 2 * i + 1; if (c >= HN2) break; if (c + 1 < HN2 && HF2[c + 1] < HF2[c]) c++; if (HF2[c] >= lf) break; HP2[i] = HP2[c]; HF2[i] = HF2[c]; i = c; }
@@ -170,7 +193,7 @@ function eNext(t, mode, near, f) {
   if ((t & 1) === 0) {                               // on land, with a caravan
     for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v < 0 || WATR[v] || (near && !near[v])) continue; f(v * 2, caravanStep(h, k, v)); }
     if (mode !== 'land') {
-      const q = PORTZ[h] ? EQUAY : EBANK;
+      const q = PORTZ[h] ? EQUAY * HAULM.quay : EBANK * HAULM.bank;
       if (NAVR[h]) f(h * 2 + 1, q);
       for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && LANEH[v]) f(v * 2 + 1, q); }   // boats wait on the lanes
     }
@@ -178,11 +201,14 @@ function eNext(t, mode, near, f) {
     const wet = WATR[h];
     for (let k = 0; k < 6; k++) {
       const v = NB[h * 6 + k]; if (v < 0) continue;
-      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v]);
-      else if (RIVM[h] >> k & 1) f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL : 1) * ICEX[v]);   // v0.18.5: small boats only
+      if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v] * HAULM.sea);
+      else if (RIVM[h] >> k & 1) {
+        const up = (RIVD[h] >> k & 1) ? 1 : (RIVD[v] >> REVK[k] & 1) ? HAULM.up : 1;   // v0.33.0: against the current, when the river's way is known
+        f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * HAULM.river * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL * HAULM.small : 1) * ICEX[v] * up);   // v0.18.5: small boats only
+      }
     }
-    if (!wet) f(h * 2, PORTZ[h] ? EQUAY : EBANK);
-    else for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && !WATR[v]) f(v * 2, PORTZ[v] ? EQUAY : EBANK); }
+    if (!wet) f(h * 2, PORTZ[h] ? EQUAY * HAULM.quay : EBANK * HAULM.bank);
+    else for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && !WATR[v]) f(v * 2, PORTZ[v] ? EQUAY * HAULM.quay : EBANK * HAULM.bank); }
   }
 }
 // what one step from a state to the next costs, and what a whole way costs
@@ -190,9 +216,9 @@ function eStep(a, b) { let c = Infinity; eNext(a, 'auto', null, (t, x) => { if (
 function ePathCost(st) { const z0 = AVOIDZ; AVOIDZ = null; try { return ePathCost0(st); } finally { AVOIDZ = z0; } }
 function ePathCost0(st) { let c = 0; for (let i = 0; i + 1 < st.length; i++) c += eStep(st[i], st[i + 1]); return c; }
 // the cheapest way from one city to every hex, on land (state 2h) or afloat (2h+1); prev, when given, keeps the way back
-function eSearch(src, prev) {
-  const s = ++st2; HN2 = 0; let g = 0, from = -1;
-  const go = (t, c) => { const x = g + c; if (x > EMAX) return; if (S2[t] !== s || x < G2[t]) { S2[t] = s; G2[t] = x; if (prev) prev[t] = from; hpush2(t, x); } };
+function eSearch(src, prev, lim) {
+  const s = ++st2, cap = lim || EMAX; HN2 = 0; let g = 0, from = -1;
+  const go = (t, c) => { const x = g + c; if (x > cap) return; if (S2[t] !== s || x < G2[t]) { S2[t] = s; G2[t] = x; if (prev) prev[t] = from; hpush2(t, x); } };
   S2[src * 2] = s; G2[src * 2] = 0; if (prev) prev[src * 2] = -1; hpush2(src * 2, 0);
   while (HN2) { const t = hpop2(); if (D2[t] === s) continue; D2[t] = s; g = G2[t]; from = t; eNext(t, 'auto', null, go); }
   return s;

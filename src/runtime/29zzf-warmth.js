@@ -41,12 +41,14 @@ function copeFx(o, cs, hs) {
 }
 // a town as its peoples meet the cold (kept on the town for the year's reckoning)
 function townFx(c) {
-  if (c._wf) return c._wf; const cs = shareBelow(c.h, COLD_T), cm = (c.cm && c.cm.fuel) || 0.4, hs = clamp((cm - 0.4) / Math.max(0.4, cm), 0, 1); let fuel = 0, harm = 0, hib = 0, mw = 0, t = 0;
+  if (c._wf && c._wf.ft === !!c.feats) return c._wf; const cs = shareBelow(c.h, COLD_T), cm = (c.cm && c.cm.fuel) || 0.4, hs = clamp((cm - 0.4) / Math.max(0.4, cm), 0, 1); let fuel = 0, harm = 0, hib = 0, mw = 0, t = 0;
   if (ECO.kin.length) kinEach(kinMix(c.id), (o, s) => { const x = copeFx(o, cs, hs); fuel += s * x.fuel; harm += s * x.harm; hib += s * x.hib; mw += s * x.mw; t += s; });
   const rest = Math.max(0, 1 - t); fuel += rest; harm += rest;
   let fw = 0; for (const [code, w] of Object.entries(c.feats || {})) { const kd = FK[code]; if (kd && kd.warm) fw += kd.warm * Math.min(1, w); }
   fw = clamp(fw, 0, 0.7);
-  return (c._wf = { cs, fuel, harm, hib, mw, lost: Math.min(0.9, hib + mw), fw });
+  // v0.33.0: kept for the year only once the town's features are known; asked before them (the ground's goods are reckoned
+  // first), the warmth of the ground was left out of the year's fuel from v0.29.0 to v0.32.0
+  return (c._wf = { cs, fuel, harm, hib, mw, lost: Math.min(0.9, hib + mw), fw, ft: !!c.feats });
 }
 // how much a town short of fuel in the cold still draws people who move (29g): a town where they would freeze draws a tenth
 const moveWarmth = (c, k) => { try { const F = fuelState(c, k); if (!F) return 1; const s = F.short * F.cw * townFx(c).harm; return 1 - 0.9 * Math.min(1, s); } catch (e) { return 1; } };
@@ -59,7 +61,7 @@ const fuelMul = c => { const x = townFx(c); return x.fuel * (1 - x.fw); };
 // ---- short of fuel in the cold ----
 function fuelState(c, k) {
   const E = ECON, b = E && E.MK && E.MK[k] && E.MK[k].fuel; if (!b || !(b[1] > 0)) return null;
-  const ratio = clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5), cw = clamp((((c.cm && c.cm.fuel) || 0.4) - 0.4) / 0.6, 0, 1.5);
+  const W = HOOK.on('eraWarm') ? eraWarmth(c, k) : null, ratio = W && W.need > 0 ? clamp(W.have / W.need, 0, 1.5) : clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5), cw = clamp((((c.cm && c.cm.fuel) || 0.4) - 0.4) / 0.6, 0, 1.5);
   return { ratio, short: Math.max(0, 1 - ratio), cw };
 }
 { const ho = healthOf; healthOf = function (r, k) {
@@ -231,7 +233,7 @@ function drawMoves(c, px) {
       + (inn.length ? `<div class="tr"><b>ย้ายเข้า ราว ${socN(inn.reduce((a, f) => a + f.q, 0))} คน</b></div>` + row(inn, false) : '<div class="tr w">ไม่มีใครย้ายเข้า</div>')
       + (hOut.length ? `<div class="tr w">${ico('footsteps')}หน้าหนาว ${esc(hOut.map(f => f.name + ' ราว ' + socN(f.q) + ' คน').join(' · '))} อพยพไปที่อุ่นกว่า แล้วกลับมา</div>` : '')
       + (hIn.length ? `<div class="tr w">${ico('footsteps')}หน้าหนาวมีผู้อพยพมาพัก ราว ${socN(hIn.reduce((a, f) => a + f.q, 0))} คน</div>` : '')
-      + (Fs && Fs.cw > 0.1 ? `<div class="tr w">${ico('wood-pile')}เชื้อเพลิง ${Math.round(Math.min(1.5, Fs.ratio) * 100)}% ของที่ต้องใช้${fx.fw > 0.01 ? ' · ความอบอุ่นจากพื้นที่ลดเชื้อเพลิง ' + Math.round(fx.fw * 100) + '%' : ''}${Fs.ratio >= 0.85 ? ' · ให้ความอบอุ่นแก่รอบ ๆ' : Fs.short > 0.1 ? ' · หนาวจนป่วย' : ''}</div>` : '');
+      + (Fs && Fs.cw > 0.1 ? `<div class="tr w">${ico('wood-pile')}เชื้อเพลิง ${Math.round(Math.min(1.5, Fs.ratio) * 100)}% ของที่ต้องใช้${fx.fw > 0.01 ? ' · ความอบอุ่นจากพื้นที่ลดเชื้อเพลิง ' + Math.round(fx.fw * 100) + '%' : ''}${c.pipe ? tf(' · ท่อส่งความร้อนลดเชื้อเพลิงทำความร้อน @1% (โรงงานที่เผาเชื้อเพลิง เทียบเท่า @2 แห่ง)', Math.round(c.pipe * 100), Math.round(c.pipeN * 10) / 10) : ''}${Fs.ratio >= 0.85 ? ' · ให้ความอบอุ่นแก่รอบ ๆ' : Fs.short > 0.1 ? ' · หนาวจนป่วย' : ''}</div>` : '');
   };
   // the peoples of the town year by year, while the timeline runs (owner, 30 Nov 2026: the population's history for each race)
   const kinChart = c => {

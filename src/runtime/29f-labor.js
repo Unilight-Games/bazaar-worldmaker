@@ -39,7 +39,7 @@ function slaveApply(rows) {
   let ppl = 0, inc = 0; for (const r of rows) { ppl += r.people; inc += r.inc; } const mean = ppl > 0 ? inc / ppl : 0; if (!(mean > 0)) return rows;
   const n = rows.length, law = rows.map(r => slaveLaw(r.c)), sup = new Float64Array(n), dem = new Float64Array(n), held = new Float64Array(n), out = new Float64Array(n), got = new Float64Array(n), flows = [];
   rows.forEach((r, k) => {
-    const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.reg === 'sweat' ? 0.04 : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
+    const y = r.inc / r.people, poor = clamp(clamp((0.8 * mean - y) / (0.8 * mean), 0, 1) + 0.08 * (r.short || 0) + (r.c.lx ? r.c.lx.poor : 0) + 0.004 * (r.wellPen || 0) - orgWell(r.c), 0, 1), rich = clamp((y - mean) / mean, 0, 1.5);
     // v0.23.0: the crowding that makes free hands cheap is counted against the map's own scale of people: a map of billions has
     // cities of millions, and they are not all crowded for it (at the starting scale of 1,000 people a head nothing changes)
     const cheap = TU('slaveCheap') * Math.max(1, ECO.unit / 1000), lawF = law[k] === 'pat' ? 0.4 : 1, by = slaveBuyers(r.c.sto), rel = clamp(y / mean, 0.2, 1.6);

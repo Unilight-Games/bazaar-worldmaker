@@ -4,6 +4,12 @@ const MME = window.MME = window.MME || {};
 MME.startMap = function (BASE, ENV) {
 const MAP_IMG = BASE.img || '', G = BASE.G, D = BASE.D, BLANK = !!BASE.blank;
 let __dead = false; const __offs = [];
+// v0.33.0: the modifiers that change a year's numbers, by name. Each asks HOOK.on(name) before it acts, so a test can switch
+// one off to see that it changes something (a modifier that changes nothing is dead), and can see which ran at all.
+// v0.33.0: a sentence with its numbers in slots @1, @2...: the English build puts the whole sentence into English, slots and
+// all, so English can order its words its own way (a sentence cut round each number cannot)
+const tf = (s, ...a) => String(s).replace(/@(\d)/g, (m, i) => a[i - 1] != null ? a[i - 1] : m);
+const HOOK = { off: new Set(), hit: new Set(), on(n) { if (this.off.has(n)) return false; this.hit.add(n); return true; } };
 const setTimeout = (f, ms) => window.setTimeout(() => { if (!__dead) f(); }, ms);
 const requestAnimationFrame = f => window.requestAnimationFrame(t => { if (!__dead) f(t); });
 const __on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); __offs.push(() => t.removeEventListener(ev, fn, o)); };

@@ -162,7 +162,8 @@ function ecoPrep() {                               // before the year is worked 
   if (ECO.auto) { const at = new Set(visibleCities().map(c => landHex(hexAt(c.x, c.y)))); ECODC = bfs(i => at.has(i), 13); } else ECODC = null;
   ECOX.byKey = new Map(ECO.states.map(s => [s.id, s]));
   let used = false; if (ECO.states.length) for (let i = 0; i < N; i++) if (ECOX.byKey.has(ECO.cells[i])) { used = true; break; }
-  ECOX.km = clamp((ENV.meta && +ENV.meta.kmPerHex || 34) / 34, 0.2, 5);   // carriage is priced by the road's real length: the numbers were set on Gresland's 34 km a hex
+  ECOX.km = clamp((ENV.meta && +ENV.meta.kmPerHex || 34) / 34, 0.1 / 34, 1000 / 34);   // carriage is priced by the road's real length: the numbers were set on Gresland's 34 km a hex (v0.33.0: over the whole range a new map takes, 0.1 to 1,000 km)
+  EMAX = HOOK.on('reachKm') ? clamp(320 / ECOX.km, 40, 4000) : 320;   // v0.33.0: the searches reach as far in kilometres whatever the hex
   ECOX.on = used; ECOX.feud = used && ECO.states.some(s => s.sys === 'feud'); ECOX.bargain = used || Object.keys(ECO.pop).length > 0;
 }
 function ecoCities(cities) {
@@ -253,7 +254,7 @@ function ecoRide(f, NWAY) {                         // the lines a flow rides, b
 }
 // what a load from city i to city j earns, under the systems of their two states. Without states on the map this is the plain rule.
 function ecoEarn(i, j, cat, pi, pj, v, t, bulk, phase, w) {
-  const ci = ECOX.C[i], cj = ECOX.C[j]; let cost = t * bulk * EKAPPA * ECOX.km, gain = pj - pi;
+  const ci = ECOX.C[i], cj = ECOX.C[j]; let cost = t * bulk * EKAPPA * ECOX.km, gain = pj - pi;   // (v0.33.0: the age's carriage is in t, by kind of way: linkDirCost, 29zzj)
   if (phase >= 0 && w && w.org) {                     // inside an organisation's own network the states' rules do not reach: its fee, and the money changer
     if (phase === 0) return 0;
     cost += TU('orgFee') * pj * v; if (ci.sto && cj.sto && ecoCoin(ci.sto) !== ecoCoin(cj.sto)) cost += TU('fxFee') * pj * v;
@@ -443,6 +444,7 @@ function ecoCatsHTML() {
     + ECO.ucats.map(u => `<div class="eform" data-u="${u.id}"><div class="erow"><input type="color" data-f="ucol" value="${u.col}" aria-label="สีของประเภท"><input type="text" data-f="uname" maxlength="60" value="${esc(u.name)}" style="flex:1"></div>`
       + `<div class="erow"><label>ราคาฐาน <input type="number" data-f="uv" min="0.05" max="200" step="0.1" value="${u.v}"></label><label>เทอะทะ <input type="number" data-f="ubulk" min="0.01" max="10" step="0.05" value="${u.bulk}"></label><label>ต้องการต่อหัว <input type="number" data-f="uneed" min="0" max="5" step="0.01" value="${u.need}"></label><label>ชนิดตลาด <select data-f="uel">${Object.entries(ECLASS).map(([k, C]) => `<option value="${k}"${k === ECAT[u.id].el ? ' selected' : ''}>${C.name}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label title="ของพื้นฐาน: ขาดแล้วความเป็นอยู่ลดมาก และคนที่ไม่มั่งคั่งชอบของในรัฐ"><input type="checkbox" data-f="ubasic"${u.basic ? ' checked' : ''}> นับเป็นของพื้นฐาน</label></div>`
+      + (typeof eraUcatForm === 'function' ? eraUcatForm(u) : '')   // v0.33.0: a class as power (29zzi)
       + `<div class="tr w">${u.made ? `สินค้าโรงงาน: ผลิตจากวัตถุดิบตามสูตรใน "สูตรของโรงงาน" ด้านล่าง ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(ECON ? ECON.cities.reduce((a, c, k) => a + ((ECON.MK[k][u.id] || [0])[0] || 0), 0) : 0)} หน่วย` : `วัตถุดิบ: มีสินค้า ${EGOODS.filter(g => g.cat === u.id).length} ชนิด ย้ายสินค้าเข้ามาได้จากแท็บสินค้า`} ความต้องการต่อหัวเทียบกับธัญพืชซึ่งเท่ากับ 1 ถ้าใส่ 0 จะไม่มีเมืองใดซื้อ</div><div class="btns"><button type="button" class="btn" data-a="udel">ลบประเภทนี้</button></div></div>`).join(''), true)
     + `<div class="btns"><button type="button" class="btn" data-a="unew"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มประเภทวัตถุดิบ</button><button type="button" class="btn" data-a="unewm"${ECO.ucats.length >= 24 ? ' disabled' : ''}>เพิ่มสินค้าโรงงานและสูตรใหม่</button></div>`;
 }

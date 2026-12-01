@@ -11,6 +11,7 @@ const ECAT = {   // name, colour, value of a load, bulk (what a load pays per un
   herbs: { name: 'เห็ด สมุนไพร และเครื่องเทศ', col: '#93c46e', v: 4, bulk: 0.3 },
   timber: { name: 'ไม้', col: '#a37b4c', v: 1.1, bulk: 1.4 },
   fuel: { name: 'เชื้อเพลิงและยางไม้', col: '#8a735c', v: 1, bulk: 1.2 },
+  coal: { name: 'ถ่านหิน', col: '#4f4945', v: 1.2, bulk: 1.3 },   // v0.33.0: its own market, for the works of a later age (29zzi)
   stone: { name: 'หินและดินปั้น', col: '#b9ae9a', v: 0.7, bulk: 1.6 },
   ore: { name: 'แร่', col: '#9a9aa6', v: 1.4, bulk: 1.3 },
   cloth: { name: 'เส้นใย หนัง และเชือก', col: '#c9a0d0', v: 3, bulk: 0.45 },
@@ -60,7 +61,7 @@ const EREACH = new Proxy([], { get: (t, k) => { const i = +k; return Number.isIn
 const EIND = [1, 0.8, 0.4, 0.35, 0.1];             // workshops per head
 const ENEED = {                                    // loads a head needs a year, capital, city, town, fort, village
   grain: [1, 1, 1, 1, 1], protein: [0.5, 0.45, 0.4, 0.5, 0.35], salt: [0.09, 0.08, 0.08, 0.08, 0.07], herbs: [0.08, 0.06, 0.04, 0.03, 0.02],
-  timber: [0.3, 0.25, 0.2, 0.25, 0.15], fuel: [0.25, 0.2, 0.18, 0.2, 0.15], stone: [0.2, 0.15, 0.08, 0.2, 0.04], ore: [0, 0, 0, 0, 0],
+  timber: [0.3, 0.25, 0.2, 0.25, 0.15], fuel: [0.25, 0.2, 0.18, 0.2, 0.15], coal: [0, 0, 0, 0, 0], stone: [0.2, 0.15, 0.08, 0.2, 0.04], ore: [0, 0, 0, 0, 0],
   cloth: [0.18, 0.15, 0.12, 0.12, 0.08], mana: [0.16, 0.1, 0.04, 0.08, 0.01], rare: [0.05, 0.03, 0.01, 0.01, 0], luxury: [0.14, 0.08, 0.03, 0.02, 0.01],
   tools: [0.1, 0.1, 0.1, 0.08, 0.1], arms: [0.12, 0.08, 0.03, 0.35, 0.01], tech: [0.06, 0.04, 0.01, 0.04, 0], ships: [0.04, 0.03, 0.015, 0.01, 0.01],
   books: [0.03, 0.02, 0.005, 0.004, 0], labor: [0, 0, 0, 0, 0],
