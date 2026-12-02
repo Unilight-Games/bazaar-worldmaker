@@ -291,8 +291,8 @@ function ecoCleanTerms(a) {
 }
 function ecoLoad(b) {
   b = b && typeof b === 'object' ? b : {};
-  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.pv > 0) g.pv = ecoNum(o.pv, 0.05, 20, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; ECO.goods[ecoStr(id, 40)] = g; }
-  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), ...(o.pv > 0 ? { pv: ecoNum(o.pv, 0.05, 20, 1) } : {}), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [] }); }
+  ECO.goods = {}; for (const [id, o] of Object.entries(b.goods || {}).slice(0, 400)) { if (!o || typeof o !== 'object') continue; const g = {}; if (o.name) g.name = ecoStr(o.name, 60); if (o.cat) g.cat = ecoStr(o.cat, 20); if (o.pct != null) g.pct = ecoNum(o.pct, 0, 5, 1); if (o.pv > 0) g.pv = ecoNum(o.pv, 0.05, 20, 1); if (o.off) g.off = 1; if (o.far != null) g.far = o.far ? 1 : 0; const tm = ecoCleanTerms(o.terms); if (tm) g.terms = tm; const wh = typeof whereClean === 'function' && whereClean(o.where); if (wh) g.where = wh; ECO.goods[ecoStr(id, 40)] = g; }
+  ECO.custom = []; for (const o of (Array.isArray(b.custom) ? b.custom : []).slice(0, 120)) { if (!o || typeof o.id !== 'string') continue; ECO.custom.push({ id: ecoStr(o.id, 40), name: ecoStr(o.name, 60) || 'สินค้าใหม่', cat: ecoStr(o.cat, 20), pct: ecoNum(o.pct, 0, 5, 1), ...(o.pv > 0 ? { pv: ecoNum(o.pv, 0.05, 20, 1) } : {}), off: o.off ? 1 : 0, far: o.far ? 1 : 0, terms: ecoCleanTerms(o.terms) || [], ...(typeof whereClean === 'function' && whereClean(o.where) ? { where: whereClean(o.where) } : {}) }); }
   ECO.cats = {}; for (const c of ECATS) { if (!ECAT0[c]) continue; const o = (b.cats || {})[c]; if (o && typeof o === 'object') { const z = {}; if (o.name) z.name = ecoStr(o.name, 60); if (o.v > 0) z.v = ecoNum(o.v, 0.05, 200, ECAT0[c].v); if (o.bulk > 0) z.bulk = ecoNum(o.bulk, 0.01, 10, ECAT0[c].bulk); if (ECLASS[o.el]) z.el = o.el; ECO.cats[c] = z; } }
   ECO.ucats = []; for (const u of (Array.isArray(b.ucats) ? b.ucats : []).slice(0, 24)) {
     if (!u || typeof u.id !== 'string' || !/^u[a-z0-9]{2,30}$/.test(u.id) || ECAT0[u.id] || ECO.ucats.some(x => x.id === u.id)) continue;
@@ -425,7 +425,8 @@ function ecoGoodsHTML() {
       + `<div class="erow"><label><input type="checkbox" data-f="off"${g.off ? ' checked' : ''}> ไม่มีสินค้านี้ในแผนที่</label>${g.terms ? `<label><input type="checkbox" data-f="far"${g.far ? ' checked' : ''}> ส่งคนออกไปทำไกลเมืองได้ (เหมือง)</label>` : ''}</div>`
       + `<div class="tr w">ปีนี้ทั้งแผนที่ผลิตได้ ${fmtL(yields)} หน่วย</div>`;
     if (g.terms) h += `<h4>เกิดที่ไหน ได้เท่าไร</h4>` + g.terms.map(ecoTermHTML).join('') + `<div class="btns"><button type="button" class="btn" data-a="tadd">เพิ่มเงื่อนไข</button></div>`;
-    else h += `<p class="note">สินค้านี้เกิดตามสูตรของลอร์เกรสแลนด์ ปรับได้ที่ชื่อ ประเภท และความอุดมสมบูรณ์</p>`;
+    else h += `<p class="note">สินค้านี้เกิดตามสูตรของลอร์เกรสแลนด์ ปรับได้ที่ชื่อ ประเภท ความอุดมสมบูรณ์ และพื้นที่ที่เกิดได้</p>`;
+    h += whereHTML(g);   // v0.36.0 (29zzl)
     h += `<div class="btns">${g.custom ? '<button type="button" class="btn warn" data-a="gdel">ลบสินค้านี้</button>' : g.edited ? '<button type="button" class="btn" data-a="greset">คืนค่าตั้งต้นของสินค้านี้</button>' : ''}<button type="button" class="btn" data-a="gclose">ปิด</button></div></div>`;
   }
   for (const c of ERAW) {
