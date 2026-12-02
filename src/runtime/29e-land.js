@@ -107,7 +107,10 @@ function landPlan(cities) {
 // ore. Where the hinterland's own yield is the larger, that stands. A city short of land keeps the gap, and buys or goes without.
 const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore', 'coal'];
 const landClimY = c => clamp(c.cm ? c.cm.hs : 1, 0.15, 1.15) * clamp(c.cm && c.cm.grain > 0 ? c.cm.grain : 1, 0.3, 1);
-function landGood(cat) { for (const g of EGOODS) if (g.cat === cat && !g.off) return g; return null; }
+function landGood(cat, c) {                       // v0.40.0: the first good of the class whose area takes in the town's land (29zzl)
+  let first = null; for (const g of EGOODS) { if (g.cat !== cat || g.off) continue; if (!first) first = g; if (!c || typeof whereTakes !== 'function' || whereTakes(g, c)) return g; }
+  return first;
+}
 function landYield(cities, prod, need, LP) {
   if (!LP || !LP.rows) return;
   cities.forEach((c, k) => {
@@ -116,7 +119,7 @@ function landYield(cities, prod, need, LP) {
       if (!(q > 0.004) || !ECAT[cat]) return; let t = 0; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) t += prod[k].get(g.id);
       if (t >= q) return;
       if (t > 0) { const f = q / t; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) prod[k].set(g.id, prod[k].get(g.id) * f); }
-      else { const g = landGood(cat); if (g) prod[k].set(g.id, q); }
+      else { const g = landGood(cat, c); if (g) prod[k].set(g.id, q); }
     };
     if (r.want >= 1 || r.wantF > 0) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c) * (HOOK.on('eraYield') ? eraC(c).yld : 1); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
     if (r.wantW >= 1) { const w = Math.min(1, r.logged / r.wantW); for (const cat of LAND_FELL) lift(cat, need[k][cat] * w); }

@@ -6315,7 +6315,10 @@ function landPlan(cities) {
 // ore. Where the hinterland's own yield is the larger, that stands. A city short of land keeps the gap, and buys or goes without.
 const LAND_FEED = { grain: 1, protein: 0.6 }, LAND_FELL = ['timber', 'fuel'], LAND_DIG = ['stone', 'ore', 'coal'];
 const landClimY = c => clamp(c.cm ? c.cm.hs : 1, 0.15, 1.15) * clamp(c.cm && c.cm.grain > 0 ? c.cm.grain : 1, 0.3, 1);
-function landGood(cat) { for (const g of EGOODS) if (g.cat === cat && !g.off) return g; return null; }
+function landGood(cat, c) {                       // v0.40.0: the first good of the class whose area takes in the town's land (29zzl)
+  let first = null; for (const g of EGOODS) { if (g.cat !== cat || g.off) continue; if (!first) first = g; if (!c || typeof whereTakes !== 'function' || whereTakes(g, c)) return g; }
+  return first;
+}
 function landYield(cities, prod, need, LP) {
   if (!LP || !LP.rows) return;
   cities.forEach((c, k) => {
@@ -6324,7 +6327,7 @@ function landYield(cities, prod, need, LP) {
       if (!(q > 0.004) || !ECAT[cat]) return; let t = 0; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) t += prod[k].get(g.id);
       if (t >= q) return;
       if (t > 0) { const f = q / t; for (const g of EGOODS) if (g.cat === cat && prod[k].has(g.id)) prod[k].set(g.id, prod[k].get(g.id) * f); }
-      else { const g = landGood(cat); if (g) prod[k].set(g.id, q); }
+      else { const g = landGood(cat, c); if (g) prod[k].set(g.id, q); }
     };
     if (r.want >= 1 || r.wantF > 0) { const fed = clamp(1 - r.lack, 0, 1) * landClimY(c) * (HOOK.on('eraYield') ? eraC(c).yld : 1); for (const cat in LAND_FEED) lift(cat, need[k][cat] * fed * LAND_FEED[cat]); }
     if (r.wantW >= 1) { const w = Math.min(1, r.logged / r.wantW); for (const cat of LAND_FELL) lift(cat, need[k][cat] * w); }
@@ -7834,7 +7837,7 @@ function featCard() {
       + `<div class="erow"><label>Well-being <input type="number" data-ff="well" min="-20" max="20" step="1" value="${k.well || 0}"${dis}> points</label><label>Draws tourists <input type="number" data-ff="tour" min="0" max="3" step="0.1" value="${k.tour || 0}"${dis}></label></div>`
       + `<div class="erow"><label title="Heat from underground, hot springs or shelter: lowers the fuel the communities around need, and draws those fleeing the cold for the winter">Warmth <input type="number" data-ff="warm" min="0" max="80" step="5" value="${Math.round((k.warm || 0) * 100)}"${dis}>% of fuel saved</label></div>`
       + `<div class="erow"><label title="Positive makes routes through this hex slower, negative faster; e.g. a gorge must be skirted, a lagoon is still water">Routes through this hex <input type="number" data-ff="cross" min="-90" max="300" step="5" value="${Math.round((k.cross || 0) * 100)}"${dis}> %</label></div>`
-      + `<div class="tr"><b>Output per hex</b> <span class="w">units a year, before harvest efficiency</span></div>`
+      + `<div class="tr"><b>Yield per hex</b> <span class="w">units a year, before harvest efficiency</span></div>`
       + Object.entries(k.y).filter(([cat]) => ECAT[cat]).map(([cat, r]) => `<div class="erow"><span class="lbl">${esc(ECAT[cat].name)}</span><input type="number" data-fy="${cat}" min="0" max="20" step="0.05" value="${r}"${dis}><button type="button" class="btn warn" data-fa="ydel" data-cat="${cat}"${dis}>Remove</button></div>`).join('')
       + `<div class="erow"><select data-fa="yadd"${dis}><option value="">Add an output…</option>${ERAW.filter(cat => !(cat in k.y) && !ECAT[cat].people).map(cat => `<option value="${cat}">${esc(ECAT[cat].name)}</option>`).join('')}</select></div>`
       + `<div class="btns">${k.base ? `<button type="button" class="btn" data-fa="reset"${k.edited ? '' : ' disabled'}${dis}>Restore defaults</button>` : ''}<button type="button" class="btn warn" data-fa="del"${dis}>${k.base ? "Hide this kind" : "Delete this kind"}</button></div></details>`;
@@ -16576,11 +16579,15 @@ function whereClean(o) {
   if (typeof o.pre === 'string' && o.pre) w.pre = o.pre.slice(0, 40);
   const pa = wIds(o.pa), pc = wIds(o.pc); if (pa.length) w.pa = pa; if (pc.length) w.pc = pc;
   if (o.dep && typeof o.dep === 'object') w.dep = { d: clamp(wNum(o.dep.d, 0.2), 0.01, 1), s: Math.round(wNum(o.dep.s, 1)) % 1e6 };
-  return Object.keys(w).length ? w : null;
+  if (o.lim) w.lim = 1; const rt = wNum(o.rate, 0); if (rt > 0) w.rate = Math.min(rt, 1e4);   // v0.40.0: only a limit on the good's own rule; the yield of a hex of the area
+  return Object.keys(w).some(k => k !== 'lim' && k !== 'rate') ? w : null;
 }
 const wpreById = id => ECO.wpre.find(p => p.id === id) || null;
 // what an area comes to once its named set is put in
-function whereEff(w) { const p = w.pre && wpreById(w.pre); return { sets: p ? p.sets : w.sets || [], pa: w.pa || [], pc: w.pc || [], dep: w.dep || null }; }
+function whereEff(w) {
+  const p = w.pre && wpreById(w.pre), sets = p ? p.sets : w.sets || [];
+  return { sets, pa: w.pa || [], pc: w.pc || [], dep: w.dep || null, lim: !!w.lim, wet: sets.some(x => !x.ex && x.c.some(c => c.k === 'b' && /[SLi]/.test(c.v || ''))) };
+}
 const wcIdle = c => { const how = WCKM[c.k][2]; return (how === 'codes' || how === 'codesN') ? !c.v : (how === 'list' || how === 'listN') ? !c.v.length : false; };
 function whereTrivial(E) {                         // an area that leaves no hex out
   const inc = E.sets.filter(s => !s.ex), ex = E.sets.filter(s => s.ex && s.c.some(c => !wcIdle(c)));
@@ -16650,9 +16657,14 @@ function whereArea(E, key) { let a = WHR.cache.get(key); if (!a) { const t0 = pe
   ap(); WHR.keys.clear();
   for (const g of EGOODS) {
     const w = whereOf(g); g.where = w; g.wk = null; if (!w) continue; const E = whereEff(w); if (whereTrivial(E)) continue;
-    const key = whereKeyE(E), f0 = g.f; g.wk = key;
-    if (!g.off) { const K = WHR.keys.get(key) || { E, ids: new Set(), terms: true }; K.ids.add(g.id); if (!g.terms) K.terms = false; WHR.keys.set(key, K); }
-    g.f = H => H.wx ? (H.wx[key] ? f0(H.wx[key]) : 0) : f0(H);
+    const key = whereKeyE({ ...E, lim: false }), f0 = g.f; g.wk = key; g.f0 = f0; g.wgrow = !E.lim; g.wrate = w.rate || 0; g.wwet = E.wet;
+    if (!g.off) { const K = WHR.keys.get(key) || { E, ids: new Set(), terms: true }; K.ids.add(g.id); if (!g.terms || g.wgrow) K.terms = false; WHR.keys.set(key, K); }
+    // v0.40.0: an area the owner sets makes the good grow in every hex of it, by its rule where that gives more, else by
+    // a yield for each hex: his own, or the yield of the town on this map that grows it best for each hex it works
+    g.f = H => {
+      if (!H.wx) return f0(H); const Hm = H.wx[key]; if (!Hm) return 0; const nat = f0(Hm); if (!g.wgrow) return nat;
+      const r = g.wrate || g.wrAuto || 0; return Math.max(nat, r * ((Hm.n || 0) + (g.wwet ? (Hm.lake || 0) + (Hm.sea || 0) : 0)));
+    };
   }
 }; }
 // the areas are worked out again only when the ground under them may have changed, not every year
@@ -16663,9 +16675,20 @@ const whGround = () => {                           // the ground and its weather
   return h + ':' + Math.round(c);
 };
 const whStamp = () => { return [whGround(), whCells(), featStamp, szStamp, ED.rivers.length, URVH.size, visiblePoints().length].join('|'); };
-{ const ep = ecoPrep; ecoPrep = function () { const st = whStamp(); if (st !== WHR.stamp) { WHR.cache.clear(); WHR.fc.clear(); WHR.stamp = st; } return ep.apply(this, arguments); }; }
+{ const ep = ecoPrep; ecoPrep = function () { WHR.rated = false; const st = whStamp(); if (st !== WHR.stamp) { WHR.cache.clear(); WHR.fc.clear(); WHR.stamp = st; } return ep.apply(this, arguments); }; }
 // the goods of a map made from scratch grow by rules of the ground alone (06-climate): for an area of only such goods, its
 // hexes are walked for those rules and the places they count, and nothing else
+// the yield of a hex of an area, when the owner sets none: for each good, what the middle one of the towns that grow it on
+// this map gets for each hex of land it works (towns with a fair share of land only, so a speck of land does not count);
+// a good that grows nowhere here takes the middle of its class's
+function whAutoRates(Hs) {
+  const grow = EGOODS.filter(g => g.wgrow && !g.wrate && !g.off); if (!grow.length) return;
+  const ns = Hs.map(H => H.n).filter(n => n > 0).sort((a, b) => a - b), floor = ns.length ? ns[Math.floor(ns.length / 2)] * 0.25 : 0;
+  const dens = g => { const f = g.f0 || g.f, v = []; for (const H of Hs) { if (!(H.n > floor)) continue; const x = f(H) / H.n; if (x > 0) v.push(x); } v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; };
+  const byCat = {};
+  for (const g of EGOODS) { if (g.off) continue; const d = dens(g); g.wrNat = d; if (d > 0) (byCat[g.cat] || (byCat[g.cat] = [])).push(d); }
+  for (const g of grow) { const L = (byCat[g.cat] || []).sort((a, b) => a - b); g.wrAuto = g.wrNat > 0 ? g.wrNat : L.length ? L[Math.floor(L.length / 2)] : 0; }
+}
 function whereRuleStats(cities, own, wfn, a, ids) {
   const Hs = cities.map(() => ({ gx: {}, pt: { ruin: 0, harbour: 0, pillar: 0, oasis: 0 } }));
   for (const i of a.list) {
@@ -16677,7 +16700,8 @@ function whereRuleStats(cities, own, wfn, a, ids) {
   return Hs;
 }
 { const es = eStats; eStats = function (cities, own, wfn, list, sw) {
-  const Hs = es(cities, own, wfn, list, sw); if (list || !WHR.keys.size || !HOOK.on('goodWhere')) return Hs; const t0 = performance.now(), s0 = WHR.tSuit || 0;
+  const Hs = es(cities, own, wfn, list, sw); if (list || !WHR.keys.size || !HOOK.on('goodWhere')) return Hs; const t0 = performance.now();
+  if (!WHR.rated) { WHR.rated = true; whAutoRates(Hs); }
   for (const [key, K] of WHR.keys) {
     const a = whereArea(K.E, key), Hm = !a.list.length ? null : K.terms ? whereRuleStats(cities, own, wfn, a, K.ids) : es(cities, own, wfn, a.list, a.s);
     Hs.forEach((H, k) => { (H.wx || (H.wx = {}))[key] = Hm ? Hm[k] : null; });
@@ -16685,6 +16709,14 @@ function whereRuleStats(cities, own, wfn, a, ids) {
   WHR.tAll = (WHR.tAll || 0) + performance.now() - t0; WHR.tStats = WHR.tAll - (WHR.tSuit || 0);
   return Hs;
 }; }
+// the fields of a town that grows none of a class plant the first good of it whose area takes in the town or the hexes
+// beside it (29e-land); a good with no area takes any town
+function whereTakes(g, c) {
+  if (!g.wk || !HOOK.on('goodWhere')) return true; const K = WHR.keys.get(g.wk); if (!K) return true;
+  const a = whereArea(K.E, g.wk), h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) return true;
+  if (a.s[h] > 0) return true; for (let j = 0; j < 6; j++) { const v = NB[h * 6 + j]; if (v >= 0 && a.s[v] > 0) return true; }
+  return false;
+}
 // ---- saving: the areas of whole classes, and the named areas ----
 { const sr = ecoSerial; ecoSerial = function () { const o = sr(); if (Object.keys(ECO.cwhere).length) o.cwhere = JSON.parse(JSON.stringify(ECO.cwhere)); if (ECO.wpre.length) o.wpre = JSON.parse(JSON.stringify(ECO.wpre)); return o; }; }
 { const ld = ecoLoad; ecoLoad = function (b) {
@@ -16719,6 +16751,7 @@ const whLand = (() => { const M = new Map(); return k => {
   const A = climEnsure(), kk = k + '|' + (A.stamp || 0) + '|' + N; if (M.has(kk)) return M.get(kk);
   let lo = Infinity, hi = -Infinity; for (let i = 0; i < N; i++) if (!isW(eff(i))) { const x = WRANGE[k][3](A, i); if (Number.isFinite(x)) { if (x < lo) lo = x; if (x > hi) hi = x; } }
   const r = lo <= hi ? [lo, hi] : [0, 0]; M.set(kk, r); return r; }; })();
+const fmtRate = v => v >= 1 ? (+v).toFixed(2) : (+v).toPrecision(2);
 const whFmt = (k, v) => WRANGE[k][1] < 1 ? (+v).toFixed(2) : Math.round(v).toLocaleString('en-US');
 function whCondHTML(c, si, ci) {
   const how = WCKM[c.k][2], at = `data-ws="${si}" data-wc="${ci}"`;
@@ -16748,8 +16781,14 @@ function whereEditorHTML(T) {
   else if (!ownC && clsW) h += `<p class="note">${tf("It uses the area of the class @1 now. Edit it here and this good gets its own area, starting from the class's.", esc(ECAT[T.g.cat].name))}</p>`;
   else if (!ownC && natW) h += `<p class="note">${"The area this good has by nature in the real world, from the warmth, the rain and the growing season. A crop short of rain still grows by a river or a lake. Edit it here and it becomes this good's own; press Reset this good to go back to the area by nature."}</p>`;
   else if (ownC && ownC.all && (clsW || natW)) h += `<p class="note">${"The area by default is off; this good grows wherever its rule yields it."}</p>`;
-  h += `<p class="note">${triv ? "Not limited yet. It grows wherever its rule yields it. Add a set of conditions below to make it grow only there." : "It grows in hexes that meet any one set and none of the sets left out; every condition in a set must be met. Inside the area it yields by its own rule, and a hex that only partly suits yields that much less."}</p>`;
+  h += `<p class="note">${triv ? "Not limited yet. It grows wherever its rule yields it. Add a set of conditions below to make it grow only there." : (w0 && w0.lim ? "It grows only in hexes that meet any one set and none of the sets left out; every condition in a set must be met. Inside the area it yields by its own rule, so a hex where that rule gives nothing has none of it; a hex that only partly suits yields that much less." : "The good grows in every hex that meets any one set and none of the sets left out; every condition in a set must be met. Towns whose land reaches those hexes gather it, and a hex that only partly suits yields that much less.")}</p>`;
   const w = (ownC && !ownC.all ? ownC : T.g ? (clsW || natW) : null) || {}, pre = w.pre && wpreById(w.pre), sets = pre ? pre.sets : w.sets || [];
+  if (!triv || sets.length) {
+    const g = T.g, auto = g && g.wrAuto, grow = !w.lim;
+    h += `<div class="erow"><label>In this area <select data-f="whlim"><option value="0"${grow ? ' selected' : ''}>It grows in every hex</option><option value="1"${grow ? '' : ' selected'}>Only a limit; yield by its own rule</option></select></label></div>`;
+    if (grow) h += `<div class="erow"><label>Yield per hex <input type="number" data-f="whrate" min="0" step="any" value="${w.rate || ''}" placeholder="${T.cat ? "Automatic" : auto ? fmtRate(auto) : "Automatic"}"></label><span class="w">${"Leave it empty for the automatic yield: what a middling town that grows this good on the map gets for each hex. Where its own rule gives more, the rule holds."}</span></div>`;
+    else if (g && ECON && !ECON.prod.some(m => (m.get(g.id) || 0) > 0)) h += `<p class="note warn">${"No town gathers this good this year: its own rule gives nothing in this area, or no town's land reaches it. Choose that it grows in every hex to make it grow there."}</p>`;
+  }
   h += `<div class="erow"><label>Use area <select data-f="whpre"><option value="">Custom</option>${ECO.wpre.map(p => `<option value="${esc(p.id)}"${w.pre === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>`;
   if (pre) h += `<div class="erow"><label>Name <input type="text" data-f="whpname" maxlength="60" value="${esc(pre.name)}"></label><button type="button" class="btn sm warn" data-a="whpdel">Delete this area</button></div>`
     + `<p class="note">${tf("Editing these conditions edits @1, used in @2 places; all of them change.", '<b>' + esc(pre.name) + '</b>', whPreUse(pre.id))}</p>`;
@@ -16833,6 +16872,8 @@ $('ecobody').addEventListener('change', e => {
   else if (f === 'whpname') { const p = wpreById(w.pre); if (p) p.name = el.value.trim().slice(0, 60) || p.name; }
   else if (f === 'whdep') { if (el.checked) w.dep = { d: 0.2, s: 1 + Math.floor(Math.random() * 9999) }; else delete w.dep; }
   else if (f === 'whdepd') { if (w.dep && num > 0) w.dep.d = clamp(num / 100, 0.01, 1); }
+  else if (f === 'whlim') { if (el.value === '1') w.lim = 1; else delete w.lim; }
+  else if (f === 'whrate') { if (num > 0) w.rate = num; else delete w.rate; }
   else return;
   whChanged();
 }, true);
@@ -16891,8 +16932,8 @@ const WN = (() => {
   const r = (k, lo, hi, f) => ({ k, lo, hi, f }), I = 1e9;
   const T = (lo, hi = 60, f = 3) => r('ts', lo, hi, f), W = (lo, hi = 40, f = 3) => r('tw', lo, hi, f), P = (lo, hi = 20000, f = 200) => r('p', lo, hi, f);
   const G = (lo, f = 10) => r('gr', lo, 100, f), Hh = (lo, hi, f) => r('h', lo, hi, f), A = (lo, hi, f) => r('ai', lo, hi, f);
-  const one = (...c) => ({ sets: [{ c }] });
-  const wet = (base, p) => ({ sets: [{ c: [...base, p] }, { c: [...base, { k: 'r' }] }, { c: [...base, { k: 'l' }] }] });   // rain, or water brought from a river or a lake
+  const one = (...c) => ({ lim: 1, sets: [{ c }] });   // a limit on the rules of the ground, which already say on what ground it grows
+  const wet = (base, p) => ({ lim: 1, sets: [{ c: [...base, p] }, { c: [...base, { k: 'r' }] }, { c: [...base, { k: 'l' }] }] });   // rain, or water brought from a river or a lake
   return {
     // grain and the fields
     wheat: wet([T(12, 26, 4), G(35)], P(300, 1300, 150)), barley: wet([T(9, 24, 4), G(25)], P(250, 1100, 150)),

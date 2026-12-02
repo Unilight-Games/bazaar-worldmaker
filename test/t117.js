@@ -17,15 +17,15 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(pick.length > 0, 'the test map grows goods', pick.join(','));
   const id = pick[0], s0 = await sum(id);
   // a river in the hex: less, and some
-  await setWhere(id, { r: 1 }); await settle();
+  await setWhere(id, { lim: 1, r: 1 }); await settle();
   const s1 = await sum(id);
   ok(s1 > 0 && s1 < s0 * 0.9, 'only by rivers: some of it, less than before', JSON.stringify({ s0: +s0.toFixed(2), s1: +s1.toFixed(2) }));
   // both conditions: no more than the river alone
-  await setWhere(id, { r: 1, m: 2 }); await settle();
+  await setWhere(id, { lim: 1, r: 1, m: 2 }); await settle();
   const s2 = await sum(id);
   ok(s2 <= s1 + 1e-6, 'a river and the mountains near: no more than the river alone', JSON.stringify({ s1: +s1.toFixed(2), s2: +s2.toFixed(2) }));
   // ground it never grows on: none of it
-  await setWhere(id, { b: 'S' }); await settle();
+  await setWhere(id, { lim: 1, b: 'S' }); await settle();
   ok((await sum(id)) < 1e-6, 'on the open sea only: none of it', '');
   // the switch off: as before
   await T(() => MME.shell.cur.rt.test.hookOff(['goodWhere', 'goodWhere0'])); await settle();
