@@ -33,10 +33,10 @@ Object.assign(ETUNE, {
 const hLife = s => { const lo = TU('lifeMin'), hi = Math.max(lo, TU('lifeMax')); return Math.round(lo + (hi - lo) * Math.pow(clamp(s, 0, 100) / 100, TU('lifeCurve'))); };
 const HLV = [
   ['ทรุดโทรม', '#a8402e', 'โรคชุกชุม คนตายเร็ว เด็กรอดน้อย'],
-  ['ย่ำแย่', '#c8803c', 'เจ็บป่วยบ่อย โรคระบาดมาเป็นระยะ'],
-  ['พอใช้', '#c8b450', 'เจ็บป่วยตามฤดู แต่คนส่วนใหญ่รอด'],
-  ['ดี', '#6aae5a', 'น้ำสะอาด อาหารพอ หมอและยาหาได้'],
-  ['ดีเยี่ยม', '#3c9c9c', 'คนแข็งแรง อายุยืน โรคระบาดแทบไม่มี'],
+  ['อ่อนแอ', '#c8803c', 'เจ็บป่วยบ่อย โรคระบาดมาเป็นระยะ'],
+  ['ไม่ดีไม่ร้าย', '#c8b450', 'เจ็บป่วยตามฤดู แต่คนส่วนใหญ่รอด'],
+  ['แข็งแรง', '#6aae5a', 'น้ำสะอาด อาหารพอ หมอและยาหาได้'],
+  ['สมบูรณ์', '#3c9c9c', 'คนแข็งแรง อายุยืน โรคระบาดแทบไม่มี'],
 ];
 const ESAN = { none: ['ไม่มีกฎ', 0, 0, 'แต่ละบ้านจัดการน้ำและขยะเอง'], basic: ['พื้นฐาน', 4, 0, 'บ่อน้ำสาธารณะ ที่ทิ้งขยะนอกเมือง และห้ามทิ้งของเสียลงน้ำดื่ม สุขภาพ +4'], strict: ['เข้มงวด', 9, 0.01, 'ท่อระบายน้ำ ตรวจตลาด และกักคนป่วยเมื่อมีโรคระบาด สุขภาพ +9 ใช้รายได้ของเมืองหนึ่งในร้อย'] };
 Object.assign(COMT, {
@@ -101,7 +101,7 @@ function healthOf(r, k) {
   const out = sa(rows); HEALTH = new Map(); HSTATE = new Map(); if (!ECON) return out;
   rows.forEach((r, k) => {
     const H = healthOf(r, k); HEALTH.set(r.c.id, H); r.health = H;
-    const w = clamp((H.score - 55) / 8, -3, 3); if (Math.abs(w) >= 0.3) { r.well = clamp(r.well + w, 0, 100); if (r.wellWhy) r.wellWhy.push([w > 0 ? 'สุขภาพดี' : 'สุขภาพย่ำแย่', Math.round(w * 10) / 10]); }
+    const w = clamp((H.score - 55) / 8, -3, 3); if (Math.abs(w) >= 0.3) { r.well = clamp(r.well + w, 0, 100); if (r.wellWhy) r.wellWhy.push([w > 0 ? 'สุขภาพแข็งแรง' : 'สุขภาพอ่อนแอ', Math.round(w * 10) / 10]); }
     if (H.law === 'strict') r.inc -= ESAN.strict[2] * Math.max(0, r.inc);
     if (r.s) { const o = HSTATE.get(r.s.id) || { s: r.s, w: 0, sum: 0 }; o.w += r.people; o.sum += H.score * r.people; HSTATE.set(r.s.id, o); }
   });

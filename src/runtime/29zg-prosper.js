@@ -9,11 +9,13 @@
 // A state's score is its communities' scores weighed by their people, placed in the same ranking of all communities.
 // The weights and the two guards are Claude's.
 const PROS = [
-  ['ยากแค้น', '#b04a3c', 'คนส่วนใหญ่อดอยาก รายได้ต่ำกว่าแทบทุกที่ในแผนที่'],
-  ['ขัดสน', '#c8853c', 'พอประทังชีวิต รายได้และความเป็นอยู่ต่ำกว่าส่วนใหญ่ของแผนที่'],
-  ['พอมีพอกิน', '#c8b450', 'อยู่กลาง ๆ ของแผนที่'],
-  ['มั่งคั่ง', '#7cae58', 'รายได้และความเป็นอยู่ดีกว่าส่วนใหญ่ของแผนที่'],
-  ['รุ่งเรือง', '#3c9c8c', 'อยู่ในกลุ่มที่มั่งคั่งและอยู่ดีที่สุดของแผนที่'],
+  // v0.35.1 (the owner, 2 Dec 2026): the level reads the whole life of a place (income, well-being, peace, food, health), so its
+  // words name how a place fares, and none of them is a word of money or of hunger alone
+  ['ตกต่ำ', '#b04a3c', 'ชีวิตในชุมชนแย่กว่าแทบทุกที่ในแผนที่ ทั้งรายได้ ความเป็นอยู่ ความสงบ อาหาร และสุขภาพ'],
+  ['อับเฉา', '#c8853c', 'ชีวิตในชุมชนด้อยกว่าส่วนใหญ่ของแผนที่ในหลายด้าน'],
+  ['กลางเกณฑ์', '#c8b450', 'อยู่กลาง ๆ ของแผนที่'],
+  ['เฟื่องฟู', '#7cae58', 'ชีวิตในชุมชนดีกว่าส่วนใหญ่ของแผนที่ในหลายด้าน'],
+  ['รุ่งโรจน์', '#3c9c8c', 'อยู่ในกลุ่มที่ชีวิตดีที่สุดของแผนที่ ทั้งรายได้ ความเป็นอยู่ ความสงบ อาหาร และสุขภาพ'],
 ];
 let PROSY = { city: new Map(), state: new Map(), sorted: [] };
 function prosApply(rows) {

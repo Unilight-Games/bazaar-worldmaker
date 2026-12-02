@@ -39,7 +39,7 @@ const two = (gA, extraA) => ({ fn: ([gA, extraA]) => { const t = MME.shell.cur.r
   // a great army for the east pushes the raiding ground back
   const gdpTxt = async () => { await p.click('#modes button[data-mode="econ"]'); await p.waitForTimeout(300); await p.click('#ecoTab button[data-t="gdp"]'); await p.waitForTimeout(1200); return T(() => document.getElementById('ecobody').innerText); };
   const g1 = await gdpTxt();
-  ok(/ความเจริญรุ่งเรือง/.test(g1) && /ยากแค้น|ขัดสน|พอมีพอกิน|มั่งคั่ง|รุ่งเรือง/.test(g1), 'the GDP tab ranks prosperity in five levels');
+  ok(/ความเจริญรุ่งเรือง/.test(g1) && /ตกต่ำ|อับเฉา|กลางเกณฑ์|เฟื่องฟู|รุ่งโรจน์/.test(g1), 'the GDP tab ranks prosperity in five levels');
   ok(/การปล้นสะดม/.test(g1), 'and lists the raiders');
   await T(() => MME.shell.cur.rt.tutorPick('town')); await p.waitForTimeout(1500);
   const card = await T(() => ['cfPros', 'cfFood'].map(id => (document.getElementById(id) || {}).innerText || '').join(' | '));

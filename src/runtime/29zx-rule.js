@@ -128,7 +128,7 @@ function leadStep(C, E, D) {
 
 // ---- in the state's card ----
 const leadPct = v => Math.round(v * 100) + '%';
-function leadSkill(v) { return v >= 0.5 ? 'ยอดเยี่ยม' : v >= 0.15 ? 'เก่ง' : v > -0.15 ? 'พอใช้' : v > -0.5 ? 'อ่อน' : 'ไร้ความสามารถ'; }
+function leadSkill(v) { return v >= 0.5 ? 'ยอดเยี่ยม' : v >= 0.15 ? 'เก่ง' : v > -0.15 ? 'พอใช้' : v > -0.5 ? 'ด้อย' : 'ไร้ความสามารถ'; }
 const LHOW = { term: 'ครบวาระ', death: 'ผู้นำคนก่อนเสียชีวิต', coup: 'ถูกโค่นอำนาจ', '': '' };
 function leadHTML(s) {
   const M = leadOf(s); if (!M) return ''; const dis = editable ? '' : ' disabled', L = s.lead || {}, cur = L.m || '', P = M.p, R = ruler(s), D = dynC(), hist = D && D.rh && D.rh[s.id] || [];

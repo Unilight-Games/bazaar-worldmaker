@@ -305,12 +305,29 @@ if (tierNum) {
   tierNum.addEventListener('blur', () => { if (tierNum.classList.contains('bad')) { tierSel.dataset.sig = ''; tierSync(); } });
   tierNum.addEventListener('focus', () => tierNum.select());
 }
+// v0.35.1 (the owner, 2 Dec 2026: the trade lines of his saved map had gone): the people per head of the model is a number the
+// owner can write. Needs follow the heads and the fields follow the people, so a head made far too large (his map went from about
+// 23,000 to a million) leaves every town with many times the food it eats, and nothing is bought or sold. When the map as a whole
+// grows three times or more the food it eats, say so where the level is set and on the network's card, with the head that
+// would bring the food back near what is eaten, and a button that sets it.
+function ecoGlut() {
+  const E = ECON; if (!E || !E.MK) return null; let fS = 0, fB = 0;
+  E.cities.forEach((c, k) => { for (const cat of ['grain', 'protein']) { const m = E.MK[k] && E.MK[k][cat]; if (m) { fS += Math.max(0, m[0] - m[3] + m[2]); fB += m[1]; } } });
+  if (!(fB > 0)) return null; const r = fS / fB; if (r < 3) return null;
+  // fewer heads also mean fewer hands in the fields, so the food falls by about the 0.55th power of the head: aim a little above
+  // what is eaten, and the head comes out near the 1.8th power of the surplus
+  const sug = Math.max(100, Math.round(ECO.unit / Math.pow(r / 1.2, 1.8) / 100) * 100); return { r, sug };
+}
+const glutHTML = (btn) => { const g = ecoGlut(); if (!g) return ''; return `<div class="tr w glutwarn"><em>${esc(tf('อาหารทั้งแผนที่มีมากกว่าที่คนกินราว @1 เท่า ทุกชุมชนมีพอจึงแทบไม่มีการค้า มักเกิดจากประชากรหนึ่งหน่วยของแบบจำลองมากเกินไป ตอนนี้หนึ่งหน่วยคือ @2 คน ค่าที่ทำให้อาหารใกล้กับที่กินราว @3 คน', g.r.toFixed(1), ecoNumF(ECO.unit), ecoNumF(g.sug)))}</em>${btn && editable ? ` <button type="button" class="btn" data-glutfix="${g.sug}">${esc(tf('ใช้ @1 คนต่อหน่วย', ecoNumF(g.sug)))}</button>` : ''}</div>`; };
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-glutfix]'); if (!b || !editable) return; const v = +b.dataset.glutfix; if (!(v >= 100)) return;
+  ECO.unit = v; ECO.tier = ''; ECO.total = 0; ECO.cpp = clamp(ECO.central.per / ECO.unit, 1e-6, 1e9); ecoChanged(true); ecoRender(); });
 // the head of the GDP tab: the level, what follows from it, and what the land says
 function landHeadHTML() {
   landCompute(); const L = LAND, own = ECO.tier === 'own';
   const tn = Math.round(tierNow());
   let h = `<div class="erow"><label>ประชากรรวมในแผนที่ <select data-f="tier"${editable ? '' : ' disabled'}>${tierOpts(ECO.tier)}</select></label>${tierOk(ECO.tier) ? '' : `<label>จำนวน <input type="text" inputmode="numeric" data-f="total" value="${tn > 0 ? tn.toLocaleString('en-US') : ''}" style="width:10em" title="เขียนได้เช่น 250,000,000 หรือ 250 ล้าน หรือ 2.5 พันล้าน"${editable ? '' : ' disabled'}> คน</label>`}</div>`;
   if (!tierOk(ECO.tier)) h += `<p class="note">${own ? 'จำนวนนี้คุณเขียนเอง' : 'จำนวนนี้นับจากจำนวนคนต่อหน่วยที่ตั้งไว้'} เขียนใหม่ได้เป็นตัวเลขเต็มหรือย่อ เช่น 250,000,000 หรือ 250 ล้าน หรือ 2.5 พันล้าน</p>`;
+  h += glutHTML(true);
   if (!L) return h;
   const dens = L.km2 > 0 ? L.total / L.km2 : 0, used = L.tot.farm + L.tot.cleared + L.tot.was + L.tot.terrace + L.tot.garden, sw = t => `<i class="lsw" style="background:${LAND_SW[t]}"></i>`;
   h += `<p class="note">ทั้งแผนที่มี <b>${ecoNumF(L.total)}</b> คน หนาแน่น ${dens >= 10 ? Math.round(dens).toLocaleString('en-US') : dens.toFixed(2)} คนต่อตารางกิโลเมตรของแผ่นดิน หนึ่งหน่วยประชากรคือ ${ecoNumF(ECO.unit)} คน คนหนึ่งคนใช้ไร่นา ${L.crop} เฮกตาร์ หนึ่งช่องเลี้ยงคนได้ราว ${ecoNumF(L.haHex * LAND_TILL / L.crop)} คนเมื่อไถเต็มที่</p>`;

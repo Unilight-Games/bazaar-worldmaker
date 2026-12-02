@@ -104,6 +104,7 @@ function tradeAllHTML() {
   const cnt = t => ok.filter(L => L.tier === t).length, hubs = E.cities.filter(c => c.hub);
   let h = `<h3>เครือข่าย</h3><div class="tr">เส้นการค้า ${ok.length} เส้น เส้นสายใหญ่ ${cnt('trunk')} เส้นหลัก ${cnt('main')} เส้นสาขา ${cnt('branch')} ทางท้องถิ่น ${cnt('local')}${cnt('stop') ? ` ทางแวะ ${cnt('stop')}` : ''}${editable ? (cnt('lore') ? ` เส้นประจำ ${cnt('lore')}` : '') + ` เส้นที่วางเพิ่ม ${cnt('user')}` : cnt('lore') + cnt('user') ? ` เส้นประจำ ${cnt('lore') + cnt('user')}` : ''}</div>`;
   const shared = (E.bundles || []).filter(ch => ch.ls.length > 1).length;
+  if (typeof glutHTML === 'function') h += glutHTML(true);   // v0.35.1: a world that wants for nothing trades nothing (29e)
   if (shared) h += `<div class="tr w">ช่วงที่หลายเส้นวิ่งร่วมกัน ${shared} ช่วง วาดเป็นเส้นเดียวที่หนาตามของรวม</div>`;
   h += `<div class="tr"><b>ศูนย์กระจายสินค้า ${hubs.length} แห่ง</b></div>`;
   const nk = E.cities.map(() => 0); for (const c of E.cities) if (c.home >= 0) nk[c.home]++;

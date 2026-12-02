@@ -26,7 +26,7 @@ const KWORK = {
   build: ['ก่อสร้างและต่อเรือ', ['build', 'ships']], learn: ['ความรู้และการแพทย์', ['books', 'paper', 'medicine']],
 };
 const KWCAT = {}; for (const [k, [, cats]] of Object.entries(KWORK)) for (const c of cats) KWCAT[c] = k;
-const KLV = [[-1, 'อ่อน', 0.8], [0, 'ปกติ', 1], [1, 'ถนัด', 1.25], [2, 'ถนัดมาก', 1.5]];
+const KLV = [[-1, 'อ่อน', 0.8], [0, 'ปกติ', 1], [1, 'ถนัด', 1.25], [2, 'เชี่ยวชาญ', 1.5]];
 const KREL = [[1, 'มิตร'], [0, 'เฉย ๆ'], [-1, 'ศัตรู']];
 // the numbers a people carries, their range and their plain name
 const KNUM = { life: [0.2, 100, 1, 'อายุขัย'], size: [0.2, 4, 1, 'ขนาดตัว'], birth: [0.2, 3, 1, 'อัตราเกิด (เท่า)'], res: [-2, 2, 0, 'ต้านทานโรค'],
