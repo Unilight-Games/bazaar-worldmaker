@@ -431,7 +431,7 @@ function ecoGoodsHTML() {
   }
   for (const c of ERAW) {
     const list = EGOODS.filter(x => x.cat === c); if (!list.length) continue;
-    h += efold('g:' + c, `<i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}`, list.length + ' ชนิด', `<div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>`, true, 'sm');
+    h += efold('g:' + c, `<i class="sdot" style="background:${ECAT[c].col}"></i>${esc(ECAT[c].name)}`, list.length + ' ชนิด', `<div class="elist">` + list.map(x => `<button type="button" class="egood${x.id === ecoSel ? ' on' : ''}${x.off ? ' off' : ''}" data-a="gsel" data-g="${esc(x.id)}">${esc(x.name)}<span>${x.off ? 'ปิด' : Math.round(x.pct * 100) + '%'}</span></button>`).join('') + `</div>` + (typeof whereCatBtn === 'function' ? whereCatBtn(c) : ''), true, 'sm');
   }
   return h;
 }

@@ -54,7 +54,7 @@ function raidCompute() {
     const c = cs[k], h = c.h != null ? c.h : hexAt(c.x, c.y); if (h < 0) continue; const s = c.sto || null, R = s ? ARMY.st.get(s.id) : null;
     const garrison = R ? R.pow * (R.seats.includes(c.id) ? (R.seats[0] === c.id ? 0.4 : 0.6 / Math.max(1, R.seats.length - 1)) : 0.08 / Math.max(1, cs.length / Math.max(1, ECO.states.length))) : 0;
     const tr = comTr(c.id), works = typeof edgeDefOf === 'function' && ECO.edges.size ? edgeDefOf(c).def : 0;
-    const D = (garrison + ref * (0.04 * Math.sqrt(Math.max(0.1, c.pop)) + (c.kind === 'fort' ? 0.3 : 0) + (tr.includes('fort') ? 0.25 : 0) + (tr.includes('wall') ? 0.2 : 0) + 0.05 * works)) * TU('raidSafe');
+    const D = (garrison + ref * (0.04 * Math.sqrt(Math.max(0.1, c.pop)) + (c.kind === 'fort' ? 0.3 : 0) + (tr.includes('fort') ? 0.25 : 0) + (tr.includes('wall') ? 0.2 : 0) + (tr.includes('island') && HOOK.on('waterTown') ? 0.3 : 0) + 0.05 * works)) * TU('raidSafe');
     const rad = clamp(1 + 2 * Math.log2(1 + D / Math.max(1e-9, ref)), 0, 8), ring = brush(h, Math.ceil(rad) + 1);
     for (const i of ring) { const d = Math.hypot(CX[i] - CX[h], CY[i] - CY[h]) / DY; if (d > rad) continue; const v = D * (1 - d / (rad + 1)); if (v > safe[i]) safe[i] = v; }
   }

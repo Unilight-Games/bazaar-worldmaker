@@ -448,13 +448,14 @@ function eHinterland(cities, far) {
   return { own, dist };
 }
 const FOREST = new Set(['f', 'o', 'k', 'a', 'j', 'w']);
-function eStats(cities, own, wfn) {
+function eStats(cities, own, wfn, list, sw) {   // v0.37.0: list and sw count only the hexes of an area, each by how well it suits (29zzl)
   const Hs = cities.map(c => ({ gx: {}, b: {}, ba: {}, bz: {}, rz: {}, hz: {}, hzAll: 0, lake: 0, sea: 0, arch: 0, riv: 0, foot: 0, footH: 0, footNQ: 0, edge: 0, edgeQ: 0, forestM: 0, peak: 0,
     pt: { ruin: 0, harbour: 0, pillar: 0, oasis: 0 }, south: 0, n: 0, hexes: 0, zone: c.zone }));
   const wOf = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const k = own[i]; if (k < 0) continue;
-    const H = Hs[k], w = wfn(i, k), b = eff(i), z = ZO[i];
+  const M = list ? list.length : N;
+  for (let q = 0; q < M; q++) {
+    const i = list ? list[q] : q, k = own[i]; if (k < 0) continue;
+    const H = Hs[k], w = wfn(i, k) * (sw ? sw[i] : 1), b = eff(i), z = ZO[i];
     wOf[i] = w; H.hexes++;
     if (RULEIX[b]) ecoRuleHex(H, i, b, w);
     if (b === 'L') { H.lake += w; continue; }

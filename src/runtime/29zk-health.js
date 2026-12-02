@@ -80,6 +80,7 @@ function healthOf(r, k) {
   const b = typeof belCity === 'function' ? belCity(c.id) : null; for (const t of [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])]) if (HBEL[t]) add((RELT[t] || CULT[t]).name, HBEL[t]);
   // law
   const st = r.s, law = st && ESAN[st.san] ? st.san : 'none'; if (law !== 'none') add('กฎสุขอนามัยของรัฐ (' + ESAN[law][0] + ')', ESAN[law][1]);
+  if (typeof waterHealth === 'function') waterHealth(c, tr, law, warm, water, add);   // v0.39.0: canals and islands (29zzm)
   if (st && HOOK.on('eraMed')) add(tf('การแพทย์ของ@1', eraOf(st).n), eraOf(st).med);   // v0.33.0 (29zzi)
   if (r.raid) add('อยู่ในเขตปล้น', -4);
   // raw food, and the cold without greens

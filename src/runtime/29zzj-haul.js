@@ -55,7 +55,7 @@ function linkDirCost(L, cities, dir) {
   let m = { l: 1, w: 1, r: 1, q: 1 };
   if (HOOK.on('eraHaul')) { const a = eraModes(eraC(cities[L.ia])), b = eraModes(eraC(cities[L.ib])); m = { l: (a.l + b.l) / 2, w: (a.w + b.w) / 2, r: (a.r + b.r) / 2, q: (a.q + b.q) / 2 }; }
   const A = cities[L.ia], B = cities[L.ib], pw = HOOK.on('lawWork') ? ((A && A.lx ? A.lx.haul : 1) + (B && B.lx ? B.lx.haul : 1)) / 2 : 1;   // v0.34.0: convicts mend the roads, so the way by land costs less (29zzk)
-  const s = c.w * m.w + c.r * m.r + c.l * m.l * pw + c.q * m.q; if (!(s > 0)) return L.cost;
+  const s = (c.w * m.w + c.r * m.r + c.l * m.l * pw + c.q * m.q) * (typeof waterHaul === 'function' ? waterHaul(A, B) : 1); if (!(s > 0)) return L.cost;   // v0.39.0: a town of canals (29zzm)
   return s * (HOOK.on('capacity') ? linkCong(L, cities) : 1) * linkShare(L, cities, dir);
 }
 // before the year: the ships each port had last year; after it: each line's load

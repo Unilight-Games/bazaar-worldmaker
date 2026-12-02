@@ -140,7 +140,7 @@ function wildDens(id) {
 // is past one; a wall or a fort keeps half of it out. The wiring check of 29 Nov 2026 found the old measure moved nothing.
 function wildRisk(c) {
   let v = 0, top = null, tv = 0; for (const [s, a] of Object.entries(c.wild || {})) { const kd = WK[s]; if (!kd || !(kd.danger >= 2)) continue; const x = a * (kd.danger - 1); v += x; if (x > tv) { tv = x; top = kd.name; } }
-  const tr = typeof comTr === 'function' ? comTr(c.id) : [], walled = tr.includes('wall') || tr.includes('fort') || c.kind === 'fort' || (typeof growHas === 'function' && growHas(c.id, 'wall'));
+  const tr = typeof comTr === 'function' ? comTr(c.id) : [], walled = tr.includes('wall') || tr.includes('fort') || (tr.includes('island') && HOOK.on('waterTown')) || c.kind === 'fort' || (typeof growHas === 'function' && growHas(c.id, 'wall'));
   return { v: v * (walled ? 0.5 : 1) / 4, top, walled };
 }
 Object.assign(ETUNE, { wildDanger: [0.15, 0, 2, 0.01, 'แรงของสัตว์ร้ายต่อความเป็นอยู่ ความปลอดภัย และการตายของชุมชน (0.15 คือปกติ)', 'สัตว์ป่า'] });

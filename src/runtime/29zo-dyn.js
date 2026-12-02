@@ -215,6 +215,7 @@ function dynYear(rows) {
     if (pol) sadd('งบกลาโหมและบริหารของรัฐ', pol); if (z) sadd(z.name, { war: -20, unrest: -10, bandit: -15 }[z.kind] || -5);
     for (const [t, v] of [['bloodfeud', -15], ['headhunt', -6], ['berserk', -4], ['grimlaw', 12], ['clan', 3], ['highland', 2]]) if (has(t)) sadd((CULT[t] || RELT[t]).name, v);
     if (ctr.includes('wall')) sadd('กำแพงเมือง', 4);
+    if (ctr.includes('island') && HOOK.on('waterTown')) sadd('ล้อมรอบด้วยน้ำ', 6);   // v0.39.0 (29zzm)
     sf = clamp(sf, 0, 100);
     // reading (8)
     const kn = s && D && D.kn ? D.kn[s.id] || 0 : 0, gtr = s && typeof govTraits === 'function' ? govTraits(s) : [];
@@ -227,7 +228,7 @@ function dynYear(rows) {
     if (ec.lx && ec.lx.Q > 0.002) ladd('ผู้ใหญ่ที่ไม่ได้เรียนตอนเด็ก', -TU('labLit') * ec.lx.Q * Math.max(0, lit - 3));   // v0.34.0: children kept from school (29zzk)
     lit = clamp(lit, 0, 100);
     // plague (4): this year's chance
-    const law = H && H.law || 'none', pr = clamp([0.004, 0.015, 0.04][H ? H.plague : 1] * (1 + 0.25 * Math.max(0, Math.log2(Math.max(1, ec.people) / 5000))) * (law === 'strict' ? 0.5 : law === 'basic' ? 0.8 : 1) * (has('flagellant') ? 1.3 : 1) * (has('keepdead') ? 1.3 : 1) * (1 + 0.5 * Math.min(1, (ec.through || 0) / top)) * TU('dynPlague'), 0, 0.5);
+    const law = H && H.law || 'none', pr = clamp([0.004, 0.015, 0.04][H ? H.plague : 1] * (1 + 0.25 * Math.max(0, Math.log2(Math.max(1, ec.people) / 5000))) * (law === 'strict' ? 0.5 : law === 'basic' ? 0.8 : 1) * (has('flagellant') ? 1.3 : 1) * (has('keepdead') ? 1.3 : 1) * (typeof waterPlague === 'function' ? waterPlague(ctr, law) : 1) * (1 + 0.5 * Math.min(1, (ec.through || 0) / top)) * TU('dynPlague'), 0, 0.5);
     // how good a place it is to move to (2)
     const pros = typeof PROSY !== 'undefined' && PROSY.city.get(id), att = 0.35 * (pros ? pros.score : 50) + 0.2 * sf + 0.2 * (100 - u) + 25 * Math.min(1, fr) - (pl ? 30 : 0) - 40 * fam - 15 * Math.max(0, pm - 1);
     const fl = taxFar !== null && dynFarM.get(id);
