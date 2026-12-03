@@ -40,7 +40,12 @@ function raidCompute() {
   // the raiders' pressure, from each raider's own edge
   const press = new Float32Array(N), who = new Int16Array(N).fill(-1), stat = new Map();
   for (const s of ECO.states) {
-    const will = raidWill(s), R = ARMY.st.get(s.id), pow = R ? R.pow : s.sys === 'anar' ? ref * 0.5 : 0, str = will * pow; if (!(str > 0)) continue;
+    const R = ARMY.st.get(s.id);
+    // v0.46.1: the herders of a tribal state or a khanate (or a state the owner set to raid for a living) ride out on their own
+    // horses with their own bows: past the men the treasury pays, the rest of what its people can field raid at half strength.
+    // Since the armies were bought with money (v0.32.0) a poor khanate fielded a few hundred and raided no one (t78)
+    const levy = R && HOOK.on('levyRaid') && (raidWill(s) >= 1 || s.raid === 'high') && R.men > 0 ? 0.5 * R.pow / R.men * Math.max(0, R.want - R.men) : 0;
+    const will = raidWill(s), R2 = R, pow = R2 ? R2.pow + levy : s.sys === 'anar' ? ref * 0.5 : 0, str = will * pow; if (!(str > 0)) continue;
     const reach = clamp(3 * Math.log2(1 + 2 * str / Math.max(1e-9, ref)) * TU('raidReach'), 0, 14); if (reach < 1.5) continue;   // a state that hardly raids reaches under a hex and a half: no raiding ground
     const dist = new Float32Array(N).fill(Infinity), H = raidHeap();
     for (let i = 0; i < N; i++) { if (ECO.cells[i] !== s.id || isW(eff(i))) continue; for (let k = 0; k < 6; k++) { const v = NB[i * 6 + k]; if (v < 0 || isW(eff(v))) continue; const z = ECO.cells[v], o = z && z !== '.' ? ECO.states[stix.get(z)] : null; if (z === s.id || friend(s, o)) continue; const t = 1 + edgeSlow(i, k); if (t < dist[v]) { dist[v] = t; H.push(t, v); } } }

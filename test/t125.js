@@ -17,6 +17,26 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(/เก็บรักษาได้/.test(card), 'the card shows what the town can keep and what spoiled', card.match(/เก็บรักษาได้[^<]*<\/b>[^<]*/) ? card.match(/เก็บรักษาได้[^<]*<\/b>[^<]*/)[0] : card.slice(-200));
   const D = await T(ids => ids.map(id => MME.shell.cur.rt.test.diet(id)), ids);
   ok(D.every(d => d.winter != null), 'the diet knows the cold season', JSON.stringify(D.slice(0, 5).map(d => +d.winter.toFixed(2))));
+  // v0.46.1: traders weigh the spoilage; a far fresh trade is worth less than a near one
+  const pairs = await T(() => { const t = MME.shell.cur.rt.test, C = t.cities(); const fishy = C.filter(c => t.freshRisk(c.id, C[0].id, 'protein') > 0); if (!fishy.length) return null; const a = fishy[0]; const near = C.filter(c => c.id !== a.id).map(c => [c.id, t.freshRisk(a.id, c.id, 'protein')]).sort((x, y) => x[1] - y[1]); return { a: a.id, near: near[0], far: near[near.length - 1] }; });
+  ok(pairs && pairs.far[1] > pairs.near[1], 'a trader expects more of a fresh load to spoil the farther it goes', JSON.stringify(pairs));
+  const all1 = await T(() => MME.shell.cur.rt.test.freshAll().reduce((a, f) => a + f.spoil, 0));
+  await T(() => MME.shell.cur.rt.test.hookOff(['freshTrade'])); await settle();
+  const all0 = await T(() => MME.shell.cur.rt.test.freshAll().reduce((a, f) => a + f.spoil, 0));
+  ok(all1 <= all0 + 1e-6, 'weighing it, less is lost on the roads', JSON.stringify({ weighed: +all1.toFixed(4), not: +all0.toFixed(4) }));
+  await T(() => MME.shell.cur.rt.test.hookOff([])); await settle();
+  // the owner's freshness
+  const fish = await T(() => MME.shell.cur.rt.test.freshOfId('seafish'));
+  ok(fish && fish[0] === 'fish', 'sea fish is fresh fish by default', JSON.stringify(fish));
+  const d0 = await T(() => MME.shell.cur.rt.test.eco()), d1 = JSON.parse(JSON.stringify(d0)); d1.gfresh = { seafish: 'none', wheat: 'veg' };
+  await T(d => MME.shell.cur.rt.test.ecoSet(d), d1); await settle();
+  const f2 = await T(() => [MME.shell.cur.rt.test.freshOfId('seafish'), MME.shell.cur.rt.test.freshOfId('wheat')]);
+  ok(f2[0] === null && f2[1] && f2[1][0] === 'veg', 'the owner makes sea fish keep and wheat spoil like greens', JSON.stringify(f2));
+  const gcard = await T(() => MME.shell.cur.rt.test.goodCardHTML('wheat'));
+  ok(/ความสด/.test(gcard) && /ตั้งเอง/.test(gcard), 'the good\'s card has the choice', gcard.slice(0, 120));
+  const sv = await T(() => MME.shell.cur.rt.test.eco());
+  ok(sv.gfresh && sv.gfresh.seafish === 'none', 'saved with the map');
+  await T(d => MME.shell.cur.rt.test.ecoSet(d), d0); await settle();
   await T(() => MME.shell.cur.rt.test.hookOff(['fresh'])); await settle();
   const F0 = await T(() => MME.shell.cur.rt.test.freshAll());
   ok(F0.length === 0, 'the switch off: nothing spoils');

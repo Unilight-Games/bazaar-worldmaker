@@ -43,7 +43,16 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const pop = () => T(() => MME.shell.cur.rt.test.cities().reduce((a, c) => a + c.pop, 0));
   const h0 = await hmean(), p0 = await pop();
   const tick = id => T(id => { const el = document.querySelector(`#ecobody details[data-bid="c1"] input[data-bt="${id}"]`); el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }, id);
-  await tick('cleanly'); await settle(); const h1 = await hmean(); ok(h1 > h0 + 2, 'love of cleanliness lifts health', [h0.toFixed(1), h1.toFixed(1)]);
+  // v0.46.1: the mark lifts the health of the culture's own towns by 3 (the map's mean moves by 3 times their share, about 1.9
+  // on Gresland, which the old check of +2 over the whole map missed); measured on the towns that carry it
+  const hby = () => T(() => Object.fromEntries(MME.shell.cur.rt.test.health().c.map(c => [c.id, c.s])));
+  const b0 = await hby();
+  await tick('cleanly'); await settle(); const h1 = await hmean(), b1 = await hby();
+  // the mark is +3 in each of its towns; they also want a fifth more soap, and where soap is short the soap part falls, so
+  // the town's health rises by less than 3 (measured on Gresland: 1.7)
+  const marked = await T(() => MME.shell.cur.rt.test.health().c.filter(c => c.parts.some(p => p[0] === 'รักความสะอาด' && p[1] === 3)).map(c => c.id));
+  const lift = marked.length ? marked.reduce((a, id) => a + (b1[id] - b0[id]), 0) / marked.length : 0;
+  ok(marked.length > 0 && lift >= 1.2 && h1 > h0, 'love of cleanliness lifts health in its towns (+3, less what the soap it now wants costs where soap is short)', JSON.stringify({ towns: marked.length, lift: +lift.toFixed(2), mapMean: [h0.toFixed(1), h1.toFixed(1)] }));
   await T(() => { document.querySelector('#ecobody details[data-bid="c1"]').open = true; }); await tick('bigfamily'); await settle(); const p1 = await pop(); ok(p1 > p0 * 1.04, 'large families mean more people', [Math.round(p0), Math.round(p1)]);
   ok(!errs.length, 'no page errors', JSON.stringify(errs.slice(0, 3)));
   await browser.close(); console.log(fails ? fails + ' FAILED' : 'ALL OK');

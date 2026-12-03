@@ -38,7 +38,11 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const cities = await T(() => MME.shell.cur.rt.test.cityAll().filter(c => c.st === 'A'));
   const scr = async c => T(([x, y]) => MME.shell.cur.rt.test.mapXY(x, y), [c.x, c.y]);
   // two communities of the west, far enough apart, with land between them
-  cities.sort((a, b) => a.x - b.x); const ca = cities[Math.floor(cities.length * 0.3)], cb = cities.find(c => Math.hypot(c.x - ca.x, c.y - ca.y) > 120 && Math.hypot(c.x - ca.x, c.y - ca.y) < 400) || cities[cities.length - 1];
+  // v0.46.1: both must lie on the map itself, not under a card that floats over it (the second one used to fall under the
+  // side card, so the drag from it never reached the map: the old failure of this test)
+  const onMap = async c => { const [x, y] = await T(([x, y]) => MME.shell.cur.rt.test.mapXY(x, y), [c.x, c.y]); return T(([x, y]) => { const e = document.elementFromPoint(x, y); const ok1 = e && e.tagName === 'CANVAS'; const e2 = document.elementFromPoint(x - 50, y), e3 = document.elementFromPoint(x + 70, y), e4 = document.elementFromPoint(x, y - 80), e5 = document.elementFromPoint(x, y + 60); return !!ok1 && [e2, e3, e4, e5].every(q => q && q.tagName === 'CANVAS'); }, [x, y]); };
+  cities.sort((a, b) => a.x - b.x); let ca = null; for (const c of cities.slice(Math.floor(cities.length * 0.3)).concat(cities)) if (await onMap(c)) { ca = c; break; }
+  let cb = null; for (const c of cities) { const d = Math.hypot(c.x - ca.x, c.y - ca.y); if (c !== ca && d > 120 && d < 400 && await onMap(c)) { cb = c; break; } } cb = cb || cities.find(c => c !== ca);
   const sdrag = async (from, dx, dy, right) => { const [x, y] = await scr(from); await p.mouse.move(x, y); await p.mouse.down({ button: right ? 'right' : 'left' }); for (let k = 1; k <= 20; k++) { await p.mouse.move(x + dx * k / 20, y + dy * k / 20); await p.waitForTimeout(10); } await p.mouse.up({ button: right ? 'right' : 'left' }); await p.waitForTimeout(500); };
   await T(() => document.querySelector('#admPT button[data-pt="0"]').click()); await T(() => document.querySelector('#admPM button[data-pm="paint"]').click()); await p.waitForTimeout(200);
   await T(() => document.querySelector('#admBn button[data-bn="2"]').click()); await p.waitForTimeout(100);
@@ -94,7 +98,8 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await T(() => { document.querySelector('#ecoPaintSeg button[data-p=""]').click(); }); await p.waitForTimeout(200);
   // ---- 3. map modes on the map ----
   ok(await T(() => document.querySelectorAll('#mapModes button[data-mm]').length === 0 && !!document.querySelector('#mapModes .mmbtn')), 'the map modes sit on the map as one small button'); await T(() => document.querySelector('#mapModes .mmbtn').click()); await p.waitForTimeout(200);
-  ok(await T(() => document.querySelectorAll('#mapModes .mmpop button[data-mm]:not([data-mm^="x:"])').length === 8), 'pressed, it lists the eight map modes and the figures'); await T(() => document.querySelector('#mapModes .mmbtn').click());
+  // v0.46.1: the eight of v0.23 and those added since (the peoples v0.26.0, the movement of people v0.29.0)
+  ok(await T(() => ['', 'st', 'a0', 'a1', 'a2', 'cul', 'rel', 'kin', 'move'].every(m => document.querySelector(`#mapModes .mmpop button[data-mm="${m}"]`))), 'pressed, it lists the map modes and the figures'); await T(() => document.querySelector('#mapModes .mmbtn').click());
   await p.click('#modes button[data-mode="view"]'); await p.waitForTimeout(400);
   const fill0 = (await mm()).fill, und0 = (await st()).undo;
   await p.click('#mapModes [data-mmopen]'); await p.click('#mapModes [data-mm="a1"]'); await p.waitForTimeout(400);
