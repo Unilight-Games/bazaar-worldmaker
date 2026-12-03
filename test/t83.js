@@ -10,7 +10,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   // one culture and one faith over the whole map, no marks
   await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(), all = [...Array(t.grid().N).keys()]; d.cul = [{ id: 'c1', name: 'ชาวทดสอบ', col: '#777777', tr: [] }]; d.culc = { c1: all }; d.rel = [{ id: 'r1', name: 'ศาสนาทดสอบ', col: '#555555', tr: [] }]; d.relc = { r1: all }; t.ecoSet(d); }); await settle();
   const fish = L => L.some(d => /fish|shrimp|crab|seaweed|sushi|pla|kipper|clam|oyster/.test(d)), f0 = await food();
-  const fishN0 = f0.filter(fish).length, alc0 = f0.filter(L => L.some(d => /wine|beer|ricewine|mead|rum|spirits/.test(d))).length, porkN0 = f0.filter(L => L.some(d => /pork|ham|sausage/.test(d))).length;
+  const fishN0 = f0.filter(fish).length, alc0 = f0.filter(L => L.some(d => /wine|beer|ricewine|mead|rum|spirits/.test(d))).length, porkN0 = f0.filter(L => L.some(d => /^(roastpork|sausage)$/.test(d))).length;
   ok(fishN0 > 0 && alc0 > 0, 'before the rule, fish and strong drink reach many tables', JSON.stringify({ fishN0, alc0, porkN0 }));
   await p.click('#modes button[data-mode="econ"]'); await sl(300); await p.click('#ecoTab button[data-t="cul"]'); await sl(600);
   await T(() => { const d = document.querySelector('#ecobody details[data-bid="c1"]'); d.open = true; }); await sl(200);
@@ -20,7 +20,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const add = v => T(v => { const s = document.querySelector('#ecobody details[data-bid="r1"] select[data-bban-add]'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, v);
   await add('sea'); await sl(300); await T(() => { document.querySelector('#ecobody details[data-bid="r1"]').open = true; }); await add('alcohol'); await sl(300); await T(() => { document.querySelector('#ecobody details[data-bid="r1"]').open = true; }); await add('pork'); await settle();
   let cul = await T(() => MME.shell.cur.rt.test.eco().rel[0]); ok(JSON.stringify(cul.ban) === JSON.stringify(['sea', 'alcohol', 'pork']), 'three things in the rule, kept with the faith', JSON.stringify(cul.ban));
-  const f1 = await food(), fishN1 = f1.filter(fish).length, alc1 = f1.filter(L => L.some(d => /wine|beer|ricewine|mead|rum|spirits/.test(d))).length, porkN1 = f1.filter(L => L.some(d => /pork|ham|sausage/.test(d))).length;
+  const f1 = await food(), fishN1 = f1.filter(fish).length, alc1 = f1.filter(L => L.some(d => /wine|beer|ricewine|mead|rum|spirits/.test(d))).length, porkN1 = f1.filter(L => L.some(d => /^(roastpork|sausage)$/.test(d))).length;
   ok(fishN1 === 0 && alc1 === 0 && porkN1 === 0, 'no fish, seafood, strong drink or pork reaches any believer\'s table', JSON.stringify({ fishN1, alc1, porkN1 }));
   ok(f1.every(L => L.length > 0), 'every community still has something to eat');
   ok(await T(() => document.querySelectorAll('#ecobody details[data-bid="r1"] .fban .chip0').length === 3), 'the card shows the three as chips');

@@ -78,6 +78,15 @@ function fuelState(c, k) {
 // ECO.kinw: for each people, the hexes it lives on out on the land; its race card sets how thick (d 1-3) and how dangerous (0-5)
 ECO.kinw = {};
 const KWILD_D = [['', ''], ['เบาบาง', [3, 15]], ['พอมี', [10, 40]], ['หนาแน่นสำหรับป่า', [30, 100]]];
+// v0.41.0 (the owner, 3 Dec 2026, asking whether the wild peoples were too few): a hex's people were a fixed count whatever
+// the hex's size, 3 to 100, so a 34 km hex of a thousand square kilometres held as many as a 5 km one. Now each thickness is
+// people per hundred square kilometres, after the counts of hunter-gatherers of our world (Binford 2001: the thinnest about
+// one, the threshold of packing about 1.6 to 9, fishers about 49 and plant-gatherers some 80 at their thickest): thin 1 to 3,
+// some 3 to 10, thick for the wild 10 to 50; times the hex's area. The switch is 'wildArea'.
+const KWILD_KM2 = [null, [1, 3], [3, 10], [10, 50]];
+const kwildHexKm2 = () => 0.866 * dynKm() * dynKm();
+const kwildRange = d => HOOK.on('wildArea') ? KWILD_KM2[d].map(v => v * kwildHexKm2() / 100) : KWILD_D[d][1];
+const kwildLabel = d => HOOK.on('wildArea') ? `${KWILD_D[d][0]} (${KWILD_KM2[d][0]}-${KWILD_KM2[d][1]} คนต่อ 100 ตร.กม. ราว ${socN(Math.max(1, kwildRange(d)[0]))}-${socN(Math.max(1, kwildRange(d)[1]))} คนต่อช่อง)` : `${KWILD_D[d][0]} (${KWILD_D[d][1][0]}-${KWILD_D[d][1][1]} คนต่อช่อง)`;
 const KWILD_DANGER = [[0, 'สงบ ไม่ยุ่งกับใคร'], [1, 'ระแวงคนแปลกหน้า'], [2, 'ปล้นบ้างเป็นครั้งคราว'], [3, 'ปล้นบ่อย'], [4, 'ดุร้าย'], [5, 'อันตรายมาก']];
 const kwildOf = o => ({ d: clamp(Math.round(+(o.wild && o.wild.d) || 1), 1, 3), danger: clamp(Math.round(+(o.wild && o.wild.danger) || 0), 0, 5) });
 { const kc = kinClean; kinClean = function (o, i, ids) { const b = kc(o, i, ids); b.cope = (Array.isArray(o.cope) ? o.cope : []).filter((k, j, a) => KCOPE[k] && a.indexOf(k) === j).slice(0, 5); if (!b.cope.length) b.cope = ['hearth']; b.wild = kwildOf(o); return b; }; }
@@ -90,7 +99,7 @@ const KINW = { pick: null, stamp: 0, pop: null, popKey: '' };
 const kinHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 // how many live on one hex: by lot in the range of its thickness, more where the land suits the people
 function wildPopAt(o, i) {
-  const r = KWILD_D[kwildOf(o).d][1], u = ((Math.imul(i + 1, 2654435761) ^ kinHash(o.id)) >>> 0) % 1000 / 1000, f = clamp(1 + 0.25 * kinFit(o, i).f, 0.3, 1.3);
+  const r = kwildRange(kwildOf(o).d), u = ((Math.imul(i + 1, 2654435761) ^ kinHash(o.id)) >>> 0) % 1000 / 1000, f = clamp(1 + 0.25 * kinFit(o, i).f, 0.3, 1.3);
   return Math.max(1, Math.round((r[0] + u * (r[1] - r[0])) * f));
 }
 // every people's wild hexes with the people on each (counted again when the map or the peoples change)
@@ -102,7 +111,7 @@ function wildAll() {
 const wildSum = id => { let h = 0, n = 0; for (const w of wildAll()) if (w.id === id) { h++; n += w.n; } return { h, n }; };
 // a dangerous people near a town: less safety, some dead (as the beasts do, 29zj and 29zv)
 function wildThreat(c) {
-  let v = 0; for (const w of wildAll()) { const g = kwildOf(w.o).danger; if (!g) continue; const d = dynHex(c.h, w.h); if (d > 5) continue; v += g * w.n / 60 * (1 - d / 6) * (kinTrFx(w.o).viol || 1); }
+  let v = 0; for (const w of wildAll()) { const g = kwildOf(w.o).danger; if (!g) continue; const d = dynHex(c.h, w.h); if (d > 5) continue; v += g * (HOOK.on('wildArea') ? Math.pow(w.n / 60, 0.6) : w.n / 60) * (1 - d / 6) * (kinTrFx(w.o).viol || 1); }
   return v;
 }
 
@@ -258,7 +267,7 @@ function drawMoves(c, px) {
     + Object.entries(KCOPE).map(([k, [n, ic, f, , why]]) => `<label class="ktr${on.has(k) ? ' on' : ''}" title="${esc(why)}"><input type="checkbox" data-kcope="${k}"${on.has(k) ? ' checked' : ''}${dis}><span>${ico(ic)}<b>${esc(n)}</b><small>${esc(why)}</small></span></label>`).join('') + `</div>`
     + `<div class="tr"><b>${ico('goblin-camp')}อยู่กับธรรมชาติ</b> <small>${S.h ? S.h + ' ช่อง · ราว ' + socN(S.n) + ' คน' : 'ยังไม่มี'}</small></div>`
     + `<div class="btns"><button type="button" class="btn${pick ? ' on' : ''}" data-kwl="pick"${dis}>${pick ? 'กำลังระบายถิ่นในป่า' : 'ระบายถิ่นในป่า'}</button>${S.h ? `<button type="button" class="btn" data-kwl="clear"${dis}>ล้างถิ่นในป่า</button>` : ''}</div>`
-    + `<div class="erow kinnum"><label>ความหนาแน่น <select data-kwf="d"${dis}>${[1, 2, 3].map(v => `<option value="${v}"${W.d === v ? ' selected' : ''}>${KWILD_D[v][0]} (${KWILD_D[v][1][0]}-${KWILD_D[v][1][1]} คนต่อช่อง)</option>`).join('')}</select></label><label>ท่าที <select data-kwf="danger"${dis}>${KWILD_DANGER.map(([v, n]) => `<option value="${v}"${W.danger === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`
+    + `<div class="erow kinnum"><label>ความหนาแน่น <select data-kwf="d"${dis}>${[1, 2, 3].map(v => `<option value="${v}"${W.d === v ? ' selected' : ''}>${esc(kwildLabel(v))}</option>`).join('')}</select></label><label>ท่าที <select data-kwf="danger"${dis}>${KWILD_DANGER.map(([v, n]) => `<option value="${v}"${W.danger === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label></div>`
     + (pick ? `<div class="tr w">ลากบนแผนที่เพื่อวางถิ่นของเผ่านี้นอกชุมชน คลิกขวาลากเพื่อลบ จำนวนคนในแต่ละช่องสุ่มตามความหนาแน่น และมากขึ้นในที่ที่เหมาะกับเผ่า</div>` : '')
     + kt(o, dis);
 }; }

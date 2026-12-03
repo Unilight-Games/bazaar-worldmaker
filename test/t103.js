@@ -25,7 +25,9 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(best > 3, 'and in the cold season they are on the road', best);
   // the peoples of the wild
   await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(), g = t.grid(), L = []; for (let i = 0; i < g.N; i += 37) L.push(i); d.kin[0].wild = { d: 2, danger: 4 }; d.kinw = { k1: L }; t.ecoSet(d); }); await settle();
-  const w = await W(); ok(w.wild > 50 && w.wildPeople / w.wild >= 3 && w.wildPeople / w.wild <= 60, 'the wild hexes hold a few people each', JSON.stringify({ hexes: w.wild, people: w.wildPeople }));
+  // v0.41.0: counted per 100 km² (1 to 50), not per hex
+  const w = await W(), km = (await p.evaluate(() => MME.shell.cur.rt.test.mapInfo())).km, d100 = w.wildPeople / w.wild / (0.866 * km * km) * 100;
+  ok(w.wild > 50 && d100 >= 0.3 && d100 <= 60, 'the wild hexes hold a few people per 100 km²', JSON.stringify({ hexes: w.wild, people: w.wildPeople, per100: +d100.toFixed(2) }));
   const sf = await T(() => MME.shell.cur.rt.test.dynAll().filter(x => x.sf != null)); 
   const raided = await T(() => MME.shell.cur.rt.test.dynAll().map(x => MME.shell.cur.rt.test.dyn(x.id)).filter(x => x && x.sParts && x.sParts.some(p => /ชนเผ่าในป่า/.test(p[0]))).length);
   ok(raided > 5, 'a fierce people of the wild makes the towns near it less safe', raided);

@@ -33,14 +33,30 @@ const WILD0 = {
   fox: { name: 'สุนัขจิ้งจอก', col: '#c8642e', g: 'paw', on: 'fokgsxtec', t: [-20, 25], p: [100, 2500], dens: 0.4, shy: 0.5, size: 1, y: { luxury: 0.002 } },
   ibex: { name: 'แพะภูเขาและแกะป่า', col: '#a89070', g: 'hoof', on: 'M', t: [-10, 22], p: [150, 2500], dens: 0.5, shy: 0.7, size: 2, y: { protein: 0.006, cloth: 0.004 }, tame: { cat: 'protein', rate: 0.015 }, ft: 'goat' },
   caribou: { name: 'กวางเรนเดียร์ป่า', col: '#9aa0a8', g: 'hoof', on: 'tnf', t: [-20, 5], p: [150, 1200], dens: 0.6, shy: 0.6, size: 3, y: { protein: 0.01, cloth: 0.006 }, tame: { cat: 'livestock', rate: 0.006 }, ft: 'venison' },
-  seal: { name: 'แมวน้ำและวอลรัส', col: '#6a7a8a', g: 'fish', on: 'tnfh', t: [-20, 8], p: [0, 3000], water: 'coast', dens: 0.5, shy: 0.6, size: 3, y: { fuel: 0.008, luxury: 0.002 } },
+  seal: { name: 'แมวน้ำและวอลรัส', col: '#6a7a8a', g: 'fish', on: 'tnfh', t: [-20, 8], p: [0, 3000], water: 'coast', dens: 0.5, shy: 0.6, size: 3, y: { fuel: 0.008, luxury: 0.002, protein: 0.004 }, ft: 'seal' },
   salmon: { name: 'ปลาแซลมอนว่ายทวนน้ำ', col: '#d87a6a', g: 'fish', on: 'fokthgs', t: [-5, 15], p: [300, 4000], water: 'river', dens: 0.7, shy: 0.3, size: 1, y: { protein: 0.02 }, ft: 'fish' },
   fowl: { name: 'เป็ดและห่านป่า', col: '#7a9a6a', g: 'bird', on: 'mwpeg', t: [-10, 30], p: [400, 4000], water: 'river', dens: 0.8, shy: 0.5, size: 1, y: { protein: 0.006, luxury: 0.001 }, tame: { cat: 'protein', rate: 0.008 }, ft: 'chicken' },
   croc: { name: 'จระเข้', col: '#4a6a3a', g: 'scale', on: 'wmjp', t: [20, 35], p: [600, 4000], water: 'river', dens: 0.3, shy: 0.6, danger: 4, size: 4, y: { cloth: 0.004 } },
   falcon: { name: 'เหยี่ยวและนกอินทรี', col: '#8a6a4a', g: 'bird', on: 'Mxsdcy', t: [-10, 35], p: [0, 2500], dens: 0.3, shy: 0.8, terr: 1, range: 3, size: 1, y: { luxury: 0.002 } },
   yak: { name: 'จามรีป่า', col: '#3a3430', g: 'hoof', on: 'xtM', t: [-15, 10], p: [100, 1200], dens: 0.4, shy: 0.7, size: 4, y: { protein: 0.01, cloth: 0.006 }, tame: { cat: 'protein', rate: 0.02 }, ft: 'yak' },
 };
-const W_FT = ['', 'venison', 'beef', 'mutton', 'goat', 'pork', 'chicken', 'egg', 'fish', 'shellfish', 'camel', 'yak', 'milk'];
+// v0.41.0 (the owner, 3 Dec 2026): how many head of each kind live on a square kilometre of the ground that suits it best,
+// after the densities of our world's wild (red deer 2 to 10, wild boar 1 to 5, wolves a few per hundred, tigers one or two per
+// hundred, a lion pride's ground some 0.05 to 0.15, saiga herds 5 or so, ducks and geese of the marshes tens). Claude's numbers;
+// a kind of the owner's own takes one by its size. A hex holds its thickness there times its area; the hunters' take of a
+// kind follows its head count against this number, so a kind the owner makes thicker gives more.
+const WKM2 = { deer: 5, boar: 3, wolf: 0.03, bear: 0.05, aurochs: 1.5, horse: 1, saiga: 5, camel: 0.2, elephant: 0.4, tiger: 0.015, lion: 0.08, beaver: 1, fox: 0.5, ibex: 2, caribou: 2, seal: 3, salmon: 100, fowl: 15, croc: 0.5, falcon: 0.05, yak: 0.8 };
+const WKM2_SIZE = [20, 10, 4, 1.5, 0.5, 0.2];
+const wKm2Def = (s, k) => WKM2[s] != null && WILD0[s] ? WKM2[s] : WKM2_SIZE[clamp(Math.round(k.size != null ? k.size : 2), 0, 5)];
+const wKm2 = (s, k) => k.km2 > 0 ? k.km2 : wKm2Def(s, k);
+const wKmRatio = (s, k) => wKm2(s, k) / Math.max(1e-6, wKm2Def(s, k));
+const wHexKm2 = () => 0.866 * (ENV.meta && +ENV.meta.kmPerHex || 34) ** 2;
+// head on one hex from its thickness there (the kind's own dens times its fit, the press of the people taken off)
+const wHeads = (s, k, v) => v / Math.max(0.01, k.dens) * wKm2(s, k) * wHexKm2();
+function wildHeads(s) { const k = WK[s]; if (!k) return 0; const d = wildDens(s); let a = 0; for (let i = 0; i < N; i++) if (d[i] > 0.01) a += d[i]; return wHeads(s, k, a); }
+// v0.42.0: horse, seal and offal on the list; a beast of work that was tamed (a horse, a reindeer) is eaten when it is culled,
+// and the seal's blubber is food in the north as well as fuel
+const W_FT = ['', 'venison', 'beef', 'mutton', 'goat', 'pork', 'chicken', 'egg', 'fish', 'shellfish', 'camel', 'yak', 'milk', 'horse', 'seal', 'offal'];
 ECO.wild = {}; ECO.wadd = {}; ECO.wdeny = {}; ECO.wpins = [];
 let WK = {}, wStamp = 0, wPick = null, wSel = null, wTool = 'add', wShow = false;
 function wildKinds() {
@@ -71,6 +87,7 @@ function wildRegister() {
       if (typeof o.desc === 'string') z.desc = o.desc.slice(0, 600);
       if (Array.isArray(o.t)) z.t = [num(o.t[0], -60, 60, -10), num(o.t[1], -60, 60, 30)]; if (Array.isArray(o.p)) z.p = [num(o.p[0], 0, 9000, 0), num(o.p[1], 0, 9000, 4000)];
       for (const f of ['dens', 'shy']) if (o[f] != null) z[f] = num(o[f], 0, 1, 0.5); for (const f of ['danger', 'size']) if (o[f] != null) z[f] = num(o[f], 0, 5, 0);
+      if (o.km2 != null && +o.km2 > 0) z.km2 = num(o.km2, 0.0001, 100000, 1);
       if (o.terr != null) z.terr = o.terr ? 1 : 0; if (o.range != null) z.range = num(o.range, 1, 12, 3); if (W_FT.includes(o.ft)) z.ft = o.ft;
       if (o.y && typeof o.y === 'object') { z.y = {}; for (const [cat, r] of Object.entries(o.y).slice(0, 12)) if (typeof cat === 'string' && cat.length <= 40 && +r > 0) z.y[cat] = Math.min(1, +r); }
       if (o.tame === null) z.tame = null; else if (o.tame && typeof o.tame === 'object' && typeof o.tame.cat === 'string') z.tame = { cat: o.tame.cat.slice(0, 40), rate: num(o.tame.rate, 0, 1, 0.01) };
@@ -96,6 +113,11 @@ function wildPress() {                                    // how hard the people
   }
   for (let i = 0; i < N; i++) P[i] = 1 - P[i]; return P;
 }
+// v0.40.2 (the owner, 3 Dec 2026: some beasts gave nothing on Gresland): a kind's warmth was the year's mean, and Gresland's
+// season of white is some sixty degrees below nothing on every hex, so that mean shut out every beast of a temperate or a
+// warm land. On a map of the lore, whose cold season is beyond nature, a kind lives by the warmth of the warm season, its
+// band raised by eight degrees (about what the warm season stands above the year's mean in a temperate land); a map made
+// from scratch, whose seasons are our world's, keeps the year's mean. The switch is 'wildWarm'.
 function wildDens(id) {
   const key = wStamp + '|' + (CL_ARR ? CL_ARR.stamp : 0) + '|' + (ECON ? ECON.ver : 0) + '|' + painted.size;
   if (WD.key !== key) { WD.key = key; WD.d.clear(); WD.press = null; }
@@ -108,7 +130,7 @@ function wildDens(id) {
     if (k.water === 'water') f = isW(b) ? 1 : 0;
     else if (!isW(b)) {
       f = on.has(b) ? 1 : 0;
-      if (f && !isNaN(A.h[i])) f *= band((A.ts[i] + A.tw[i]) / 2, k.t[0], k.t[1], 5) * band(A.p[i], k.p[0], k.p[1], Math.max(100, 0.25 * (k.p[1] - k.p[0])));
+      if (f && !isNaN(A.h[i])) f *= (BLANK || !HOOK.on('wildWarm') ? band((A.ts[i] + A.tw[i]) / 2, k.t[0], k.t[1], 5) : band(A.ts[i], k.t[0] + 8, k.t[1] + 8, 5)) * band(A.p[i], k.p[0], k.p[1], Math.max(100, 0.25 * (k.p[1] - k.p[0])));
       if (f && k.water) { const w = nearW(i); if (!w || (k.water === 'coast' && w !== 'coast')) f = 0; }
     }
     if (add && add.has(i)) f = Math.max(f, 0.9);
@@ -130,7 +152,7 @@ function wildDens(id) {
     for (let i = 0; i < N; i++) { const k = own[i]; if (k < 0 || k >= n) continue; const c = cities[k], w = Math.max(0.5, 1 - 0.5 * dist[i] / Math.max(1, c.reach)); for (let s = 0; s < ids.length; s++) { const v = D[s][i]; if (v > 0.01) c.wild[ids[s]] = (c.wild[ids[s]] || 0) + v * w; } }
     cities.forEach((c, k) => {
       for (const [s, amt] of Object.entries(c.wild)) {
-        const kd = WK[s]; for (const [cat, r] of Object.entries(kd.y)) { if (!ECAT[cat] || ECAT[cat].made || ECAT[cat].people || !(r > 0)) continue; const id = 'an.' + s + '.' + cat; prod[k].set(id, (prod[k].get(id) || 0) + r * amt * orgProd(c, cat) * socRaw(c, cat)); }
+        const kd = WK[s]; for (const [cat, r] of Object.entries(kd.y)) { if (!ECAT[cat] || ECAT[cat].made || ECAT[cat].people || !(r > 0)) continue; const id = 'an.' + s + '.' + cat; prod[k].set(id, (prod[k].get(id) || 0) + r * amt * wKmRatio(s, kd) * orgProd(c, cat) * socRaw(c, cat)); }
         if (kd.tame && ECAT[kd.tame.cat] && amt >= 0.3) { const id = 'an.' + s + '.tame'; prod[k].set(id, (prod[k].get(id) || 0) + kd.tame.rate * Math.sqrt(amt) * Math.sqrt(Math.max(0.2, c.pop)) * socRaw(c, kd.tame.cat)); }
       }
     });
@@ -151,7 +173,7 @@ Object.assign(ETUNE, { wildDanger: [0.15, 0, 2, 0.01, 'แรงของสั�
   return rows;
 }; }
 // ---- the meat of the wild on the table ----
-{ const fy = foodYear; foodYear = function () { for (const [s, k] of Object.entries(WK)) { const t = k.ft || null; for (const cat of Object.keys(k.y)) { const id = 'an.' + s + '.' + cat; if (cat === 'protein') GTAG[id] = [t || 'venison']; else delete GTAG[id]; } const tm = 'an.' + s + '.tame'; if (k.tame && k.tame.cat === 'protein') GTAG[tm] = [t || 'venison', 'milk']; else if (k.tame && k.tame.cat === 'livestock') GTAG[tm] = ['mare']; } return fy(); }; }
+{ const fy = foodYear; foodYear = function () { for (const [s, k] of Object.entries(WK)) { const t = k.ft || null; for (const cat of Object.keys(k.y)) { const id = 'an.' + s + '.' + cat; if (cat === 'protein') GTAG[id] = [t || 'venison']; else delete GTAG[id]; } const tm = 'an.' + s + '.tame'; if (k.tame && k.tame.cat === 'protein') GTAG[tm] = [t || 'venison', 'milk']; else if (k.tame && k.tame.cat === 'livestock') GTAG[tm] = !HOOK.on('foodGroups') ? ['mare'] : s === 'horse' ? ['horse', 'mare'] : t ? [t, 'offal'] : []; else delete GTAG[tm]; if (k.y.fuel && (t === 'seal' || s === 'seal') && HOOK.on('foodGroups')) GTAG['an.' + s + '.fuel'] = ['seal']; } return fy(); }; }
 // ---- on the map: where the chosen kind lives as dots, the pins as rings ----
 const wildShown = () => (mode === 'info' && iptool === 'animal') || wShow;
 let wCv = null, wCvKey = '';
@@ -250,11 +272,11 @@ function wildCard() {
   h += `<div class="btns"><button type="button" class="btn" data-wa="new"${dis}>เพิ่มสัตว์ชนิดใหม่</button><button type="button" class="btn" data-wa="auto"${dis} title="ดูภูมิประเทศ อุณหภูมิ ฝน แม่น้ำ และชายฝั่งของแผนที่ แล้วเปิดสัตว์ที่มีถิ่นเหมาะ ปิดตัวที่ไม่มีที่อยู่">ใส่สัตว์ตามภูมิภาคอัตโนมัติ</button>${!BLANK ? `<button type="button" class="btn" data-wa="earth"${dis}>เปิดสัตว์ของโลกจริงทั้งชุด</button>` : ''}</div>` + (wAutoMsg ? `<p class="note">${esc(wAutoMsg)}</p>` : '');
   for (const [s, k] of Object.entries(WK)) {
     const open = wSel === s;
-    h += `<details class="tfold fk" data-wk="${s}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>${cnt[s] || 0} ชุมชน${k.terr ? ' · หวงถิ่น' : ''}${k.tame ? ' · เลี้ยงได้' : ''}${k.danger >= 3 ? ' · อันตราย' : ''}</small></summary>`;
+    h += `<details class="tfold fk" data-wk="${s}"${open ? ' open' : ''}><summary><i class="sdot" style="background:${k.col}"></i>${esc(k.name)} <small>ราว ${socN(wildHeads(s))} ตัว · ${cnt[s] || 0} ชุมชน${k.terr ? ' · หวงถิ่น' : ''}${k.tame ? ' · เลี้ยงได้' : ''}${k.danger >= 3 ? ' · อันตราย' : ''}</small></summary>`;
     if (open) h += `<div class="erow"><label>ชื่อ <input type="text" data-wf="name" maxlength="40" value="${esc(k.name)}"${dis}></label><label>สี <input type="color" data-wf="col" value="${k.col}"${dis}></label><label>ลักษณะ <select data-wf="g"${dis}>${Object.entries(WGLYPH).map(([v, t]) => `<option value="${v}"${v === k.g ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
       + `<div class="erow"><label style="flex:1">คำอธิบาย <textarea data-wf="desc" maxlength="600" rows="2" style="width:100%"${dis}>${esc(k.desc || '')}</textarea></label></div>`
       + `<div class="btns"><button type="button" class="btn" data-note="a:${s}" data-nt="${esc(k.name)}">${noteOf('a:' + s) ? 'อ่านและแก้ข้อมูลเพิ่มเติม' : 'เขียนข้อมูลเพิ่มเติม'}</button></div>`
-      + `<div class="tr"><b>ค่าสถานะ</b></div><div class="ftax"><label>ขนาด <input type="number" data-wf="size" min="0" max="5" step="1" value="${k.size}"${dis}></label><label>อันตราย <input type="number" data-wf="danger" min="0" max="5" step="1" value="${k.danger}"${dis}></label><label>ชุกชุม <input type="number" data-wf="dens" min="0" max="1" step="0.05" value="${k.dens}"${dis}></label><label title="ยิ่งมากยิ่งหนีคนเร็ว">ขี้อาย <input type="number" data-wf="shy" min="0" max="1" step="0.05" value="${k.shy}"${dis}></label></div>`
+      + `<div class="tr"><b>ค่าสถานะ</b></div><div class="ftax"><label>ขนาด <input type="number" data-wf="size" min="0" max="5" step="1" value="${k.size}"${dis}></label><label>อันตราย <input type="number" data-wf="danger" min="0" max="5" step="1" value="${k.danger}"${dis}></label><label title="จำนวนตัวต่อตารางกิโลเมตรในถิ่นที่เหมาะที่สุด">ตัวต่อ ตร.กม. <input type="number" data-wf="km2" min="0.0001" max="100000" step="any" value="${+wKm2(s, k).toPrecision(3)}"${dis}></label><label>ชุกชุม <input type="number" data-wf="dens" min="0" max="1" step="0.05" value="${k.dens}"${dis}></label><label title="ยิ่งมากยิ่งหนีคนเร็ว">ขี้อาย <input type="number" data-wf="shy" min="0" max="1" step="0.05" value="${k.shy}"${dis}></label></div>`
       + `<div class="erow"><label><input type="checkbox" data-wf="terr"${k.terr ? ' checked' : ''}${dis}> หวงถิ่น ไม่ย้ายถิ่น</label><label>รัศมีถิ่น <input type="number" data-wf="range" min="1" max="12" step="1" value="${k.range}"${dis}> ช่อง</label></div>`
       + `<div class="tr"><b>ถิ่นที่อยู่</b> <span class="w">ภูมิประเทศที่อยู่ได้</span></div><div class="polset">${codes.map(b => `<label><input type="checkbox" data-wb="${b}"${(k.on || '').includes(b) ? ' checked' : ''}${dis}> ${esc(biomeInfo(b).name)}</label>`).join('')}</div>`
       + `<div class="ftax"><label>อุณหภูมิเฉลี่ย <input type="number" data-wf="t0" min="-60" max="60" step="1" value="${k.t[0]}"${dis}> ถึง <input type="number" data-wf="t1" min="-60" max="60" step="1" value="${k.t[1]}"${dis}> °C</label><label>ฝน <input type="number" data-wf="p0" min="0" max="9000" step="50" value="${k.p[0]}"${dis}> ถึง <input type="number" data-wf="p1" min="0" max="9000" step="50" value="${k.p[1]}"${dis}> มม.</label><label>น้ำ <select data-wf="water"${dis}>${Object.entries(WWATER).map(([v, t]) => `<option value="${v}"${v === (k.water || '') ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>`
@@ -296,6 +318,7 @@ $('infobody') && $('infobody').addEventListener('change', e => {
   wildEdit(s, o => {
     if (f === 'name') o.name = (el.value.trim() || k.name).slice(0, 40); else if (f === 'col') o.col = /^#[0-9a-f]{6}$/i.test(el.value) ? el.value : k.col; else if (f === 'g') o.g = WGLYPH[el.value] ? el.value : 'beast';
     else if (f === 'desc') o.desc = el.value.slice(0, 600); else if (f === 'water') o.water = WWATER[el.value] != null ? el.value : ''; else if (f === 'ft') o.ft = W_FT.includes(el.value) ? el.value : '';
+    else if (f === 'km2') { const v = ecoNum(el.value, 0.0001, 100000, wKm2Def(s, k)); if (Math.abs(v - wKm2Def(s, k)) < 1e-9) delete o.km2; else o.km2 = v; }
     else if (f === 'terr') o.terr = el.checked ? 1 : 0; else if (f === 'range') o.range = ecoNum(el.value, 1, 12, 3);
     else if (f === 'size' || f === 'danger') o[f] = ecoNum(el.value, 0, 5, 0); else if (f === 'dens' || f === 'shy') o[f] = ecoNum(el.value, 0, 1, 0.5);
     else if (f === 't0' || f === 't1') { o.t = [...k.t]; o.t[f === 't0' ? 0 : 1] = ecoNum(el.value, -60, 60, 0); } else if (f === 'p0' || f === 'p1') { o.p = [...k.p]; o.p[f === 'p0' ? 0 : 1] = ecoNum(el.value, 0, 9000, 0); }
@@ -309,10 +332,10 @@ function wildOf(id) { const c = ECON ? ECON.cities.find(x => x.id === id) : null
   const anchor = $('cfFood'); if (anchor && !$('cfWild')) { const d = document.createElement('div'); d.className = 'optrow'; d.id = 'cfWild'; anchor.insertAdjacentElement('afterend', d); }
   const fill = () => { const box = $('cfWild'); if (!box) return; const L = sel ? wildOf(sel) : []; if (!L.length) { box.hidden = true; box.innerHTML = ''; return; } box.hidden = false;
     const tame = L.filter(([s, a]) => WK[s].tame && a >= 0.3).map(([s]) => esc(WK[s].name)), bad = L.filter(([s]) => WK[s].danger >= 3).map(([s]) => esc(WK[s].name));
-    box.innerHTML = `<div class="tr"><b>สัตว์ป่าในพื้นที่</b> <span class="w">${L.slice(0, 8).map(([s, a]) => `${esc(WK[s].name)} (${wildLv(a)})`).join(' · ')}</span></div>` + (tame.length ? `<div class="tr w">เลี้ยงเป็นปศุสัตว์: ${tame.join(' · ')}</div>` : '') + (bad.length ? `<div class="tr w">สัตว์อันตราย: ${bad.join(' · ')}</div>` : ''); };
+    box.innerHTML = `<div class="tr"><b>สัตว์ป่าในพื้นที่</b> <span class="w">${L.slice(0, 8).map(([s, a]) => `${esc(WK[s].name)} (${wildLv(a)} ราว ${socN(wHeads(s, WK[s], a))} ตัว)`).join(' · ')}</span></div>` + (tame.length ? `<div class="tr w">เลี้ยงเป็นปศุสัตว์: ${tame.join(' · ')}</div>` : '') + (bad.length ? `<div class="tr w">สัตว์อันตราย: ${bad.join(' · ')}</div>` : ''); };
   const rf = refreshForm; refreshForm = function () { rf(); fill(); };
   const rt = renderTradeCard; renderTradeCard = function () { rt(); if (mode === 'city') fill(); };
 }
 { const px = peekCityExtra; peekCityExtra = (c, E) => { const L = wildOf(c.id); return px(c, E) + (L.length ? `<div class="s">สัตว์ป่า: ${L.slice(0, 3).map(([s]) => esc(WK[s].name)).join(' · ')}</div>` : ''); }; }
-{ const lt = landTipHTML; landTipHTML = function (id) { const ids = Object.keys(WK); if (!ids.length || !wildShown()) return lt(id); const L = ids.map(s => [s, wildDens(s)[id]]).filter(x => x[1] > 0.04).sort((a, b) => b[1] - a[1]); return lt(id) + (L.length ? `<div class="s">สัตว์ป่า: ${L.slice(0, 4).map(([s, v]) => `${esc(WK[s].name)} ${Math.round(v * 100)}%`).join(' · ')}</div>` : ''); }; }
+{ const lt = landTipHTML; landTipHTML = function (id) { const ids = Object.keys(WK); if (!ids.length || !wildShown()) return lt(id); const L = ids.map(s => [s, wildDens(s)[id]]).filter(x => x[1] > 0.04).sort((a, b) => b[1] - a[1]); return lt(id) + (L.length ? `<div class="s">สัตว์ป่า: ${L.slice(0, 4).map(([s, v]) => `${esc(WK[s].name)} ${Math.round(v * 100)}% ราว ${socN(wHeads(s, WK[s], v))} ตัว`).join(' · ')}</div>` : ''); }; }
 wildRegister();

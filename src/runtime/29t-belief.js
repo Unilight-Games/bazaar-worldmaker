@@ -278,7 +278,7 @@ function belNewId(k) { let id; do { id = k[0] + Math.random().toString(36).slice
     $('ecobody').innerHTML = belHTML(ecoTab);
   };
 }
-let belBanRow = () => '';
+let belBanRow = () => '', belFavRow = () => '';   // v0.45.0: a culture's own kitchen (29zzp)
 function belHTML(k) {
   const L = belList(k), a = belCells(k), T = belTraits(k), dis = editable ? '' : ' disabled', n = {}; for (const id of a) if (id) n[id] = (n[id] || 0) + 1;
   const cs = ECON ? ECON.cities : [], cn = {}; for (const c of cs) { const b = belCity(c.id)[k]; if (b) cn[b.id] = (cn[b.id] || 0) + 1; }
@@ -291,7 +291,7 @@ function belHTML(k) {
       + `<div class="erow"><input type="color" data-bf="col" value="${o.col}"${dis}><input type="text" data-bf="name" maxlength="60" value="${esc(o.name)}" style="flex:1"${dis}></div>`
       + `<div class="polset">${Object.entries(T).map(([t, z]) => `<label title="${esc(z.why)}"><input type="checkbox" data-bt="${t}"${o.tr.includes(t) ? ' checked' : ''}${dis}> ${esc(z.name)}</label>`).join('')}</div>`
       + `<div class="tr w">${o.tr.map(t => T[t].name + ': ' + T[t].why).join(' · ') || 'ยังไม่มีคุณลักษณะ ชี้ที่ชื่อคุณลักษณะเพื่อดูผล'}</div>`
-      + (k === 'rel' ? belBanRow(o, dis) : '');   // v0.23.3: the food rule, a faith's only (the owner, 29 Nov 2026), filled in by 29zf
+      + (k === 'rel' ? belBanRow(o, dis) : belFavRow(o, dis));   // v0.23.3: the food rule, a faith's only (the owner, 29 Nov 2026), filled in by 29zf
     if (k === 'rel') {
       const believers = cs.filter(c => belCity(c.id).rel === o), faith = ECO.orgs.filter(x => x.kind === 'faith');
       h += `<div class="erow"><label>ทศางค์ <input type="number" data-bf="tithe" min="0" max="30" step="1" value="${Math.round((o.tithe || 0) * 100)}" style="width:4.5em"${dis}> % ของรายได้</label>`
