@@ -159,16 +159,27 @@ const whStamp = () => { return [whGround(), whCells(), featStamp, szStamp, ED.ri
 { const ep = ecoPrep; ecoPrep = function () { WHR.rated = false; const st = whStamp(); if (st !== WHR.stamp) { WHR.cache.clear(); WHR.fc.clear(); WHR.stamp = st; } return ep.apply(this, arguments); }; }
 // the goods of a map made from scratch grow by rules of the ground alone (06-climate): for an area of only such goods, its
 // hexes are walked for those rules and the places they count, and nothing else
-// the yield of a hex of an area, when the owner sets none: for each good, what the middle one of the towns that grow it on
-// this map gets for each hex of land it works (towns with a fair share of land only, so a speck of land does not count);
-// a good that grows nowhere here takes the middle of its class's
+// the yield of a hex of an area, when the owner sets none (v0.40.1): what one hex of the good's best ground gives on this
+// map. The owner found the yield of v0.40.0 so small that his goods hardly grew (3 Dec 2026): it was what a middling town
+// got for each hex of all its land, most of which was never the good's ground. Now the whole map is counted once, ground
+// by ground (each kind of ground in each zone, as if one town worked all of it), and each good takes the yield per hex of
+// the ground that gives it most, among grounds of five hexes or more. A good that grows on no ground of this map takes
+// the middle of its class's. Water counts as ground for the goods of water.
 function whAutoRates(Hs) {
   const grow = EGOODS.filter(g => g.wgrow && !g.wrate && !g.off); if (!grow.length) return;
-  const ns = Hs.map(H => H.n).filter(n => n > 0).sort((a, b) => a - b), floor = ns.length ? ns[Math.floor(ns.length / 2)] * 0.25 : 0;
-  const dens = g => { const f = g.f0 || g.f, v = []; for (const H of Hs) { if (!(H.n > floor)) continue; const x = f(H) / H.n; if (x > 0) v.push(x); } v.sort((a, b) => a - b); return v.length ? v[Math.floor(v.length / 2)] : 0; };
-  const byCat = {};
-  for (const g of EGOODS) { if (g.off) continue; const d = dens(g); g.wrNat = d; if (d > 0) (byCat[g.cat] || (byCat[g.cat] = [])).push(d); }
-  for (const g of grow) { const L = (byCat[g.cat] || []).sort((a, b) => a - b); g.wrAuto = g.wrNat > 0 ? g.wrNat : L.length ? L[Math.floor(L.length / 2)] : 0; }
+  const key = WHR.stamp + '|' + EGOODS.length; if (WHR.densKey !== key) {
+    const gi = new Map(), groups = [], own = new Int32Array(N).fill(-1);
+    for (let i = 0; i < N; i++) { const k = eff(i) + '|' + ZO[i]; let g = gi.get(k); if (g == null) { g = groups.length; gi.set(k, g); groups.push({ zone: ZO[i] }); } own[i] = g; }
+    const Hg = WHR.es(groups, own, () => 1), dens = new Map();
+    for (const g of EGOODS) {
+      const f = g.f0 || g.f; let best = 0;
+      for (const H of Hg) { if (H.hexes < 5) continue; const n = H.n + H.lake + H.sea; if (!(n > 0)) continue; const v = f(H) / n; if (v > best) best = v; }
+      dens.set(g.id, best);
+    }
+    WHR.dens = dens; WHR.densKey = key;
+  }
+  const byCat = {}; for (const g of EGOODS) { const d = WHR.dens.get(g.id) || 0; if (d > 0) (byCat[g.cat] || (byCat[g.cat] = [])).push(d); }
+  for (const g of grow) { const d = WHR.dens.get(g.id) || 0, L = (byCat[g.cat] || []).sort((a, b) => a - b); g.wrAuto = d > 0 ? d : L.length ? L[Math.floor(L.length / 2)] : 0; }
 }
 function whereRuleStats(cities, own, wfn, a, ids) {
   const Hs = cities.map(() => ({ gx: {}, pt: { ruin: 0, harbour: 0, pillar: 0, oasis: 0 } }));
@@ -180,7 +191,7 @@ function whereRuleStats(cities, own, wfn, a, ids) {
   for (const p of ptLike()) { const h = p.h != null ? p.h : hexAt(p.x, p.y); if (h < 0 || !(a.s[h] > 0)) continue; const k = own[h]; if (k >= 0 && Hs[k].pt[p.k] != null) Hs[k].pt[p.k] += wfn(h, k) * a.s[h]; }
   return Hs;
 }
-{ const es = eStats; eStats = function (cities, own, wfn, list, sw) {
+{ const es = eStats; WHR.es = es; eStats = function (cities, own, wfn, list, sw) {
   const Hs = es(cities, own, wfn, list, sw); if (list || !WHR.keys.size || !HOOK.on('goodWhere')) return Hs; const t0 = performance.now();
   if (!WHR.rated) { WHR.rated = true; whAutoRates(Hs); }
   for (const [key, K] of WHR.keys) {
@@ -267,7 +278,7 @@ function whereEditorHTML(T) {
   if (!triv || sets.length) {
     const g = T.g, auto = g && g.wrAuto, grow = !w.lim;
     h += `<div class="erow"><label>ในพื้นที่นี้ <select data-f="whlim"><option value="0"${grow ? ' selected' : ''}>สินค้าเกิดทุกช่อง</option><option value="1"${grow ? '' : ' selected'}>จำกัดเฉพาะ ผลผลิตตามสูตรเดิม</option></select></label></div>`;
-    if (grow) h += `<div class="erow"><label>ผลผลิตต่อช่อง <input type="number" data-f="whrate" min="0" step="any" value="${w.rate || ''}" placeholder="${T.cat ? 'อัตโนมัติ' : auto ? fmtRate(auto) : 'อัตโนมัติ'}"></label><span class="w">${'เว้นว่างไว้ใช้ค่าอัตโนมัติ คือผลผลิตต่อช่องของเมืองระดับกลางที่ผลิตสินค้านี้ในแผนที่ ช่องที่สูตรเดิมให้ผลมากกว่าใช้สูตรเดิม'}</span></div>`;
+    if (grow) h += `<div class="erow"><label>ผลผลิตต่อช่อง <input type="number" data-f="whrate" min="0" step="any" value="${w.rate || ''}" placeholder="${T.cat ? 'อัตโนมัติ' : auto ? fmtRate(auto) : 'อัตโนมัติ'}"></label><span class="w">${'เว้นว่างไว้ใช้ค่าอัตโนมัติ คือผลผลิตต่อช่องบนภูมิประเทศที่ดีที่สุดของสินค้านี้ในแผนที่ ช่องที่สูตรเดิมให้ผลมากกว่าใช้สูตรเดิม'}</span></div>`;
     else if (g && ECON && !ECON.prod.some(m => (m.get(g.id) || 0) > 0)) h += `<p class="note warn">${'ปีนี้ไม่มีเมืองไหนเก็บสินค้านี้ได้ เพราะในพื้นที่นี้สูตรเดิมไม่ให้ผล หรืออาณาเขตของเมืองไม่ครอบพื้นที่ เลือกให้สินค้าเกิดทุกช่องเพื่อให้เกิดในพื้นที่จริง'}</p>`;
   }
   h += `<div class="erow"><label>ใช้ชุดพื้นที่ <select data-f="whpre"><option value="">ตั้งเอง</option>${ECO.wpre.map(p => `<option value="${esc(p.id)}"${w.pre === p.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label></div>`;
@@ -285,6 +296,11 @@ function whereEditorHTML(T) {
   if (pa || pc) h += `<div class="erow"><span class="w">${tf('ระบายเพิ่ม @1 ช่อง ตัดออก @2 ช่อง', pa, pc)}${!sets.some(s => !s.ex) && pa ? ' ' + 'ไม่มีชุดเงื่อนไขที่ให้เกิด พื้นที่จึงมีเฉพาะช่องที่ระบายเพิ่ม' : ''}</span><button type="button" class="btn sm" data-a="whpclear">ล้างที่ระบาย</button></div>`;
   if (!triv) {
     const a = whereSuit(E); let n = 0, land = 0, sum = 0; for (const i of a.list) { n++; sum += a.s[i]; if (!isW(eff(i))) land++; }
+    if (ECON && ECON.hin && T.g) {                 // v0.40.1: how much of the area the towns reach this year
+      let inn = 0, out = 0; for (const i of a.list) { if (ECON.hin[i] >= 0) inn++; else if (T.g.far && ECON.hout && ECON.hout[i] >= 0) out++; }
+      h += `<div class="tr w">${tf('ในปีนี้ เมืองทำกินถึง @1 ช่องของพื้นที่', fmtN(inn))}${T.g.far ? ' ' + tf('และส่งคนไปทำไกลเมืองอีก @1 ช่อง', fmtN(out)) : ''}</div>`;
+      if (inn + out < 0.1 * n) h += `<p class="note warn">${T.g.far ? 'พื้นที่ส่วนใหญ่อยู่นอกอาณาเขตของเมือง สินค้าเกิดแต่ไม่มีใครเก็บเกี่ยว ตั้งชุมชนใกล้พื้นที่เพื่อเก็บเกี่ยว' : 'พื้นที่ส่วนใหญ่อยู่นอกอาณาเขตของเมือง สินค้าเกิดแต่ไม่มีใครเก็บเกี่ยว ตั้งชุมชนใกล้พื้นที่ หรือติ๊กส่งคนออกไปทำไกลเมืองได้ด้านบน'}</p>`;
+    }
     h += `<div class="tr w">${tf('ตรงเงื่อนไข @1 ช่อง', fmtN(n))}${land !== n ? ' ' + tf('(บนบก @1 ช่อง)', fmtN(land)) : ''}${n && sum / n < 0.995 ? ' ' + tf('เหมาะเฉลี่ยร้อยละ @1', Math.round(100 * sum / n)) : ''} ${'ระบายสีให้ดูบนแผนที่ขณะเปิดการ์ดนี้'}</div>`;
   }
   h += `<div class="btns">${own && !(ownC && ownC.all) ? `<button type="button" class="btn" data-a="whclear">${T.g && (clsW || natW) ? 'กลับไปใช้พื้นที่ตั้งต้น' : 'ล้างพื้นที่'}</button>` : ''}${T.g && (clsW || natW) && !(ownC && ownC.all) ? '<button type="button" class="btn" data-a="whall">ไม่จำกัดพื้นที่</button>' : ''}${ownC && ownC.all ? '<button type="button" class="btn" data-a="whclear">กลับไปใช้พื้นที่ตั้งต้น</button>' : ''}</div>`;
