@@ -120,7 +120,7 @@ function eLinkOf(L, cities, ia, ib, r) {
     const m = (a & 1) !== (b & 1) ? 'q' : (a & 1) ? 'w' : k >= 0 && RAILE.has((a >> 1) * 6 + k) ? 'r' : 'l';
     const f = eStep(a, b), g = eStep(b, a); if (isFinite(f)) L.cF[m] += f; if (isFinite(g)) L.cB[m] += g; else if (isFinite(f)) L.cB[m] += f;
     if ((a & 1) !== (b & 1)) continue;
-    if (a & 1) { L.wet++; if (!(WATR[a >> 1] && WATR[b >> 1])) { L.riv++; if (NAVR[a >> 1] === 1 || NAVR[b >> 1] === 1) L.small++; } }
+    if (a & 1) { L.wet++; const kc = nbIndex(a >> 1, b >> 1); if (!(WATR[a >> 1] && WATR[b >> 1]) && !(kc >= 0 && CANM[a >> 1] >> kc & 1)) { L.riv++; if (NAVR[a >> 1] === 1 || NAVR[b >> 1] === 1) L.small++; } }   // v0.46.2: a canal takes sea-going ships, as many as the sea
     else { L.dry++; if (m === 'r') L.rail++; else if (k >= 0 && RDE.has((a >> 1) * 6 + k)) L.road++; }
   }
   L.geo = r ? eGeo(r.states, A, B) : null;

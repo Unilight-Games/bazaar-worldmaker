@@ -113,7 +113,7 @@ function netSig(cities) {
   str(JSON.stringify([...ED.tlinks]) + JSON.stringify([...ED.tlhid]) + JSON.stringify([...ED.tparent]) + JSON.stringify([...ED.hubs]));
   for (let i = 0; i < N; i++) h = netHash(h, eff(i).charCodeAt(0));
   for (const k of RDE) h = netHash(h, k); for (const k of RAILE) h = netHash(h, k ^ 0x5bd1e995);
-  arr(RDH); arr(NAVR); arr(RIVM); arr(RIVD); arr(LANE); arr(ICEF); arr(ICEX); arr(EDGEC); arr(NEARC); str(typeof ZO === 'string' ? ZO : '');
+  arr(RDH); arr(NAVR); arr(RIVM); arr(CANM); arr(RIVD); arr(LANE); arr(ICEF); arr(ICEX); arr(EDGEC); arr(NEARC); str(typeof ZO === 'string' ? ZO : '');
   str(ECO.cells.join ? ECO.cells.join('') : ECO.cells); str(JSON.stringify(ECO.states.map(s => [s.id, s.sys, s.rel])));
   str(JSON.stringify(HAULM) + EMAX + ':' + ECOX.km + ':' + RAIL_STEP + ':' + TU('rivalStep') + ':' + [...HOOK.off].join(','));
   return h;

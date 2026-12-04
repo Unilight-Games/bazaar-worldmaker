@@ -18,20 +18,26 @@ const HAUL0 = { sea: 1, river: 1, small: 1, up: 1, quay: 1, bank: 1, rail: 1, ro
 let HAULM = { ...HAUL0 };
 const ICEF = new Float32Array(N), ICEX = new Float32Array(N).fill(1);   // v0.28.1: the share of the year a hex lies frozen, and what that does to a boat's step (29zze)
 const NPX = new Float32Array(N), NPY = new Float32Array(N), NPC = new Uint16Array(N);
-function eLink(u, v) { const k = nbIndex(u, v); if (k < 0) return; RIVM[u] |= 1 << k; RIVM[v] |= 1 << REVK[k]; }
-function eRiverRun(xs, ys, runs, cls) {           // one navigable stretch: the hexes it passes, linked in order; cls 2 ships, 1 small boats
+// v0.46.2 (the owner, 4 Dec 2026: the canal he cut between Luxonia and Estrecreek carried nothing): a canal is still water
+// behind locks, so its links are kept apart from a river's. CANM[u] bit k set when the way from u to its k-th neighbour runs
+// along a canal: no current either way, and a step costs ECANAL, a sheltered coastal lane's price, under the map's sea
+// multiplier. Before, a canal was costed as a river (0.22 a hex, and twice that against the way it was drawn), and under the
+// Roman carriage table a sea lane a hex off the shore cost about an eighth of it, so ships sailed round. The number is Claude's.
+const CANM = new Uint8Array(N), ECANAL = 0.11;
+function eLink(u, v, can) { const k = nbIndex(u, v); if (k < 0) return; RIVM[u] |= 1 << k; RIVM[v] |= 1 << REVK[k]; if (can) { CANM[u] |= 1 << k; CANM[v] |= 1 << REVK[k]; } }
+function eRiverRun(xs, ys, runs, cls, can) {      // one navigable stretch: the hexes it passes, linked in order; cls 2 ships, 1 small boats; can, a canal
   let prev = -1; const hs = [];
   for (let j = 0; j < xs.length; j++) {
     const h = hexAt(xs[j], ys[j]); if (h < 0) { prev = -1; continue; }
     if (!WATR[h]) { NAVR[h] = Math.max(NAVR[h], cls || 2); NPX[h] += xs[j]; NPY[h] += ys[j]; NPC[h]++; }
-    if (prev >= 0 && prev !== h) eLink(prev, h);
+    if (prev >= 0 && prev !== h) eLink(prev, h, can);
     if (prev !== h) hs.push(h);
     prev = h;
   }
-  if (hs.length) runs.push({ hs, a: [xs[0], ys[0]], b: [xs[xs.length - 1], ys[ys.length - 1]] });
+  if (hs.length) runs.push({ hs, a: [xs[0], ys[0]], b: [xs[xs.length - 1], ys[ys.length - 1]], can: !!can });
 }
 function eWaterways() {
-  WATR.fill(0); NAVR.fill(0); RIVM.fill(0); NPX.fill(0); NPY.fill(0); NPC.fill(0);
+  WATR.fill(0); NAVR.fill(0); RIVM.fill(0); CANM.fill(0); NPX.fill(0); NPY.fill(0); NPC.fill(0);
   for (let i = 0; i < N; i++) if (isW(eff(i))) WATR[i] = 1;
   const runs = [];
   for (const r of BRIV) {
@@ -49,7 +55,7 @@ function eWaterways() {
     const xs = [], ys = [];                          // the drawn line, half a unit apart, so no hex on it is skipped
     for (let i = 0; i < d.q.length - 1; i++) { const a = d.q[i], b = d.q[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5)); for (let s = 0; s < n; s++) { xs.push(a[0] + (b[0] - a[0]) * s / n); ys.push(a[1] + (b[1] - a[1]) * s / n); } }
     const e = d.q[d.q.length - 1]; xs.push(e[0]); ys.push(e[1]);
-    eRiverRun(xs, ys, runs, r.kind === 'big' || r.kind === 'canal' ? 2 : 1);
+    eRiverRun(xs, ys, runs, r.kind === 'big' || r.kind === 'canal' ? 2 : 1, r.kind === 'canal');
   }
   for (let i = 0; i < N; i++) if (NPC[i]) { NPX[i] /= NPC[i]; NPY[i] /= NPC[i]; } else { NPX[i] = CX[i]; NPY[i] = CY[i]; }
   // which way each stretch flows (v0.33.0): the end beside the sea or a lake is its mouth; failing that, the end beside another
@@ -59,6 +65,7 @@ function eWaterways() {
   const navBy = (h, own) => { for (let k = 0; k < 6; k++) { const v = NB[h * 6 + k]; if (v >= 0 && NAVR[v] && !own.has(v)) return true; } return false; };
   for (const r of runs) {
     const own = new Set(r.hs), a = r.hs[0], b = r.hs[r.hs.length - 1];
+    if (r.can) { r.mouth = -1; continue; }           // v0.46.2: a canal has no current, and no mouth
     let fwd = true; if (r.hs.length > 1) { const wa = wetBy(a), wb = wetBy(b); if (wa !== wb) fwd = wb; else { const na = navBy(a, own), nb = navBy(b, own); if (na !== nb) fwd = nb; } }
     const seq = fwd ? r.hs : r.hs.slice().reverse();
     for (let i = 0; i + 1 < seq.length; i++) { const k = nbIndex(seq[i], seq[i + 1]); if (k >= 0) RIVD[seq[i]] |= 1 << k; }
@@ -75,7 +82,7 @@ function eWaterways() {
         const v = NB[h * 6 + k]; if (v < 0 || own.has(v) || !(WATR[v] || NAVR[v])) continue;
         const d = Math.hypot((NAVR[v] ? NPX[v] : CX[v]) - p[0], (NAVR[v] ? NPY[v] : CY[v]) - p[1]); if (d < bd) { bd = d; best = v; }
       }
-      if (best >= 0 && bd <= 1.6 * DY) { eLink(h, best); if (h === r.mouth) { const k = nbIndex(h, best); if (k >= 0) RIVD[h] |= 1 << k; } else { const k = nbIndex(best, h); if (k >= 0 && !WATR[best]) RIVD[best] |= 1 << k; } }
+      if (best >= 0 && bd <= 1.6 * DY) { eLink(h, best, r.can); if (r.can) continue; if (h === r.mouth) { const k = nbIndex(h, best); if (k >= 0) RIVD[h] |= 1 << k; } else { const k = nbIndex(best, h); if (k >= 0 && !WATR[best]) RIVD[best] |= 1 << k; } }
     }
   }
   // how far each water hex lies from the shore: boats keep to the coast, so their lanes gather along it
@@ -202,6 +209,7 @@ function eNext(t, mode, near, f) {
     for (let k = 0; k < 6; k++) {
       const v = NB[h * 6 + k]; if (v < 0) continue;
       if (wet && WATR[v] && (LANE[h] >> k & 1)) f(v * 2 + 1, WCOST[eff(v)][SHORE[v]] * ICEX[v] * HAULM.sea);
+      else if (CANM[h] >> k & 1) f(v * 2 + 1, ECANAL * HAULM.sea * ICEX[v]);   // v0.46.2: still water behind locks, the same both ways
       else if (RIVM[h] >> k & 1) {
         const up = (RIVD[h] >> k & 1) ? 1 : (RIVD[v] >> REVK[k] & 1) ? HAULM.up : 1;   // v0.33.0: against the current, when the river's way is known
         f(v * 2 + 1, (ZO[v] === 'J' && !NEARC[v] ? ERIV * EWILDR : ERIV) * HAULM.river * (NAVR[h] === 1 || NAVR[v] === 1 ? ESMALL * HAULM.small : 1) * ICEX[v] * up);   // v0.18.5: small boats only
