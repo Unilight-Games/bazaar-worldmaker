@@ -5,6 +5,7 @@
 <script>window.MME_LANG = "en"; window.MME_PAGES = {"th": "index.html", "en": "en.html"}; (function () { try { var l = localStorage.getItem("mme.lang"); if (l && l !== window.MME_LANG && window.MME_PAGES[l]) location.replace(window.MME_PAGES[l] + location.search + location.hash); } catch (e) {} })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bazaar Worldmaker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2315171c'/%3E%3Cpath d='M32 8 52.8 20v24L32 56 11.2 44V20z' fill='%23cfa95e'/%3E%3Cpath d='M32 20 42.4 26v12L32 44 21.6 38V26z' fill='%2315171c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&family=Noto+Serif+Thai:wght@500;700&display=swap" rel="stylesheet">
@@ -1386,18 +1387,19 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.46.2"></script>
-<script src="engine-en/gen.js?v=0.46.2"></script>
-<script src="engine-en/store.js?v=0.46.2"></script>
-<script src="engine-en/backup.js?v=0.46.2"></script>
-<script src="engine-en/net.js?v=0.46.2"></script>
-<script src="engine-en/fire.js?v=0.46.2"></script>
-<script src="engine-en/defaults.js?v=0.46.2"></script>
-<script src="engine-en/runtime.js?v=0.46.2"></script>
-<script src="engine-en/shell.js?v=0.46.2"></script>
-<script src="engine-en/hub.js?v=0.46.2"></script>
-<script src="engine-en/policy.js?v=0.46.2"></script>
-<script src="engine-en/tutor-lines.js?v=0.46.2"></script>
-<script src="engine-en/tutor.js?v=0.46.2"></script>
+<script src="firebase-config.js?v=0.47.0"></script>
+<script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\.mp3(\?|$)/.test(u); })) }); }; sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>
+<script src="engine-en/gen.js?v=0.47.0"></script>
+<script src="engine-en/store.js?v=0.47.0"></script>
+<script src="engine-en/backup.js?v=0.47.0"></script>
+<script src="engine-en/net.js?v=0.47.0"></script>
+<script src="engine-en/fire.js?v=0.47.0"></script>
+<script src="engine-en/defaults.js?v=0.47.0"></script>
+<script src="engine-en/runtime.js?v=0.47.0"></script>
+<script src="engine-en/shell.js?v=0.47.0"></script>
+<script src="engine-en/hub.js?v=0.47.0"></script>
+<script src="engine-en/policy.js?v=0.47.0"></script>
+<script src="engine-en/tutor-lines.js?v=0.47.0"></script>
+<script src="engine-en/tutor.js?v=0.47.0"></script>
 </body>
 </html>

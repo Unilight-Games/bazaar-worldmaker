@@ -43,8 +43,8 @@ function growYear(rows) {
   if (!D) return;
   for (const [id, x] of DYN.city) {
     if (growHas(id, 'granary') && x.fam > 0.01) {
-      let dd = 0; for (const p of x.dParts) if (/^ความอดอยาก/.test(p[0])) { const v = p[1] * 0.45; p[1] -= v; dd += v; } x.death -= dd;
-      let du = 0; for (const p of x.uParts) if (/^ความอดอยาก/.test(p[0])) { const v = p[1] * 0.45; p[1] = Math.round((p[1] - v) * 10) / 10; du += v; } x.u = clamp(x.u - du, 0, 100); x.fam *= 0.55;
+      let dd = 0; for (const p of x.dParts) if (rowFam(p)) { const v = p[1] * 0.45; p[1] -= v; dd += v; } x.death -= dd;
+      let du = 0; for (const p of x.uParts) if (rowFam(p)) { const v = p[1] * 0.45; p[1] = Math.round((p[1] - v) * 10) / 10; du += v; } x.u = clamp(x.u - du, 0, 100); x.fam *= 0.55;
       x.dParts.push([GPROJ.granary.name + ' ช่วยไว้', -Math.round(dd * 1e4) / 1e4]);
     }
     const sadd = (t, v) => { x.sf += v; x.sParts.push([t, v]); };

@@ -66,10 +66,10 @@ function healthOf(r, k) {
   if (water) add('มีแม่น้ำหรือทะเลสาบให้น้ำสะอาด', 3);
   // crowding
   const ppl = r.people, tr = comTr(c.id);
-  add('คนอยู่แออัด โรคติดต่อง่าย', -2.5 * Math.max(0, Math.log2(Math.max(1, ppl) / 5000)));
+  add(ROW.crowdH, -2.5 * Math.max(0, Math.log2(Math.max(1, ppl) / 5000)));
   if (tr.includes('slum')) add('ย่านแออัด', -8);
   // food
-  const f = typeof foodOf === 'function' ? foodOf(c.id) : null; if (f) add('อาหารของคนทั่วไป', clamp((f.low.length - 6) * 0.8, -4, 8));
+  const f = typeof foodOf === 'function' ? foodOf(c.id) : null; if (f) add(ROW.diet, clamp((f.low.length - 6) * 0.8, -4, 8));
   if (E.cities[k] && E.cities[k].foodCut < 1) add('ที่ดินไม่พอเลี้ยงคน', -10 * (1 - E.cities[k].foodCut));
   // goods and services
   const have = cat => { const mk = E.MK && E.MK[k] && E.MK[k][cat]; if (!mk) return 0; const need = Math.max(1e-6, mk[1]); return clamp((mk[0] - mk[3] + mk[2]) / need, 0, 1.5); };
@@ -93,8 +93,8 @@ function healthOf(r, k) {
     add('พยาธิใบไม้ตับจากปลาน้ำจืดดิบ', -8 * rich('fwfish') * clamp(warm, 0.25, 1.2) * soft);
     add('เชื้อโรคจากหมูและเลือดดิบ', -4 * rich('pork') * soft);
     if (rich('veg') && !tr.includes('sewer') && law !== 'strict') add('ผักสดล้างน้ำไม่สะอาด', law === 'basic' ? -1 : -2);
-    if (cold && greens < 0.3) add('วิตามินจากเนื้อและเครื่องในดิบในแดนไร้ผัก', 4);
-  } else if (cold && greens < 0.3 && f) add('ขาดผักผลไม้ในแดนหนาว (โรคลักปิดลักเปิด)', -3);
+    if (cold && greens < 0.3) add(ROW.rawMeat, 4);
+  } else if (cold && greens < 0.3 && f) add(ROW.scurvyCold, -3);
   s = clamp(s, 0, 100); const lv = s < 35 ? 0 : s < 50 ? 1 : s < 65 ? 2 : s < 80 ? 3 : 4;
   return { score: s, lv, life: hLife(s), plague: s < 40 ? 2 : s < 62 ? 1 : 0, parts, law };
 }

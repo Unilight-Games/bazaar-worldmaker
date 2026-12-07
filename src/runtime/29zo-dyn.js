@@ -177,15 +177,15 @@ function dynYear(rows) {
     const f = clamp((life - 35) / 55, 0, 1);
     const birth = TU('dynBirth') * (1 - 0.45 * f) * (has('bigfamily') ? 1.2 : 1) * (has('smallfam') ? 0.8 : 1) * (has('midwife') ? 1.04 : 1) * (has('deathcult') ? 0.9 : 1) * (0.8 + 0.2 * Math.min(1, fr)) * (1 - 0.3 * fam) * (pl ? 0.85 : 1) / (1 + 0.4 * Math.max(0, pm - 1)) * (r.s && HOOK.on('eraBirth') ? eraOf(r.s).birth : 1);
     let viol = 0; for (const t of tr) viol += DVIOL[t] || 0;
-    const dParts = [['อายุขัยราว ' + life + ' ปี', TU('dynDeath') / life]];
-    if (fam > 0.01) dParts.push([has('cannibal') ? 'ความอดอยาก (กินคนตายจึงรอดมากขึ้น)' : 'ความอดอยาก', 0.04 * fam * stay * (has('cannibal') ? 0.5 : 1)]);
-    if (pl) dParts.push(['โรคระบาด', pl.s * (1 - hs / 200)]);
-    if (viol) dParts.push(['การฆ่าและพิธีกรรม', viol]);
+    const dParts = [[ROW.age + ' ' + life + ' ปี', TU('dynDeath') / life]];
+    if (fam > 0.01) dParts.push([has('cannibal') ? ROW.famEat : ROW.fam, 0.04 * fam * stay * (has('cannibal') ? 0.5 : 1)]);
+    if (pl) dParts.push([ROW.plague, pl.s * (1 - hs / 200)]);
+    if (viol) dParts.push([ROW.kill, viol]);
     if (pm > 1.05) dParts.push(['คนแน่นกว่าที่เคย', 0.012 * (pm - 1)]);
     if (ec.lx) for (const [t, v] of ec.lx.die) dParts.push([tf('งานหนัก: @1', t), v]);   // v0.34.0: long hours, convicts, slaves in the fields (29zzk)
     if (un0 >= 75) dParts.push(['การปราบการลุกฮือ', 0.008]);
     const EVX = typeof evAt === 'function' ? evAt(id, r.s) : null; if (EVX) for (const [e, f] of EVX.list) { const d0 = (EVK[e.k][1].death || 0) * f; if (d0) dParts.push([evLabel(e, f), d0]); }
-    if (r.raid) dParts.push(['การปล้นสะดม', 0.02 * r.raid.share]);
+    if (r.raid) dParts.push([ROW.raid, 0.02 * r.raid.share]);
     const death = dParts.reduce((a, x) => a + x[1], 0), ag = D && D.ag && D.ag[id] || agInit(life);
     // the classes: how far apart the rich and the poor are
     const cl = r.cls, hiH = cl && cl.hi.n > 0.5 ? cl.hi.inc / cl.hi.n : 0, loN = cl ? cl.low.n + cl.poor.n : 0, loH = loN > 0.5 ? (cl.low.inc + cl.poor.inc) / loN : 0, gap = hiH > 0 && loH > 0 ? Math.max(1, hiH / loH) : 4;
@@ -199,7 +199,7 @@ function dynYear(rows) {
     uadd('เสถียรภาพ ' + Math.round(r.stab == null ? 55 : r.stab), 0.9 * (60 - (r.stab == null ? 55 : r.stab)));
     if (infl > 0.03) uadd('เงินเฟ้อ ' + Math.round(infl * 1000) / 10 + '% ต่อปี', Math.min(25, 150 * (infl - 0.03)));
     uadd('ช่องว่างระหว่างคนรวยกับคนจน ' + Math.round(gap) + ' เท่า', 5 * clamp(Math.log2(gap) - 4, 0, 4));
-    if (fam > 0.01) uadd('ความอดอยาก', 35 * fam * scape); if (pl) uadd('โรคระบาด', 18 * scape);
+    if (fam > 0.01) uadd(ROW.fam, 35 * fam * scape); if (pl) uadd(ROW.plague, 18 * scape);
     if (mn > 0.02) uadd('ชนกลุ่มน้อยในเมือง ' + Math.round(mn * 100) + '%', 14 * mn * (has('xeno') ? 1.5 : 1));
     if (D && D.rv && D.rv[id] > 0) uadd('ลุกฮือมาแล้ว ' + D.rv[id] + ' ปี', 8);
     if (EVX) for (const [e, f] of EVX.list) { const v0 = (EVK[e.k][1].unrest || 0) * f; if (v0) uadd(evLabel(e, f), v0); }

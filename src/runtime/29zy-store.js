@@ -14,9 +14,14 @@ const STORE = [
 const STOREP = { none: ['ไม่มีนโยบาย', 0, 'แต่ละชุมชนดูแลคลังของตัวเอง'], granary: ['ยุ้งฉางหลวงทุกชุมชน', 1, 'รัฐสร้างยุ้งฉางให้ทุกชุมชนที่ยังไม่มี'], reserve: ['คลังสำรองทั่วประเทศ', 2, 'รัฐสร้างโกดังสำรองให้ทุกชุมชนที่ยังไม่มี'] };
 const STOREK = { capital: 2, city: 1, town: 1, fort: 1 };
 ECO.store = {};
+// v0.47.0: the kind of each community, looked up once and kept until something changes (STORE_KIND is let go with the kept
+// rows of 29ye-once.js). storeTier is asked for every good of every community in a year; it used to make the whole list of
+// communities anew for each ask and search it: 180 communities, 36 goods, three asks, 180 copies a time.
+let STORE_KIND = null;
 function storeTier(id) {
-  const v = visibleCities().find(c => c.id === id), own = ECO.store[id], s = typeof govState === 'function' ? govState(id) : null, pol = s && s.sys !== 'anar' && STOREP[s.store] ? STOREP[s.store][1] : 0;
-  let t = own != null ? own : STOREK[v && v.kind] || 0, by = own != null ? 'own' : 'kind';
+  if (!STORE_KIND) { STORE_KIND = new Map(); for (const c of visibleCities()) STORE_KIND.set(c.id, c.kind); }
+  const kind = STORE_KIND.get(id), own = ECO.store[id], s = typeof govState === 'function' ? govState(id) : null, pol = s && s.sys !== 'anar' && STOREP[s.store] ? STOREP[s.store][1] : 0;
+  let t = own != null ? own : STOREK[kind] || 0, by = own != null ? 'own' : 'kind';
   if (pol > t) { t = pol; by = 'state'; } if (t < 1 && typeof growHas === 'function' && growHas(id, 'granary')) { t = 1; by = 'built'; }
   return { t: clamp(t, 0, STORE.length - 1), by };
 }
@@ -32,8 +37,8 @@ storeKeep = (c, cat, k) => 1 - (1 - k) * storeOf(c.id).rot;
 // hunger is softer with something put by
 function storeYear() {
   for (const [id, x] of DYN.city) { const S = storeOf(id); if (S.fam === 1 || !(x.fam > 0.01)) continue;
-    let dd = 0; for (const p of x.dParts) if (/^ความอดอยาก/.test(p[0])) { const v = p[1] * (1 - S.fam); p[1] -= v; dd += v; } x.death -= dd;
-    let du = 0; for (const p of x.uParts) if (/^ความอดอยาก/.test(p[0])) { const v = p[1] * (1 - S.fam); p[1] = Math.round((p[1] - v) * 10) / 10; du += v; } x.u = clamp(x.u - du, 0, 100);
+    let dd = 0; for (const p of x.dParts) if (rowFam(p)) { const v = p[1] * (1 - S.fam); p[1] -= v; dd += v; } x.death -= dd;
+    let du = 0; for (const p of x.uParts) if (rowFam(p)) { const v = p[1] * (1 - S.fam); p[1] = Math.round((p[1] - v) * 10) / 10; du += v; } x.u = clamp(x.u - du, 0, 100);
     if (dd > 0) x.dParts.push([S.name + ' ช่วยไว้', -Math.round(dd * 1e4) / 1e4]); }
 }
 { const dy = dynYear; dynYear = function (rows) { dy(rows); try { storeYear(); } catch (err) { console.error('store', err); } }; }

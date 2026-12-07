@@ -225,7 +225,7 @@ function statLine(st, id, scope) {
     + `</div></details>`;
 }
 function statPanel(id) { return `<div class="statpanel">${['well', 'stab', 'health', 'unrest', 'safety', 'lit', 'control', 'grow', 'food'].map(st => statLine(st, id)).join('')}</div>`; }
-document.addEventListener('click', e => {
+__on(document, 'click', e => {
   const b = e.target.closest ? e.target.closest('[data-slock]') : null; if (!b || !editable) return; const d = b.closest('[data-stat]'); if (!d) return;
   const st = d.dataset.stat, id = d.dataset.sid, k = lockKey(st, id);
   if (b.dataset.slock === 'off') delete ECO.lock[k];
@@ -238,7 +238,7 @@ function profileCity(id) {
   const v = visibleCities().find(c => c.id === id), E = ECON, ec = E && E.cities.find(c => c.id === id); if (!v || !ec) return '';
   const s = govState(id), b = belCity(id), kind = (CK[v.kind] || CK.city).name, g = st => { const o = statGet(st, id); return o ? STAT[st].tiers[o.t][1] : null; }, H = HEALTH.get(id), x = dynCity(id);
   const L = [];
-  L.push(`${v.name || 'ชุมชนไม่มีชื่อ'} เป็น${kind}${s ? 'ของ' + s.name : 'ที่ไม่ขึ้นกับรัฐใด'} มีผู้คนราว ${Math.round(ec.people).toLocaleString('en-US')} คน${b.cul ? ' เป็นชาว' + b.cul.name.replace(/^ชาว/, '') : ''}${b.rel ? ' นับถือ' + b.rel.name : ''}`);
+  L.push(`${v.name || 'ชุมชนไม่มีชื่อ'} เป็น${kind}${s ? 'ของ' + s.name : 'ที่ไม่ขึ้นกับรัฐใด'} มีผู้คนราว ${Math.round(ec.people).toLocaleString('en-US')} คน${b.cul ? ' เป็นชาว' + b.cul.name.replace(/^ชาว/ /* i18n:re */, '') : ''}${b.rel ? ' นับถือ' + b.rel.name : ''}`);
   const tr = comTr(id).map(k => COMT[k] && COMT[k].name).filter(Boolean); if (tr.length) L.push('เป็นที่รู้จักในฐานะ' + tr.join(' ') );
   if (g('well')) L.push(`ชีวิตความเป็นอยู่${g('well')} บ้านเมือง${g('stab') || ''}${x ? ' ความปลอดภัยอยู่ในขั้น' + g('safety') : ''}`);
   if (H) L.push(`สุขภาพ${HLV[H.lv][0]} อายุขัยเฉลี่ยราว ${H.life} ปี`);
@@ -256,7 +256,7 @@ function profileState(s) {
   return out.join(' ');
 }
 const profileBox = t => `<details class="efold profilebox"><summary>โปรไฟล์เป็นข้อความ</summary><textarea readonly rows="5" style="width:100%">${esc(t)}</textarea><div class="btns"><button type="button" class="btn" data-copyprof="1">คัดลอก</button></div></details>`;
-document.addEventListener('click', e => { const b = e.target.closest ? e.target.closest('[data-copyprof]') : null; if (!b) return; const t = b.closest('.profilebox').querySelector('textarea'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => flash('คัดลอกโปรไฟล์แล้ว'), () => { document.execCommand('copy'); flash('คัดลอกโปรไฟล์แล้ว'); }); } catch (err) { document.execCommand('copy'); flash('คัดลอกโปรไฟล์แล้ว'); } });
+__on(document, 'click', e => { const b = e.target.closest ? e.target.closest('[data-copyprof]') : null; if (!b) return; const t = b.closest('.profilebox').querySelector('textarea'); t.select(); try { navigator.clipboard.writeText(t.value).then(() => flash('คัดลอกโปรไฟล์แล้ว'), () => { document.execCommand('copy'); flash('คัดลอกโปรไฟล์แล้ว'); }); } catch (err) { document.execCommand('copy'); flash('คัดลอกโปรไฟล์แล้ว'); } });
 
 // ---- the state's card: legitimacy as a figure, the expectation, the unhappy, the paragraph ----
 { const rs = raidStateHTML; raidStateHTML = function (s) { const h = rs(s); if (!ECON || s.sys === 'anar') return h; return h + `<h4>ค่าสถานะของรัฐ</h4><div class="statpanel">${statLine('legit', s.id)}</div><h4>กลุ่มที่ไม่พอใจ</h4>${factionsHTML(s)}${profileBox(profileState(s))}`; }; }
@@ -310,7 +310,7 @@ wiEl.addEventListener('click', e => { const b = e.target.closest('[data-wi]'); i
 { const es = ecoSaveNow; ecoSaveNow = function () { if (WHATIF) { ecoDirty = true; return; } return es(); }; }
 { const ts = tlSaveNow; tlSaveNow = function () { if (WHATIF) { tlDirty = true; return; } return ts(); }; }
 { const ec = econCompute; econCompute = function () { const E = ec(); if (WHATIF) setTimeout(wiRender, 0); return E; }; }
-document.addEventListener('click', e => { const b = e.target.closest ? e.target.closest('[data-wistart]') : null; if (b) wiStart(); });
+__on(document, 'click', e => { const b = e.target.closest ? e.target.closest('[data-wistart]') : null; if (b) wiStart(); });
 
 // ---- the overview: the events, and the button to try ----
 { const g = ecoGdpHTML; ecoGdpHTML = function () { return `<div class="btns" style="margin:0 0 8px"><button type="button" class="btn" data-wistart="1"${editable && !WHATIF ? '' : ' disabled'} title="ลองเปลี่ยนรัฐ ความเชื่อ กฎ หรือองค์กร แล้วเทียบผลก่อนตัดสินใจเก็บ">ลองถ้าเกิดว่า</button></div>` + g() + eventsHTML(); }; }

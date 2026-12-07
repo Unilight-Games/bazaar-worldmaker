@@ -19,7 +19,7 @@ function applyFixes(list) {
   doOp(ops.length === 1 ? ops[0] : { k: 'm', ops });
   flash(ops.length === 1 ? 'ย้ายเมืองตามข้อเสนอแล้ว กดย้อนเพื่อเอาคืน' : `ย้ายเมืองตามข้อเสนอ ${ops.length} เมืองแล้ว กดย้อนเพื่อเอาคืน`);
 }
-function lookAt(x, y, z) {                          // the view on a point of the map, at z times the whole-map scale
+function lookAtZoom(x, y, z) {                      // the view on a point of the map, at z times the whole-map scale (v0.47.0: it was named lookAt, as a later function is, and the later one took its place: the zoom asked for here was never used)
   const w = box.clientWidth - padR() - padL(), h = boxH(); view.s = fitS * z; clampView();
   view.x = padL() + w / 2 - x * view.s; view.y = h / 2 - y * view.s; clampView(); requestDraw();
 }
@@ -30,7 +30,7 @@ function renderFixes() {
     + (list.length > 1 ? '<div class="btns"><button type="button" class="btn" id="fixAll">ย้ายทั้งหมด</button></div>' : '')
     + '<p class="note">เส้นประบนแผนที่ชี้จากที่ตั้งตอนนี้ไปช่องที่เสนอ ถนนกับเส้นการค้าของเมืองหาทางใหม่เอง กดย้อนได้ทุกครั้ง</p>';
   for (const b of document.querySelectorAll('#fixbody [data-fix]')) b.onclick = () => applyFixes(activeFixes().filter(f => f.id === b.dataset.fix));
-  for (const b of document.querySelectorAll('#fixbody [data-see]')) b.onclick = () => { const f = FIXES.find(x => x.id === b.dataset.see); if (f) { lookAt((f.from[0] + f.x) / 2, (f.from[1] + f.y) / 2, 4); selectCity(f.id); } };
+  for (const b of document.querySelectorAll('#fixbody [data-see]')) b.onclick = () => { const f = FIXES.find(x => x.id === b.dataset.see); if (f) { lookAtZoom((f.from[0] + f.x) / 2, (f.from[1] + f.y) / 2, 4); selectCity(f.id); } };
   const all = $('fixAll'); if (all) all.onclick = () => applyFixes(activeFixes());
 }
 function drawFixes(c, px) {                         // in the city mode: a dashed arrow from each such city to the hex proposed for it

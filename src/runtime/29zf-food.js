@@ -339,7 +339,7 @@ const FPANG = ['starch', 'meat', 'seafood', 'dairy', 'vegany', 'fruitany', 'legu
 function foodPantryHTML(f) {
   if (!f.have || !HOOK.on('foodGroups')) return '';
   const R = new Map(f.have.map(x => [x[0], x[1]])), used = new Set(), rows = [];
-  for (const g of [...FPANG, ...FUSR.grp.map(x => x.id)]) { const L = (FGROUP[g] || []).filter(t => R.has(t)); if (!L.length && FUSR.keys.has(g)) continue; for (const t of L) used.add(t); rows.push(`<div class="tr w"><b>${esc(FGROUPN[g] ? FGROUPN[g].replace(/ใดก็ได้$/, '') : g)}</b>: ${L.length ? L.map(t => `${esc(FTAG[t])} <small>(${fLv(R.get(t))})</small>`).join(' · ') : '<span class="neg">ไม่มี</span>'}</div>`); }
+  for (const g of [...FPANG, ...FUSR.grp.map(x => x.id)]) { const L = (FGROUP[g] || []).filter(t => R.has(t)); if (!L.length && FUSR.keys.has(g)) continue; for (const t of L) used.add(t); rows.push(`<div class="tr w"><b>${esc(FGROUPN[g] ? FGROUPN[g].replace(/ใดก็ได้$/ /* i18n:re */, '') : g)}</b>: ${L.length ? L.map(t => `${esc(FTAG[t])} <small>(${fLv(R.get(t))})</small>`).join(' · ') : '<span class="neg">ไม่มี</span>'}</div>`); }
   const rest = f.have.filter(x => !used.has(x[0])); if (rest.length) rows.push(`<div class="tr w"><b>อื่น ๆ</b>: ${rest.map(x => `${esc(FTAG[x[0]])} <small>(${fLv(x[1])})</small>`).join(' · ')}</div>`);
   const near = (f.near || []).slice(0, 8).map(x => `${esc(x.d.name)} <small>(ขาด${esc(x.miss.split('|').map(ftagName).join('หรือ'))})</small>`);
   return `<details class="efold" data-fold="pantry"><summary>ตู้กับข้าว <small>${f.have.length} อย่าง เทียบกับชุมชนอื่นในแผนที่</small></summary><div class="eform">${rows.join('')}${near.length ? `<div class="tr w"><b>ขาดอีกอย่างเดียวก็ทำได้</b>: ${near.join(' · ')}</div>` : ''}</div></details>`;

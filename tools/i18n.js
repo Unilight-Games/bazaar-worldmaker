@@ -86,9 +86,33 @@ function jsFile(src, D) {
   }
   return s;
 }
+// v0.47.0: what this tool cannot put into English, and so must not carry Thai that the page reads back. A pattern (/^ความอดอยาก/)
+// and the name of a field ({ 'คู่ค้า': 1 }) stay as they are written, while the text they are matched against turns English:
+// on the English page they then match nothing, and nothing says so. Until v0.46.2 eighteen rules of the year found their rows
+// this way and two cards their headings; the English page reckoned another world and no test saw it. So the build stops on
+// either, unless the line carries i18n:keep (text a parser reads back in Thai on both pages) or the pattern is followed by the
+// mark i18n:re (it is meant to stay Thai: it only trims a Thai name for show, or it names its English beside the Thai).
+// Thai that stands only inside a class of characters ([ก-๙]) is no text to match and passes.
+function guard(src) {
+  const ast = acorn.parse(src, { ecmaVersion: 'latest', allowReturnOutsideFunction: true, allowHashBang: true, locations: true }), bad = [], lines = src.split('\n');
+  const at = n => { const L = lines[n.loc.start.line - 1] || ''; return { L, c: n.loc.start.column }; };
+  walk.full(ast, n => {
+    if (n.type === 'Literal' && n.regex && TH.test(n.regex.pattern)) {
+      if (!TH.test(n.regex.pattern.replace(/\[(?:\\.|[^\]\\])*\]/g, ''))) return;
+      const { L } = at(n); if (L.includes('i18n:keep') || /^\s*\/\*\s*i18n:re\s*\*\//.test(src.slice(n.end, n.end + 24))) return;
+      bad.push('line ' + n.loc.start.line + ': the pattern ' + src.slice(n.start, n.end).slice(0, 60));
+    } else if (n.type === 'Property' && !n.computed) {
+      const k = n.key, t = k.type === 'Literal' ? String(k.value) : k.name; if (!TH.test(t || '')) return;
+      const { L } = at(k); if (L.includes('i18n:keep')) return;
+      bad.push('line ' + k.loc.start.line + ': the field name ' + JSON.stringify(t).slice(0, 60));
+    }
+  });
+  return bad;
+}
 const [mode, ...args] = process.argv.slice(2);
 if (mode === 'js' || mode === 'html') {
   const [inp, outp, dict] = args, D = JSON.parse(fs.readFileSync(dict, 'utf8')), src = fs.readFileSync(inp, 'utf8');
+  if (mode === 'js') { const bad = guard(src); if (bad.length) { process.stderr.write(path.basename(inp) + ': Thai that the English build cannot follow (see guard() in tools/i18n.js):\n  ' + bad.join('\n  ') + '\n'); process.exit(3); } }
   const out = mode === 'js' ? jsFile(src, D) : tr(src, D);
   if (mode === 'js') acorn.parse(out, { ecmaVersion: 'latest', allowReturnOutsideFunction: true });   // the English file must still parse
   fs.writeFileSync(outp, out);

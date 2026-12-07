@@ -37,7 +37,7 @@ function popRates(o, Lh, b0) {
 // what else kills (hunger, plague, raids, crowding...) falls a little harder on the young and the old
 const POPW = [1.25, 0.85, 1.4];
 const POP_CROWD = 'คนแน่นกว่าที่เคย';
-const popExtra = x => { let e = 0; for (const p of x.dParts || []) if (p[0] !== POP_AGE_ROW && p[0] !== POP_CROWD && !/^อายุขัยราว/.test(p[0])) e += p[1]; return e; };
+const popExtra = x => { let e = 0; for (const p of x.dParts || []) if (p[0] !== POP_AGE_ROW && p[0] !== POP_CROWD && !rowAge(p)) e += p[1]; return e; };
 const popLh = (id, x) => { const H = typeof HEALTH !== 'undefined' && HEALTH.get(id); return H && H.score != null ? hLife(H.score) : x.life; };
 // a town's peoples by age: from the years when there, else from its mix of peoples with the ages their lives give
 function kaOf(D, id, mix) {
@@ -111,8 +111,8 @@ function kinClassOf(id, m) {
 // the poor go hungrier and sicker: a people with more of its own in want bears more of the town's hunger and plague
 { const ku = kinUneven; kinUneven = function (id, k, x, m, E, fit, memo) {
   const U = ku(id, k, x, m, E, fit, memo);
-  try { if (U.ids.length < 2) return U; const C = kinClassOf(id, m); if (!C) return U; const part = re => { let v = 0; for (const p of x.dParts || []) if (re.test(p[0])) v += p[1]; return v; };
-    const hard = part(/^ความอดอยาก|^โรคระบาด/); if (!(hard > 0)) return U; const want = r => C[r] ? C[r][3] + C[r][4] + 0.5 * C[r][2] : 0; let wm = 0; for (const r of U.ids) wm += m[r] * want(r); if (!(wm > 0)) return U;
+  try { if (U.ids.length < 2) return U; const C = kinClassOf(id, m); if (!C) return U; const part = is => { let v = 0; for (const p of x.dParts || []) if (is(p)) v += p[1]; return v; };
+    const hard = part(p => rowFam(p) || rowIs(p, ROW.plague)); if (!(hard > 0)) return U; const want = r => C[r] ? C[r][3] + C[r][4] + 0.5 * C[r][2] : 0; let wm = 0; for (const r of U.ids) wm += m[r] * want(r); if (!(wm > 0)) return U;
     for (const r of U.ids) { const e = 0.5 * hard * (want(r) / wm - 1); if (Math.abs(e) < 1e-4) continue; U.ex[r] += e; U.why[r].push([e > 0 ? 'ยากจนกว่าเผ่าอื่นจึงอดและป่วยหนักกว่า' : 'มีกินมีใช้กว่าเผ่าอื่นจึงรอดมากกว่า', e]); }
   } catch (err) { console.error('kin class', err); }
   return U; }; }

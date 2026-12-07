@@ -1,10 +1,10 @@
 // ---------- the trade in motion ----------
 // Boats and caravans run along the trade lines, each carrying one category of goods: as many on a line as its loads call for,
 // each way in proportion to what goes each way, quicker afloat than on land. Two looks: a spark in the colour of its goods, or a
-// little ship or wagon flying a pennant in that colour, the way the trade of EU4 is seen moving on its map. They are drawn on a
+// little ship or wagon flying a pennant in that colour. They are drawn on a
 // canvas of their own over the map, so the map itself is drawn again only when something on it changes.
 const FXSPEED = { water: 9, land: 3.2 };           // map units a second: a ship crosses a hex in about a second and a half, a wagon in four
-let fxMode = 'dots', fxSet = null, fxRaf = 0, fxFocus = null;
+let fxMode = 'dots', fxSet = null, fxRaf = 0, fxFocus = null, fxNap = 0;
 try {
   const m = localStorage.getItem('gresland-trade-motion');
   if (FXMODES[m]) fxMode = m; else if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) fxMode = 'off';
@@ -88,7 +88,13 @@ function fxClear() { fxc.setTransform(1, 0, 0, 1, 0, 0); fxc.clearRect(0, 0, fx.
 function fxFrame(now) {
   fxRaf = 0;
   if (!fxRunning()) { fxClear(); return; }
+  // v0.47.0: a stroke under way has the frame to itself: the runners stand where they are until the pointer lifts (a drag
+  // or a pinch that moves the view is no stroke: there they must move with the map)
+  if (econHeld && !pinch && !(act && act.k === 'pan')) { fxRaf = requestAnimationFrame(fxFrame); return; }
   if (!fxSet || fxSet.key !== ECON.ver + '|' + tcat) fxSet = fxBuild();
+  // v0.47.0: nothing runs on this map (no trade yet, or none of the goods shown): until then the loop wiped a canvas the size
+  // of the screen sixty times a second for nothing, on a new empty map too. Now it wipes once and looks again twice a second.
+  if (!fxSet.movers.length) { if (!fxSet.blank) { fxClear(); fxSet.blank = true; } fxNap = setTimeout(() => { fxNap = 0; fxKick(); }, 500); return; }
   const fk = mode === 'trade' && tsel ? tsel + '|' + ECON.ver + '|' + tcat : '';
   if (!fxFocus || fxFocus.key !== fk) fxFocus = { key: fk, set: fk ? focusLinks(tsel) : null };
   const t = now / 1000, z = view.s / fitS, ships = fxMode === 'ships';
@@ -124,7 +130,7 @@ function fxFrame(now) {
   fxc.globalAlpha = 1;
   fxRaf = requestAnimationFrame(fxFrame);
 }
-function fxKick() { if (fxRunning()) { if (!fxRaf) fxRaf = requestAnimationFrame(fxFrame); } else { if (fxRaf) cancelAnimationFrame(fxRaf); fxRaf = 0; fxClear(); } }
+function fxKick() { clearTimeout(fxNap); fxNap = 0; if (fxRunning()) { if (!fxRaf) fxRaf = requestAnimationFrame(fxFrame); } else { if (fxRaf) cancelAnimationFrame(fxRaf); fxRaf = 0; fxClear(); } }
 function setFxMode(m) {
   fxMode = FXMODES[m] ? m : 'dots';
   try { localStorage.setItem('gresland-trade-motion', fxMode); } catch (err) { /* the choice lasts this visit */ }

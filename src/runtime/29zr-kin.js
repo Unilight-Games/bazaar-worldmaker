@@ -189,8 +189,8 @@ const kinRulers = (s, memo) => { if (!s || s.sys === 'anar') return null; let o 
 const kinHated = (m, r) => { const o = kinById(r); if (!o) return 0; let v = 0; for (const [q, s] of Object.entries(m)) { if (q === r || !(s > 0)) continue; const Q = kinById(q); if (Q && Q.rel[r] === -1) v += s * Math.sqrt(kinTrFx(Q).hate * kinTrFx(o).hate); } return v; };
 function kinUneven(id, k, x, m, E, fit, memo) {
   const F = o => kinTrFx(o), ids = Object.keys(m).filter(r => kinById(r) && m[r] > 0), ex = {}, why = {};
-  const part = re => { let v = 0; for (const p of x.dParts || []) if (re.test(p[0])) v += p[1]; return v; };
-  const plD = part(/^โรคระบาด/), faD = part(/^ความอดอยาก/), MK = E && E.MK && E.MK[k], have = cat => { const b = MK && MK[cat]; return b && b[1] > 0 ? clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5) : 1; };
+  const part = is => { let v = 0; for (const p of x.dParts || []) if (is(p)) v += p[1]; return v; };
+  const plD = part(p => rowIs(p, ROW.plague)), faD = part(rowFam), MK = E && E.MK && E.MK[k], have = cat => { const b = MK && MK[cat]; return b && b[1] > 0 ? clamp((b[0] - b[3] + b[2]) / b[1], 0, 1.5) : 1; };
   const sg = Math.max(0, 1 - have('grain')), sp = Math.max(0, 1 - have('protein')), R = kinRulers(govState(id), memo);
   const plW = o => clamp(1 - 0.3 * o.res, 0.3, 1.9) * F(o).plague, faW = o => { const d = KDIET[o.diet] || KDIET.all; return F(o).famine * (0.4 + (d[1] * sg + d[2] * sp) / Math.max(0.1, d[1] + d[2])); };
   let plM = 0, faM = 0; for (const r of ids) { const o = kinById(r); plM += m[r] * plW(o); faM += m[r] * faW(o); }

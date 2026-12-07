@@ -69,7 +69,7 @@ function fuelState(c, k) {
   try {
     const c = r.c; if (!c || (typeof lockOf === 'function' && lockOf('health', c.id))) return H; const F = fuelState(c, k); if (!F) return H; c.fuelR = F.ratio;
     const pen = FUEL_PEN * F.short * F.cw * townFx(c).harm;
-    if (pen >= 0.5) { H.parts.push(['เชื้อเพลิงไม่พอให้ความอบอุ่น', -Math.round(pen * 10) / 10]); H.score -= pen; if (typeof hRedo === 'function') hRedo(H, c.id); }
+    if (pen >= 0.5) { H.parts.push([ROW.fuelH, -Math.round(pen * 10) / 10]); H.score -= pen; if (typeof hRedo === 'function') hRedo(H, c.id); }
   } catch (err) { console.error('warmth', err); }
   return H;
 }; }
@@ -126,10 +126,10 @@ function wildThreat(c) {
       // v0.31.1: those who choose where to go weigh the cold more than those who stay weigh leaving (29zo: the movers' choice)
       if (s > 0.02) { x.att -= 20 * s; x.refuge = (x.refuge || 0) + 0.04 * s; x.coldS = s; }
       const v = Object.keys(ECO.kinw).length ? wildThreat(c) : 0;
-      if (v > 0.2) { const sf = Math.min(25, v), dd = Math.min(0.004, v * 0.0002); x.sf = Math.max(0, x.sf - sf); if (x.sParts) x.sParts.push(['ชนเผ่าในป่าที่ปล้นอยู่ใกล้ ๆ', -Math.round(sf * 10) / 10]); x.death += dd; if (x.dParts) x.dParts.push(['ถูกชนเผ่าในป่าปล้น', dd]); x.wildV = v; }
+      if (v > 0.2) { const sf = Math.min(25, v), dd = Math.min(0.004, v * 0.0002); x.sf = Math.max(0, x.sf - sf); if (x.sParts) x.sParts.push(['ชนเผ่าในป่าที่ปล้นอยู่ใกล้ ๆ', -Math.round(sf * 10) / 10]); x.death += dd; if (x.dParts) x.dParts.push([ROW.wildRaid, dd]); x.wildV = v; }
       // why people leave, the strongest push first
-      const part = re => { let a = 0; for (const p of x.dParts || []) if (re.test(p[0])) a += p[1]; return a; };
-      const W = [['raid', 0.25 * (part(/ปล้น/) > 0 ? Math.min(1, part(/ปล้น/) * 200) : 0)], ['hunger', 0.07 * (x.fam || 0)], ['plague', x.pl ? 0.05 : 0], ['unrest', (x.u || 0) >= 75 ? 0.04 : 0], ['cold', 0.04 * s]].sort((a, b) => b[1] - a[1]);
+      const raided = (() => { let a = 0; for (const p of x.dParts || []) if (rowIs(p, ROW.raid, ROW.wildRaid)) a += p[1]; return a; })();
+      const W = [['raid', 0.25 * (raided > 0 ? Math.min(1, raided * 200) : 0)], ['hunger', 0.07 * (x.fam || 0)], ['plague', x.pl ? 0.05 : 0], ['unrest', (x.u || 0) >= 75 ? 0.04 : 0], ['cold', 0.04 * s]].sort((a, b) => b[1] - a[1]);
       x.mvWhy = W[0][1] > 0.005 ? W[0][0] : 'better';
     });
   } catch (err) { console.error('warmth year', err); }

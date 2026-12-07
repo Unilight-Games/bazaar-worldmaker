@@ -665,12 +665,7 @@ function sideButtons() { for (const [k, u, r] of [['eco', 'ecoUndo', 'ecoRedo'],
 const __ecoChanged = ecoChanged;
 ecoChanged = function (tables) { __ecoChanged(tables); sideNote('eco'); };
 $('ecoUndo').onclick = () => sideStep('eco', true); $('ecoRedo').onclick = () => sideStep('eco', false);
-__on(window, 'keydown', e => {
-  return;                                           // v0.18.5: the one key handler in the input code steps this history now
-  if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || !editable) return;
-  const k = mode === 'econ' ? 'eco' : mode === 'climate' && clTool ? 'clim' : null, key = e.key.toLowerCase(); if (!k || (key !== 'z' && key !== 'y')) return;
-  e.preventDefault(); e.stopImmediatePropagation(); sideStep(k, key === 'z' && !e.shiftKey);
-}, true);
+// (v0.18.5: the one key handler in the input code steps this history; the handler that stood here returned on its first line and was taken out in v0.47.0)
 
 // ---- trade lines keep clear of a rival's land and waters where another way exists ----
 let AVOIDZ = null, ECOPAIR = null, avoidKey = '', avoidArr = null, AVOID_ON = true;

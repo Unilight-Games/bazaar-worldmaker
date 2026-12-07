@@ -155,7 +155,7 @@ $('ecobody').addEventListener('change', e => {
   ecoChanged(false); ecoRender();
 });
 // a state set past the middle age shows it on its folded card
-{ const sc = stateChips; stateChips = function (s, cnt) { const i = eraIx(s); return sc(s, cnt) + (i ? `<span class="chip0" title="${esc(ERAS[i].n + ' · ' + energyDef(energyKey(s)).n)}">${esc(ERAS[i].n.replace(/^ยุค/, ''))}</span>` : ''); }; }
+{ const sc = stateChips; stateChips = function (s, cnt) { const i = eraIx(s); return sc(s, cnt) + (i ? `<span class="chip0" title="${esc(ERAS[i].n + ' · ' + energyDef(energyKey(s)).n)}">${esc(ERAS[i].n.replace(/^ยุค/ /* i18n:re */, ''))}</span>` : ''); }; }
 // ---------- a class of the owner's own as power ----------
 function eraUcatForm(u) {
   const ef = ERAK[u.ef] != null ? u.ef : 'ind';

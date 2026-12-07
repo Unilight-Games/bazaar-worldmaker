@@ -322,7 +322,7 @@ function ecoGlut() {
   const sug = Math.max(100, Math.round(ECO.unit / Math.pow(r / 1.2, 1.8) / 100) * 100); return { r, sug };
 }
 const glutHTML = (btn) => { const g = ecoGlut(); if (!g) return ''; return `<div class="tr w glutwarn"><em>${esc(tf('อาหารทั้งแผนที่มีมากกว่าที่คนกินราว @1 เท่า ทุกชุมชนมีพอจึงแทบไม่มีการค้า มักเกิดจากประชากรหนึ่งหน่วยของแบบจำลองมากเกินไป ตอนนี้หนึ่งหน่วยคือ @2 คน ค่าที่ทำให้อาหารใกล้กับที่กินราว @3 คน', g.r.toFixed(1), ecoNumF(ECO.unit), ecoNumF(g.sug)))}</em>${btn && editable ? ` <button type="button" class="btn" data-glutfix="${g.sug}">${esc(tf('ใช้ @1 คนต่อหน่วย', ecoNumF(g.sug)))}</button>` : ''}</div>`; };
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-glutfix]'); if (!b || !editable) return; const v = +b.dataset.glutfix; if (!(v >= 100)) return;
+__on(document, 'click', e => { const b = e.target.closest && e.target.closest('[data-glutfix]'); if (!b || !editable) return; const v = +b.dataset.glutfix; if (!(v >= 100)) return;
   ECO.unit = v; ECO.tier = ''; ECO.total = 0; ECO.cpp = clamp(ECO.central.per / ECO.unit, 1e-6, 1e9); ecoChanged(true); ecoRender(); });
 // the head of the GDP tab: the level, what follows from it, and what the land says
 function landHeadHTML() {

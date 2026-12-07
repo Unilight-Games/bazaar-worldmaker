@@ -2,7 +2,7 @@
 // the sheet for a new map, and the room around an open map.
 (function () {
   const MME = window.MME;
-  MME.VERSION = '0.46.2';
+  MME.VERSION = '0.47.0';
   MME.LANG = window.MME_LANG || 'th';   // v0.22.0: which twin of the page this is (build.py)
   MME.NAME = 'Bazaar Worldmaker';
   MME.GRESLAND_KM = 34;   // canon: the continent is about 12 million square kilometres, and the map draws it on 12,208 hexes
@@ -240,7 +240,7 @@
       if (data && data.format === 'map-maker-engine-library' && Array.isArray(data.maps)) { let n = 0, bare = 0; for (const one of data.maps.slice(0, 200)) { try { if (one.meta) delete one.meta.builtin; await store.importMap(one, false); n++; } catch (err) { if (err && err.code === 'nobase') bare++; /* a broken one is skipped */ } } await renderLibrary(); backup.soon(); toast('นำเข้าแล้ว: ' + n + ' ผืนจากไฟล์สำรองคลัง' + (bare ? ' ข้าม ' + bare + ' ผืนที่วาดบนพื้นเกรสแลนด์ เพราะไฟล์ไม่มีพื้นแผนที่มาด้วย ให้ส่งออกใหม่ด้วยเวอร์ชัน 0.8.2 ขึ้นไป' : ''), bare ? 9000 : undefined); return; }
       const meta = await store.importMap(data, false); await renderLibrary(); backup.soon(); toast('นำเข้าแล้ว: ' + meta.title);
     }
-    catch (err) { const own = err && (err.code === 'nobase' || /Bazaar|Map Maker|ขนาด|size/i.test(err.message)); toast(own ? err.message : 'อ่านไฟล์นี้ไม่ได้ ต้องเป็นไฟล์ .mapmaker.json ที่ส่งออกจากหน้านี้', err && err.code === 'nobase' ? 12000 : undefined); }
+    catch (err) { const own = err && (err.code === 'nobase' || /Bazaar|Map Maker|ขนาด|size/i /* i18n:re */.test(err.message)); toast(own ? err.message : 'อ่านไฟล์นี้ไม่ได้ ต้องเป็นไฟล์ .mapmaker.json ที่ส่งออกจากหน้านี้', err && err.code === 'nobase' ? 12000 : undefined); }
   };
 
   // ---------- a new map ----------

@@ -47,18 +47,18 @@ const dietCoast = c => { if (!(c.h >= 0)) return false; for (const i of brush(c.
   try {
     const c = r.c; if (!c || !HOOK.on('dietQ') || (typeof lockOf === 'function' && lockOf('health', c.id))) return H;
     const D = dietOf(c, k); if (!D) return H;
-    const set = (re, v) => { const i = H.parts.findIndex(p => re.test(p[0])); if (i < 0) return; H.score += v - H.parts[i][1]; if (Math.abs(v) < 0.05) H.parts.splice(i, 1); else H.parts[i][1] = Math.round(v * 10) / 10; };
+    const set = (name, v) => { const i = H.parts.findIndex(p => p[0] === name); if (i < 0) return; H.score += v - H.parts[i][1]; if (Math.abs(v) < 0.05) H.parts.splice(i, 1); else H.parts[i][1] = Math.round(v * 10) / 10; };
     const add = (t, v) => { if (Math.abs(v) < 0.3) return; H.parts.push([t, Math.round(v * 10) / 10]); H.score += v; };
     // the variety of the table at half its weight, the diet's quality beside it
-    { const i = H.parts.findIndex(p => p[0] === 'อาหารของคนทั่วไป'); if (i >= 0) set(/^อาหารของคนทั่วไป$/, H.parts[i][1] * 0.9); }
+    { const i = H.parts.findIndex(p => p[0] === ROW.diet); if (i >= 0) set(ROW.diet, H.parts[i][1] * 0.9); }
     add(tf('คุณภาพอาหาร @1/100', D.score), clamp((D.score - 50) / 40 * 6, -6, 4));
     // the healer's herbs
     { const i = H.parts.findIndex(p => p[0] === 'สมุนไพร'); if (i >= 0) { H.score -= H.parts[i][1]; H.parts.splice(i, 1); } add('สมุนไพรยา', 3 * clamp(D.mherb / 0.01, 0, 1)); }
     // the sicknesses of want
     const b = typeof belCity === 'function' ? belCity(c.id) : null, tr = [...(b && b.rel ? b.rel.tr : []), ...(b && b.cul ? b.cul.tr : [])];
-    const coldRaw = H.parts.some(p => /วิตามินจากเนื้อและเครื่องในดิบ/.test(p[0]));
-    const oldScurvy = H.parts.findIndex(p => /โรคลักปิดลักเปิด/.test(p[0])); if (oldScurvy >= 0) { H.score -= H.parts[oldScurvy][1]; H.parts.splice(oldScurvy, 1); }
-    if (D.P.greens < 0.2 && !coldRaw) add('ขาดผักผลไม้ (โรคลักปิดลักเปิด)', -3 * (1 - D.P.greens / 0.2));
+    const coldRaw = H.parts.some(p => rowIs(p, ROW.rawMeat));
+    const oldScurvy = H.parts.findIndex(p => rowIs(p, ROW.scurvyCold, ROW.scurvy)); if (oldScurvy >= 0) { H.score -= H.parts[oldScurvy][1]; H.parts.splice(oldScurvy, 1); }
+    if (D.P.greens < 0.2 && !coldRaw) add(ROW.scurvy, -3 * (1 - D.P.greens / 0.2));
     if (D.maize > 0.6 && D.beans < 0.05 && !tr.includes('nixtamal')) add('กินข้าวโพดเป็นหลัก (โรคเพลลากรา)', -4 * clamp((D.maize - 0.6) / 0.3, 0.3, 1));
     if (D.rice > 0.7 && c.ki <= 2 && D.P.protein < 0.85) add('ข้าวขัดขาวเป็นหลัก (โรคเหน็บชา)', -3 * clamp((D.rice - 0.7) / 0.25, 0.3, 1));
     if (D.sea < 0.01 && !dietCoast(c)) { let m = 0, n = 0; for (const i of brush(c.h >= 0 ? c.h : 0, 3)) { const e = eff(i); if (isW(e)) continue; n++; if (e === 'M') m++; } add('ขาดไอโอดีนในแผ่นดินลึก (โรคคอพอก)', -1.5 - 2 * (n ? m / n : 0)); }

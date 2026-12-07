@@ -98,6 +98,7 @@ def page(lang, pages, menu, mapt, folder):
     return '<!DOCTYPE html>\n<html lang="' + lang + '">\n<head>\n' + """<meta charset="utf-8">
 """ + lang_head(lang, pages) + """<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bazaar Worldmaker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2315171c'/%3E%3Cpath d='M32 8 52.8 20v24L32 56 11.2 44V20z' fill='%23cfa95e'/%3E%3Cpath d='M32 20 42.4 26v12L32 44 21.6 38V26z' fill='%2315171c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&family=Noto+Serif+Thai:wght@500;700&display=swap" rel="stylesheet">
@@ -164,6 +165,11 @@ if EN_OK:
     to_en('js', os.path.join(WEB, 'engine', 'defaults.js'), os.path.join(WEB, 'engine-en', 'defaults.js'))
 shutil.copytree(os.path.join(DIST, 'assets'), os.path.join(WEB, 'assets'))
 webhead = '<script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>\n<script src="firebase-config.js"></script>\n'
+# v0.47.0: the page on the web keeps its own files in the browser (src/web/sw.js says why and how). The page asks for the
+# keeper once it has loaded, and names the files it has just fetched so they are kept from this first visit.
+webhead += ('<script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () {'
+            ' var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\\.mp3(\\?|$)/.test(u); })) }); };'
+            ' sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>\n')
 # a browser keeps a script for a while after the page changes; the version in the address makes a new release fetch all of them at once
 VER = re.search(r"MME\.VERSION = '([0-9.]+)'", rd(os.path.join(SRC, 'shell.js'))).group(1)
 def webpage(idx, folder):
@@ -178,6 +184,8 @@ open(os.path.join(WEB, 'index.html'), 'w', encoding='utf-8').write(webpage(index
 if EN_OK: open(os.path.join(WEB, 'en.html'), 'w', encoding='utf-8').write(webpage(en_index, 'engine-en'))
 for f in ['firebase-config.js', 'database.rules.json']:
     shutil.copy(os.path.join(SRC, 'web', f), os.path.join(WEB, f))
+_sw = rd(os.path.join(SRC, 'web', 'sw.js')); assert _sw.count("'__VER__'") == 1
+open(os.path.join(WEB, 'sw.js'), 'w', encoding='utf-8').write(_sw.replace("'__VER__'", "'" + VER + "'"))
 open(os.path.join(WEB, '.nojekyll'), 'w').write('')
 
 if __name__ == '__main__':

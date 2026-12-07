@@ -147,7 +147,7 @@ const kinTrAny = () => ECO.kin.some(o => o.tr && o.tr.length);
 { const ho = healthOf; healthOf = function (r, k) {
   const H = ho(r, k); if (!ECO.kin.length || !kinTrAny()) return H; const id = r.c.id, v = kinTrTown(id); let d = 0;
   if (Math.abs(v.hp) >= 0.5) { H.parts.push(['คุณลักษณะของเผ่าพันธุ์', Math.round(v.hp * 10) / 10]); d += v.hp; }
-  if (v.crowd !== 1) for (const p of H.parts) if (/^คนอยู่แออัด/.test(p[0])) { const x = p[1] * (v.crowd - 1); p[1] = Math.round((p[1] + x) * 10) / 10; d += x; }
+  if (v.crowd !== 1) for (const p of H.parts) if (rowIs(p, ROW.crowdH)) { const x = p[1] * (v.crowd - 1); p[1] = Math.round((p[1] + x) * 10) / 10; d += x; }
   if (!d) return H; H.score += d; return hRedo(H, id);
 }; }
 // well-being and stability
@@ -167,9 +167,9 @@ function kinTrYear() {
     if (Math.abs(v.u) >= 0.5) { x.u = clamp(x.u + v.u, 0, 100); x.uParts.push([n, Math.round(v.u * 10) / 10]); }
     if (Math.abs(v.sf) >= 0.5) { x.sf = clamp(x.sf + v.sf, 0, 100); x.sParts.push([n, Math.round(v.sf * 10) / 10]); }
     x.att += v.att; x.pr = clamp(x.pr * v.plague, 0, 0.5);
-    const scale = (L, re, f, key) => { let d = 0; for (const p of L) if (re.test(p[0])) { const y = p[1] * (f - 1); p[1] += y; d += y; } if (key) x[key] += d; return d; };
-    if (v.famine !== 1) { scale(x.dParts, /^ความอดอยาก/, v.famine, 'death'); const du = scale(x.uParts, /^ความอดอยาก/, v.famine); x.u = clamp(x.u + du, 0, 100); }
-    if (v.viol !== 1) scale(x.dParts, /^(การฆ่าและพิธีกรรม|การปล้นสะดม)/, v.viol, 'death');
+    const scale = (L, is, f, key) => { let d = 0; for (const p of L) if (is(p)) { const y = p[1] * (f - 1); p[1] += y; d += y; } if (key) x[key] += d; return d; };
+    if (v.famine !== 1) { scale(x.dParts, rowFam, v.famine, 'death'); const du = scale(x.uParts, rowFam, v.famine); x.u = clamp(x.u + du, 0, 100); }
+    if (v.viol !== 1) scale(x.dParts, p => rowIs(p, ROW.kill, ROW.raid), v.viol, 'death');
     // a people the others shun or fear: unrest by how many others share the town with it
     const m = kinMix(id); let ho = 0; kinEach(m, (o, s) => { const f = kinTrFx(o); if (f.hostO) ho += f.hostO * s * (1 - s); });
     if (ho >= 0.5) { x.u = clamp(x.u + ho, 0, 100); x.uParts.push(['เผ่าอื่นรังเกียจหรือหวาดกลัว', Math.round(ho * 10) / 10]); }

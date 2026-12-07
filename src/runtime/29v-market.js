@@ -124,7 +124,8 @@ $('mkBody').addEventListener('change', e => {
 $('mkBody').addEventListener('click', e => {
   const s = e.target.closest('#mkSeas button'); if (s) { MKV.s = +s.dataset.si; mkRender(); return; }
   const hd = e.target.closest('[data-mks]'); if (hd) { const k = hd.dataset.mks; if (!k) MKV.k = ''; else if (MKV.k === k) MKV.d = -MKV.d; else { MKV.k = k; MKV.d = -1; } mkRender(); return; }
-  const a = e.target.closest('[data-mkc]'); if (a) { e.preventDefault(); const v = visibleCities().find(c => c.id === a.dataset.mkc); if (v) { mkClose(); if (typeof admFocusXY === 'function') admFocusXY(v.x, v.y); setMode('trade'); if (typeof tradeSelectCity === 'function') tradeSelectCity(v.id); } return; }
+  const a = e.target.closest('[data-mkc]'); if (a) { e.preventDefault(); const v = visibleCities().find(c => c.id === a.dataset.mkc); if (v) { mkClose(); if (typeof admFocusXY === 'function') admFocusXY(v.x, v.y); setMode('trade'); selectTrade(v.id); } return; }   // v0.47.0: it called tradeSelectCity, a name no function ever had, so the community was never chosen
+
   const r = e.target.closest('[data-cat]'); if (r) { MKV.cat = MKV.cat === r.dataset.cat ? null : r.dataset.cat; mkRender(); }
 });
 { const ctl = document.querySelector('#mapbox .ctl'), b = document.createElement('button'); b.type = 'button'; b.id = 'mkBtn'; b.textContent = 'ตลาด'; b.title = 'ตลาดสินค้ากลาง: อุปสงค์ อุปทาน สต็อก ราคา และชุมชนที่ขาย ตามฤดู'; if (ctl) ctl.appendChild(b); b.onclick = mkOpen; }

@@ -192,7 +192,7 @@ function wildSheet() {
     for (const p of ECO.wpins) { const k = WK[p.s]; if (!k) continue; if (wPick && p.s !== wPick && mode === 'info') continue; const rr = Math.max(5 * px, R * 0.45);
       if (k.terr) { c.beginPath(); c.arc(p.x, p.y, (k.range || 3) * DY, 0, 2 * Math.PI); c.setLineDash([4 * px, 4 * px]); c.lineWidth = 1.2 * px; c.strokeStyle = k.col; c.stroke(); c.setLineDash([]); }
       c.beginPath(); c.arc(p.x, p.y, rr, 0, 2 * Math.PI); c.fillStyle = 'rgba(20,18,16,.85)'; c.fill(); c.lineWidth = 2 * px; c.strokeStyle = k.col; c.stroke();
-      c.font = `700 ${rr * 1.1}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = k.col; c.fillText(k.name.replace(/^สัตว์/, '').slice(0, 1), p.x, p.y + rr * 0.05);
+      c.font = `700 ${rr * 1.1}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = k.col; c.fillText(k.name.replace(/^สัตว์/ /* i18n:re */, '').slice(0, 1), p.x, p.y + rr * 0.05);
       if (p.name && view.s > 1.2) { c.font = `600 ${10 * px}px serif`; c.lineWidth = 3 * px; c.strokeStyle = 'rgba(16,16,20,.8)'; c.strokeText(p.name, p.x, p.y + rr * 1.9); c.fillStyle = '#f6ecd4'; c.fillText(p.name, p.x, p.y + rr * 1.9); } }
   };
 }

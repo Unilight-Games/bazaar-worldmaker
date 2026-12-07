@@ -78,9 +78,12 @@ function armyReckon() {
 { const an0 = armyNeed; armyNeed = (c, cat) => { const m = ARMY.need.get(c.id); return an0(c, cat) + (m && m[cat] || 0); }; }   // v0.21.0: on top of what came before (the mint, 29ub)
 pressPow = (s, b) => { const a = ARMY.st.get(s.id), any = ARMY.st.size > 1; return any && a ? a.pow + 1e-6 : b.gdp; };
 // the garrisons' demand and the army it feeds settle in a couple of rounds
+// v0.47.0: the round after is asked for in 120 ms, not 60: under 100 the year is worked out at once, hand on the map or not,
+// and the page froze in the middle of the owner's next stroke; from 100 up it waits until the pointer is lifted and still.
+// The rounds themselves are the same and so are their numbers.
 {
   let rounds = 0;
-  const ec = econCompute; econCompute = function () { const r = ec(); try { const ch = armyReckon(); if (ch && rounds < 2) { rounds++; scheduleEcon(60); } else rounds = 0; } catch (err) { console.error(err); } return r; };
+  const ec = econCompute; econCompute = function () { const r = ec(); try { const ch = armyReckon(); if (ch && rounds < 2) { rounds++; scheduleEcon(120); } else rounds = 0; } catch (err) { console.error(err); } return r; };
 }
 
 // ---- the document ----

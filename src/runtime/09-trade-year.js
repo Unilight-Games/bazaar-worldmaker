@@ -249,7 +249,7 @@ function econCompute() {
     }
     f.by = !dry ? 'water' : !wet ? 'caravan' : 'mixed';
   }
-  // the value of the goods that pass through each city, as EU4 weighs its centres of trade: the rank that value would suggest
+  // the value of the goods that pass through each city: the rank that value would suggest
   for (const c of cities) c.through = 0;
   for (const f of flows) { const val = f.amt * ECAT[f.cat].v, seen = new Set([f.from]); let at = f.from; for (const [li] of f.way) { const L = links[li]; at = L.ia === at ? L.ib : L.ia; seen.add(at); } for (const k of seen) cities[k].through += val; }
   const top = Math.max(0, ...cities.map(c => c.through));

@@ -224,6 +224,9 @@ function simStart(y) {
   setTimeout(step, 30);
 }
 const tlVeil = document.createElement('div'); tlVeil.className = 'tlveil'; tlVeil.hidden = true; document.body.appendChild(tlVeil);
+// v0.47.0: the veil sits on the page's body, outside the map's own screen, so closing the map did not take it away: every map
+// ever opened left its veil there, and the veil's listener held that whole map in memory (some 10 MB and 1,970 nodes a time)
+__offs.push(() => tlVeil.remove());
 tlVeil.addEventListener('click', e => { if (!e.target.closest('[data-tl="stop"]') || !simRun) return; simStop(); });
 function simRestore(R) {                             // the page as it was before the run, to the letter: nothing to save, nothing sent
   if (!R.load) return; tlQuiet = true; try { tlLoadState(R.live0); } finally { tlQuiet = false; }
@@ -296,8 +299,8 @@ function tlPlace() {
   tlEl.style.width = (tlMini || tlAuto || !TL.on) ? 'auto' : Math.max(230, w) + 'px';
   tlEl.style.bottom = bottom + 'px'; tlEl.style.left = (cx - mb.left) + 'px'; tlEl.style.transform = 'translateX(-50%)';
 }
-window.addEventListener('resize', () => { clearTimeout(tlPlaceT); tlPlaceT = setTimeout(tlPlace, 120); });
-setInterval(() => { if (document.visibilityState === 'visible' && tlEl.isConnected) tlPlace(); }, 1200);   // panels open and fold without telling: a light look now and then
+__on(window, 'resize', () => { clearTimeout(tlPlaceT); tlPlaceT = setTimeout(tlPlace, 120); });
+{ const beat = setInterval(() => { if (document.visibilityState === 'visible' && tlEl.isConnected) tlPlace(); }, 1200); __offs.push(() => clearInterval(beat)); }   // panels open and fold without telling: a light look now and then
 tlEl.addEventListener('input', e => { const el = e.target; if (el.dataset.tl === 'year') { const b = tlEl.querySelector('.tlyear'); if (b) b.textContent = 'ปี ' + el.value; } });
 tlEl.addEventListener('change', e => {
   const el = e.target, k = el.dataset.tl; if (!k) return;

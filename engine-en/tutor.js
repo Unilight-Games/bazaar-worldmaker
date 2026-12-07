@@ -82,7 +82,9 @@
   const chip = document.createElement('button'); chip.type = 'button'; chip.id = 'tuChip'; chip.className = 'btn brass'; chip.hidden = true; chip.textContent = "Keep listening to Nemessiah";
   document.body.appendChild(root); document.body.appendChild(chip);
   const art = p => (window.MME_ASSETS && window.MME_ASSETS[p]) || 'assets/nem/' + p + '.webp';   // the one-file build carries her pictures inside it
-  for (const p of POSES) { const im = new Image(); im.src = art(p); }
+  // v0.47.0: her poses are fetched when a lesson is about to begin (the pointer comes to her card, or a lesson starts), not
+  // with the menu: nine pictures, 437 KB, came down on every visit, lesson or none
+  let warmed = false; const warm = () => { if (warmed) return; warmed = true; for (const p of POSES) { const im = new Image(); im.src = art(p); } };
   const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (err) { return false; } })();
   const graphemes = t => { try { return [...new Intl.Segmenter('th', { granularity: 'grapheme' }).segment(t)].map(s => s.segment); } catch (err) { return Array.from(t); } };
 
@@ -158,7 +160,7 @@
     if (!st.task || taskDone || !s0 || typing()) return;
     let ok = false; try { ok = TESTS[st.task](now, s0); } catch (err) { ok = false; }
     if (!ok) return;
-    taskDone = true; const tk = $('tuTask'); tk.textContent = '✓ ' + (T.taskLabel[st.task] || '').replace(/^(ลองทำ|Try it): /, "Done: "); tk.className = 'tu-task ok';
+    taskDone = true; const tk = $('tuTask'); tk.textContent = '✓ ' + (T.taskLabel[st.task] || '').replace(/^(ลองทำ|Try it): / /* i18n:re */, "Done: "); tk.className = 'tu-task ok';
     pose('smile'); say(T.praise[st.task] || "Very good", false);
   }
   function next() {
@@ -192,6 +194,7 @@
 
   async function start(chapter) {
     if (on) return; if (MME.shell.cur) { return; }
+    warm();
     if (chapter == null) { ci = prog.at[0]; si = prog.at[1]; } else { ci = Math.max(0, Math.min(CH.length - 1, chapter | 0)); si = 0; }
     on = true; docs = practiceDocs();
     const ok = await MME.shell.openPractice(docs.meta, docs.docs);
@@ -206,7 +209,7 @@
 
   // ---------- her card on the menu ----------
   function renderCard() {
-    const box = $('tutorCard'); if (!box) return;
+    const box = $('tutorCard'); if (!box) return; if (!box.dataset.warm) { box.dataset.warm = '1'; box.addEventListener('pointerenter', warm, { once: true }); box.addEventListener('focusin', warm, { once: true }); }
     const n = doneCount(), mid = prog.at[0] > 0 || prog.at[1] > 0;
     box.innerHTML = `<h2>Lessons with ${esc(T.name)}</h2><p>${esc(T.card)}</p>
       <div class="tu-go"><button type="button" class="btn brass" id="tuStart">${mid ? "Continue from lesson " + (prog.at[0] + 1) : n >= CH.length ? "Review from the start" : "Start the lessons"}</button><span class="tu-prog">${n ? "Finished " + n + " of " + CH.length + " lessons" : CH.length + " lessons, about twenty minutes"}</span></div>

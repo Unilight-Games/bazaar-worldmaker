@@ -67,7 +67,7 @@ function famineYear() {
   for (const [id, x] of DYN.city) {
     if (!(x.fam > 0.01) || !x.dParts) continue; const c = ECON && ECON.cities.find(q => q.id === id); if (!c) continue;
     const F = famineFoodAt(c); if (!(F.r > 0.02)) continue;
-    let dd = 0; for (const p of x.dParts) if (/^ความอดอยาก/.test(p[0])) { const v = p[1] * F.r; p[1] -= v; dd += v; }
+    let dd = 0; for (const p of x.dParts) if (rowFam(p)) { const v = p[1] * F.r; p[1] -= v; dd += v; }
     if (!(dd > 0)) continue; const sick = dd * 0.25;
     x.dParts.push(['อาหารยามอด (เปลือกไม้ ลูกโอ๊ก ราก) ช่วยไว้', -Math.round(dd * 1e4) / 1e4], ['ป่วยจากอาหารยามอด', Math.round(sick * 1e4) / 1e4]);
     x.death -= dd - sick; x.famFood = F;

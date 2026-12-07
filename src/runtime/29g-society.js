@@ -574,7 +574,7 @@ function reachDraw() {
 }
 { const under = drawUnderNames; drawUnderNames = function () { if (under) under(); reachDraw(); }; }
 { const t = tradeCityHTML; tradeCityHTML = function (k) { const h = t(k); if (!ECON || !ECON.hin) return h; const P = reachOf(k), c = ECON.cities[k], line = `<div class="tr">เก็บเกี่ยวรอบเมือง <b>${P.ni}</b> ช่อง${P.nw ? ` และจับปลาในน้ำ <b>${P.nw}</b> ช่อง` : ''} ไกลสุด ${c.reach} ช่อง <span class="w">และอีก ${P.no} ช่องที่ส่งคนไปหาของบางอย่าง เช่น ไม้ แร่ และของป่า (กรอบทองทึบกับกรอบประบนแผนที่)</span></div>`, at = h.indexOf('<h3>ประชากรและความเป็นอยู่</h3>'); return at >= 0 ? h.slice(0, at) + line + h.slice(at) : h + line; }; }
-{ const cf = ecoCityForm; ecoCityForm = function () { cf(); if (!sel || !ECON || !ECON.hin || !$('cfHint')) return; const k = ECON.cities.findIndex(c => c.id === sel); if (k < 0) return; const P = reachOf(k), tx = `เก็บเกี่ยวรอบเมือง ${P.ni} ช่อง${P.nw ? ' จับปลา ' + P.nw + ' ช่อง' : ''} ไกลสุด ${ECON.cities[k].reach} ช่อง (กรอบทองบนแผนที่)`, cur = $('cfHint').textContent.split(' · ').filter(x => !/^(เก็บเกี่ยวรอบเมือง|Harvests around the city)/.test(x)); $('cfHint').textContent = [...cur, tx].join(' · '); requestDraw(); }; }
+{ const cf = ecoCityForm; ecoCityForm = function () { cf(); if (!sel || !ECON || !ECON.hin || !$('cfHint')) return; const k = ECON.cities.findIndex(c => c.id === sel); if (k < 0) return; const P = reachOf(k), tx = `เก็บเกี่ยวรอบเมือง ${P.ni} ช่อง${P.nw ? ' จับปลา ' + P.nw + ' ช่อง' : ''} ไกลสุด ${ECON.cities[k].reach} ช่อง (กรอบทองบนแผนที่)`, cur = $('cfHint').textContent.split(' · ').filter(x => !/^(เก็บเกี่ยวรอบเมือง|Harvests around the city)/ /* i18n:re */.test(x)); $('cfHint').textContent = [...cur, tx].join(' · '); requestDraw(); }; }
 
 // ---------- one card for each state, one card for each city (v0.14.0, the owner: easy, friendly, not scattered) ----------
 // Everything about a state is set in one card in the states tab, in sections in the order a person thinks of them: what it is
@@ -636,20 +636,24 @@ $('tradebody').addEventListener('click', e => { const el = e.target.closest ? e.
   const t = tradeStateHTML; tradeStateHTML = function (s) {
     if (ECON) ecoIncome(ecoGdp());
     const h = t(s), at = h.indexOf('</h3>'); const head = `<div class="schips tr">${stateChips(s)}</div><div class="btns"><button type="button" class="btn" data-sopen="${s.id}">แก้ค่าของรัฐนี้</button></div>`;
-    return socFold(at >= 0 ? h.slice(0, at + 5) + head + h.slice(at + 5) : head + h, 'H4', { 'คู่ค้า': ['sp', 1], 'ตามประเภทสินค้า': ['sc', 0], 'ดุลของรัฐในปีนี้': ['sb', 1], 'ชนชั้นและความมั่งคั่ง': ['scl', 0] });
+    return socFold(at >= 0 ? h.slice(0, at + 5) + head + h.slice(at + 5) : head + h, 'H4', [['คู่ค้า', 'sp', 1], ['ตามประเภทสินค้า', 'sc', 0], ['ดุลของรัฐในปีนี้', 'sb', 1], ['ชนชั้นและความมั่งคั่ง', 'scl', 0]]);
   };
 }
-// cut a card into folds at its headings of one level: the part before the first is its head, each heading opens a fold
+// cut a card into folds at its headings of one level: the part before the first is its head, each heading opens a fold.
+// keys is a list of [the heading's text, the fold's key, open at first or not]. v0.47.0: the heading's text is a plain string
+// in a list, which the English build puts into English with the heading it names; as the name of a field (until v0.46.2) it
+// stayed Thai, no heading matched on the English page, and its card came out in 5 folds where the Thai page has 10.
 function socFold(html, tag, keys, first) {
+  const keyOf = n => { const t = n.textContent.trim(); return keys.find(k => k[0] === t) || null; };
   const d = document.createElement('div'); d.innerHTML = html; const kids = [...d.childNodes], out = [];
   let i = 0; const head = document.createElement('div');
   if (first) { while (i < kids.length && !(kids[i].nodeType === 1 && kids[i].tagName === 'H3')) head.appendChild(kids[i++]); if (i < kids.length) head.appendChild(kids[i++]); while (i < kids.length && kids[i].nodeType === 1 && kids[i].matches('.tr.w, .schips')) head.appendChild(kids[i++]); }
   let cur = first ? { key: first[0], title: first[1], nodes: [] } : null; const groups = [];
   for (; i < kids.length; i++) {
     const n = kids[i];
-    if (n.nodeType === 1 && (n.tagName === tag || (tag === 'H3' && n.tagName === 'H4')) && keys[n.textContent.trim()]) { if (cur) groups.push(cur); cur = { key: keys[n.textContent.trim()][0], def: keys[n.textContent.trim()][1], title: n.innerHTML, nodes: [] }; continue; }
+    if (n.nodeType === 1 && (n.tagName === tag || (tag === 'H3' && n.tagName === 'H4')) && keyOf(n)) { const K = keyOf(n); if (cur) groups.push(cur); cur = { key: K[1], def: K[2], title: n.innerHTML, nodes: [] }; continue; }
     if (n.nodeType === 1 && n.tagName === 'DETAILS' && n.classList.contains('tfold')) { if (cur) groups.push(cur); groups.push({ raw: n }); cur = null; continue; }
-    if (n.nodeType === 1 && n.matches('.tr') && /^(เก็บเกี่ยวรอบเมือง|Harvests around the city)/.test(n.textContent.trim())) { head.appendChild(n); continue; }
+    if (n.nodeType === 1 && n.matches('.tr') && /^(เก็บเกี่ยวรอบเมือง|Harvests around the city)/ /* i18n:re */.test(n.textContent.trim())) { head.appendChild(n); continue; }
     if (!cur) { if (!groups.length) { head.appendChild(n); continue; } cur = { key: 'more', title: 'อื่น ๆ', nodes: [] }; }
     cur.nodes.push(n);
   }
@@ -668,6 +672,6 @@ function socFold(html, tag, keys, first) {
     const h = t(k), rows = ECON ? ecoIncome(ecoGdp()) : [], r = rows[k];
     const chips = r ? `<div class="schips tr"><span class="chip0">${socN(r.people)} คน</span><span class="chip0" title="ความเป็นอยู่ 0 ถึง 100">อยู่ดี ${Math.round(r.well)}</span><span class="chip0" title="GDP ต่อปี">${ecoNumF(r.gdp)} ${esc(ECO.central.name)}</span><span class="chip0" title="รายได้ต่อหัว">ต่อหัว ${ecoNumF(r.inc / r.people)}</span>${r.incF != null ? `<span class="chip0" title="รายได้ต่อหัวที่เหลือหลังจ่ายค่าธัญพืชกับเนื้อที่ชุมชนต้องกินตามราคาในชุมชน">${r.incF < 0 ? 'ค่าอาหารเกินรายได้ ' + ecoNumF(-r.incF / r.people) : 'หลังค่าอาหาร ' + ecoNumF(r.incF / r.people)}</span>` : ''}${r.s ? `<span class="chip0 link" data-sopen="${r.s.id}" title="เปิดการ์ดตั้งค่าของรัฐ"><i class="sdot" style="background:${r.s.color}"></i>${esc(r.s.name)}</span>` : ''}</div>` : '';
     const at = h.indexOf('</h3>'), h2 = at >= 0 ? h.slice(0, at + 5) + chips + h.slice(at + 5) : chips + h;
-    return socFold(h2, 'H3', { 'ประชากรและความเป็นอยู่': ['people', 1], 'ชนชั้นในเมือง': ['cls', 0], 'ส่งออก': ['exp', 0], 'นำเข้า': ['imp', 0], 'ยังขาด': ['short', 1], 'ขายไม่หมด': ['spare', 0], 'แรงงานทาส': ['slv', 0] }, ['rank', 'ศูนย์การค้าและการส่งต่อ']);
+    return socFold(h2, 'H3', [['ประชากรและความเป็นอยู่', 'people', 1], ['ชนชั้นในเมือง', 'cls', 0], ['ส่งออก', 'exp', 0], ['นำเข้า', 'imp', 0], ['ยังขาด', 'short', 1], ['ขายไม่หมด', 'spare', 0], ['แรงงานทาส', 'slv', 0]], ['rank', 'ศูนย์การค้าและการส่งต่อ']);
   };
 }
