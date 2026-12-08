@@ -29,7 +29,7 @@ const { chromium } = require('./_fit');
   // A lays rivers automatically, B sees them
   await A.bringToFront(); await A.click('#modes button[data-mode="river"]'); await A.click('#autoRiv'); await A.waitForTimeout(6000); a = await st(A); b = await st(B); console.log('rivers A', a.rivers, 'B', b.rivers, a.rivers === b.rivers ? 'SYNC OK' : 'MISMATCH');
   // B places a city, A sees it
-  await B.bringToFront(); await B.click('#modes button[data-mode="city"]'); await B.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5); await B.mouse.down(); await B.mouse.up(); await B.waitForTimeout(300); await B.fill('#cfName', 'เมืองของเพื่อน'); await B.keyboard.press('Enter'); await B.keyboard.press('Escape');
+  await B.bringToFront(); await B.click('#modes button[data-mode="city"]'); { const s = await require('./_spot')(B, 0.5, 0.5); await B.mouse.move(s.x, s.y); } await B.mouse.down(); await B.mouse.up(); await B.waitForTimeout(300); await B.fill('#cfName', 'เมืองของเพื่อน'); await B.keyboard.press('Enter'); await B.keyboard.press('Escape');
   await B.waitForTimeout(2500); a = await st(A); b = await st(B); console.log('cities A', a.cities, 'B', b.cities, a.cities === b.cities && b.cities > 0 ? 'SYNC OK' : 'MISMATCH');
   const hashes = p => p.evaluate(() => MME.DOCKEYS.map(k => MME.sync.hash(k, MME.shell.cur.db.known(k))).join(' '));
   console.log('hash A', await hashes(A)); console.log('hash B', await hashes(B));

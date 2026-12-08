@@ -14,7 +14,7 @@ const { chromium } = require('./_fit');
   await page.click('#modes button[data-mode="city"]');
   let box = await page.locator('#map').boundingBox();
   const spots = [[0.42, 0.5, 'อัลฟา'], [0.3, 0.55, 'เดลตา'], [0.6, 0.45, 'เบตา'], [0.5, 0.62, 'แกมมา'], [0.36, 0.42, 'เอปไซลอน'], [0.64, 0.56, 'ซีตา']];
-  for (const [fx, fy, nm] of spots) { await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300); if (await page.isVisible('#cfName')) { await page.fill('#cfName', nm); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); } }
+  for (const [fx, fy, nm] of spots) { const s = await require('./_spot')(page, fx, fy); await page.mouse.move(s.x, s.y); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300); if (await page.isVisible('#cfName')) { await page.fill('#cfName', nm); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); } }
   await page.click('#modes button[data-mode="route"]'); await page.click('#rtLoose').catch(() => {});
   let s = await settle(); console.log('base: cities', s.cities, 'goods', s.goods, 'flows', s.flows, 'vol', s.vol, 'made', s.made);
   // goods: turn the first good off, then add a custom good with a rule
@@ -45,7 +45,7 @@ const { chromium } = require('./_fit');
   await page.screenshot({ path: 'shots/32-gdp.png', fullPage: false });
   // people
   await page.click('#modes button[data-mode="city"]'); box = await page.locator('#map').boundingBox();
-  await page.mouse.move(box.x + box.width * 0.42, box.y + box.height * 0.5); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300);
+  { const s = await require('./_spot')(page, 0.42, 0.5); await page.mouse.move(s.x, s.y); } await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300);
   await page.fill('#cfPop', '120000'); await page.dispatchEvent('#cfPop', 'change'); console.log('hint:', await page.textContent('#cfHint')); await page.keyboard.press('Escape');
   s = await settle(); console.log('pop set |', s.cst);
   // trade line danger

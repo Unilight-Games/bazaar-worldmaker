@@ -16,7 +16,7 @@ const { chromium } = require('./_fit');
   await page.click('#modes button[data-mode="city"]');
   let box = await page.locator('#map').boundingBox();
   const spots = [[0.42, 0.5, 'อัลฟา'], [0.3, 0.55, 'เดลตา'], [0.6, 0.45, 'เบตา'], [0.5, 0.62, 'แกมมา'], [0.36, 0.42, 'เอปไซลอน'], [0.64, 0.56, 'ซีตา']];
-  for (const [fx, fy, nm] of spots) { await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300); if (await page.isVisible('#cfName')) { await page.fill('#cfName', nm); if (nm === 'เอปไซลอน') { await page.fill('#cfPop', '3000'); await page.dispatchEvent('#cfPop', 'change'); } await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); } }
+  for (const [fx, fy, nm] of spots) { const s = await require('./_spot')(page, fx, fy); await page.mouse.move(s.x, s.y); await page.mouse.down(); await page.mouse.up(); await page.waitForTimeout(300); if (await page.isVisible('#cfName')) { await page.fill('#cfName', nm); if (nm === 'เอปไซลอน') { await page.fill('#cfPop', '3000'); await page.dispatchEvent('#cfPop', 'change'); } await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await page.waitForTimeout(100); } }
   let s = await settle(); console.log('no states            ', line(s));
   // ---- danger: the estimate, the owner's own level, the switch
   await page.click('#modes button[data-mode="trade"]'); await page.waitForTimeout(400); await top();
@@ -33,8 +33,14 @@ const { chromium } = require('./_fit');
   // ---- states
   await page.click('#modes button[data-mode="econ"]'); await page.waitForSelector('#ecocard:not([hidden])');
   await page.click('#ecoTab button[data-t="states"]'); for (let i = 0; i < 3; i++) await page.click('#ecobody [data-a="snew"]');
-  const blob = async (key, pts) => { await top(); await page.click(`#ecoPaintSeg button[data-p="${key}"]`); await page.click('#ecoBrush button[data-n="3"]'); for (const [fx, fy] of pts) { box = await page.locator('#map').boundingBox(); await page.mouse.move(box.x + box.width * fx - 30, box.y + box.height * fy - 20); await page.mouse.down(); for (let k = 0; k <= 6; k++) await page.mouse.move(box.x + box.width * fx - 30 + k * 10, box.y + box.height * fy - 20 + k * 7); await page.mouse.up(); await page.waitForTimeout(80); } };
-  await blob('A', [[0.3, 0.55], [0.36, 0.42]]); await blob('B', [[0.42, 0.5], [0.5, 0.62]]); await blob('C', [[0.6, 0.45], [0.64, 0.56]]);
+  // v0.48.0: the states are painted over the towns where they now stand (the clicks that placed them may have moved off the
+  // options panel, test/_spot.js), with the floating options, where the page has them, put away for the stroke so it reaches the map
+  const blob = async (key, names) => { await top(); await page.click(`#ecoPaintSeg button[data-p="${key}"]`); await page.click('#ecoBrush button[data-n="3"]');
+    const fl = await page.isVisible('#panOpts'); if (fl) { await page.click('#panOpts'); await page.waitForTimeout(200); }
+    for (const nm of names) { const at = await page.evaluate(nm => { const t = MME.shell.cur.rt.test, c = t.cityAll().find(c => c.name === nm); return c ? t.toScreen(c.x, c.y) : null; }, nm); if (!at) continue;
+      await page.mouse.move(at[0] - 30, at[1] - 20); await page.mouse.down(); for (let k = 0; k <= 6; k++) await page.mouse.move(at[0] - 30 + k * 10, at[1] - 20 + k * 7); await page.mouse.up(); await page.waitForTimeout(80); }
+    if (fl) { await page.click('#panOpts'); await page.waitForTimeout(200); } };
+  await blob('A', ['เดลตา', 'เอปไซลอน']); await blob('B', ['อัลฟา', 'แกมมา']); await blob('C', ['เบตา', 'ซีตา']);
   s = await settle(); console.log('three states         ', line(s), '\n   ', s.cst);
   const sys = async (k, v) => page.selectOption(`#ecobody [data-s="${k}"] [data-f="ssys"]`, v), rel = async (a, b, v) => page.selectOption(`#ecobody [data-s="${a}"] [data-f="srel"][data-o="${b}"]`, v);
   await rel('A', 'C', 'rival'); s = await settle(); console.log('A rival C, B merc    ', line(s));

@@ -8,7 +8,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().editable && MME.shell.cur.rt.state().econ, null, { timeout: 90000 });
   const settle = async () => { for (let n = 0, last = -1; n < 40; n++) { await p.waitForTimeout(1500); const v = await p.evaluate(() => { const e = MME.shell.cur.rt.test.econ(); return e ? e.ver : -1; }); if (v === last && v >= 0) return; last = v; } };
   await settle(); await p.selectOption('#tierSel', 'mid'); await settle();
-  ok(/0\.1\d\.\d/.test(await p.evaluate(() => MME.VERSION)), 'version 0.15');
+  { const v = await p.evaluate(() => MME.VERSION), a = '0.15.0'.split('.').map(Number), b = String(v).split('.').map(Number), later = (() => { for (let i = 0; i < 3; i++) if ((b[i] || 0) !== (a[i] || 0)) return (b[i] || 0) > (a[i] || 0); return true; })();
+    ok(later, 'version 0.15 or later (' + v + ')'); }   // v0.48.0: the version this test was written for, or any after it
   const A = await p.evaluate(() => MME.shell.cur.rt.test.harvAll());
   const g = A.map(h => h[4]).sort((a, b) => a - b), med = g[g.length >> 1];
   ok(A.length > 50 && g[0] >= 0.1 - 1e-9 && g[g.length - 1] <= 3 + 1e-9, `every city's yield a hex lies between 10% and 300% (${g[0].toFixed(2)} to ${g[g.length - 1].toFixed(2)})`);
@@ -27,12 +28,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const b1 = await p.evaluate(id => MME.shell.cur.rt.test.harv(id), town);
   ok(b1.eff.grain > b0.eff.grain * 1.2 && b1.eff.grain / (b1.L / b1.hexes) < b0.eff.grain / (b0.L / b0.hexes), `four times the people: ${(100 * b0.eff.grain).toFixed(0)}% → ${(100 * b1.eff.grain).toFixed(0)}% a hex, less a head`);
   await p.evaluate(id => { const x = MME.shell.cur.rt.test, e = x.eco(); delete e.pop[id]; x.ecoSet(e); }, town); await settle();
-  // a long shift pulls hands off the land
+  // a long shift changes who works the land. v0.48.0: written for v0.15.0, when the longer shift pulled hands off the fields.
+  // Since v0.34.0 the order of work is the hours law (an old map's 'sweat' becomes { hours: 'long' } for the town) and since
+  // v0.35.0 the fields and the workshops draw on one pool of hands: a longer shift needs fewer hands in the workshops and leaves
+  // more for the land. The test now asks that the law is taken up and moves the field hands.
   const c0 = await p.evaluate(() => MME.shell.cur.rt.test.harv('luxonia'));
   await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.regime = Object.assign({}, e.regime, { luxonia: 'sweat' }); x.ecoSet(e); }); await settle();
   const c1 = await p.evaluate(() => MME.shell.cur.rt.test.harv('luxonia'));
-  ok(c1.parts.low < c0.parts.low, `long shifts at the workshops: field hands ${c0.parts.low.toFixed(2)} → ${c1.parts.low.toFixed(2)}`);
-  await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); delete e.regime.luxonia; x.ecoSet(e); }); await settle();
+  const law = await p.evaluate(() => (MME.shell.cur.rt.test.eco().lawc || {}).luxonia || null);
+  ok(law && law.hours === 'long' && Math.abs(c1.parts.low - c0.parts.low) > 0.01, `long shifts at the workshops (the hours law ${JSON.stringify(law)}): field hands ${c0.parts.low.toFixed(2)} → ${c1.parts.low.toFixed(2)}`);
+  await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); if (e.lawc) delete e.lawc.luxonia; if (e.regime) delete e.regime.luxonia; x.ecoSet(e); }); await settle();
   // the reference moves every city together; 0 for the power turns the hands off
   await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.tune = Object.assign({}, e.tune, { effGrain: 0 }); x.ecoSet(e); }); await settle();
   ok((await p.evaluate(() => MME.shell.cur.rt.test.harvAll())).every(h => Math.abs(h[4] - 1) < 1e-9), 'a power of 0 leaves every hex at 100%');

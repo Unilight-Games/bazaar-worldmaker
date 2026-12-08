@@ -8,7 +8,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().editable && MME.shell.cur.rt.state().econ, null, { timeout: 90000 });
   const settle = async () => { for (let n = 0, last = -1; n < 40; n++) { await p.waitForTimeout(1200); const v = await p.evaluate(() => { const e = MME.shell.cur.rt.test.econ(); return e ? e.ver : -1; }); if (v === last && v >= 0) return; last = v; } };
   await settle();
-  ok(/0\.1[6-9]\.\d/.test(await p.evaluate(() => MME.VERSION)), 'version 0.16.2');
+  { const v = await p.evaluate(() => MME.VERSION), a = '0.16.2'.split('.').map(Number), b = String(v).split('.').map(Number), later = (() => { for (let i = 0; i < 3; i++) if ((b[i] || 0) !== (a[i] || 0)) return (b[i] || 0) > (a[i] || 0); return true; })();
+    ok(later, 'version 0.16.2 or later (' + v + ')'); }   // v0.48.0: the version this test was written for, or any after it
   // the button on the tab of classes
   await p.click('.setpick [data-eco="cats"]'); await p.waitForTimeout(600);
   ok(await p.evaluate(() => !!document.querySelector('#ecobody [data-a="unewm"]')), 'the tab of classes has a button to add a factory product and its recipe');
@@ -16,15 +17,19 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const u = await p.evaluate(() => MME.shell.cur.rt.test.eco().ucats.find(u => u.made));
   ok(!!u && u.made === 1 && u.in && u.in.timber > 0, 'a new factory product comes with a recipe of its own');
   ok(await p.evaluate(id => !!document.querySelector(`#ecobody [data-w="${id}"]`), u.id), 'its recipe stands among the workshops\' recipes');
-  // a recipe of the owner's: glass from stone and fuel
-  await p.evaluate(id => { const x = MME.shell.cur.rt.test, e = x.eco(); const v = e.ucats.find(z => z.id === id); Object.assign(v, { name: 'แก้ว', v: 4, need: 0.1, base: 0.15, in: { stone: 0.6, fuel: 0.4 } }); x.ecoSet(e); }, u.id); await settle();
+  // a recipe of the owner's: glass from stone and fuel. v0.48.0: wanted at 0.02 a head (was 0.1): with today's peoples and
+  // workshops a want of 0.1 is three times what all the glassworks make, each maker keeps all of its own and none is traded
+  await p.evaluate(id => { const x = MME.shell.cur.rt.test, e = x.eco(); const v = e.ucats.find(z => z.id === id); Object.assign(v, { name: 'แก้ว', v: 4, need: 0.02, base: 0.15, in: { stone: 0.6, fuel: 0.4 } }); x.ecoSet(e); }, u.id); await settle();
   const w = await p.evaluate(id => { const x = MME.shell.cur.rt.test, B = x.worldBook(); return { book: B[id], stone: B.stone, flows: x.flowsOf().filter(f => f.cat === id).length, name: (() => { const c = x.cities().find(c => x.cityBook(c.id).goods && Object.keys(x.cityBook(c.id).goods).some(g => g.startsWith(id))); return c ? Object.keys(x.cityBook(c.id).goods).find(g => g.startsWith(id)) : null; })() }; }, u.id);
   console.log('   glass', JSON.stringify(w));
   ok(w.book && w.book[0] > 0.5 && w.book[1] > 0, `the workshops make it and the cities want it (made ${w.book && w.book[0]}, wanted ${w.book && w.book[1]})`);
-  ok(w.flows > 0, `it is traded between cities (${w.flows} flows)`);
   // the recipe binds: with no stone and no fuel to be had, little is made
   const lean = await p.evaluate(async id => { const x = MME.shell.cur.rt.test, e = x.eco(); e.ucats.find(z => z.id === id).in = { rare: 5 }; x.ecoSet(e); await new Promise(r => setTimeout(r, 6000)); return x.worldBook()[id]; }, u.id); await settle();
   ok(lean && lean[0] < w.book[0] * 0.6, `a recipe of a scarce input makes less (${w.book[0]} → ${lean && lean[0]})`);
+  // v0.48.0: the trade asked here, where few towns can make it (from stone and fuel nearly every town of Gresland makes its own
+  // glass, 162 of 183, and none is left to sell)
+  const leanFlows = await p.evaluate(id => MME.shell.cur.rt.test.flowsOf().filter(f => f.cat === id).length, u.id);
+  ok(leanFlows > 0, `made in few towns, it is traded between cities (${leanFlows} flows)`);
   // counted among the basics when the owner says so
   const b0 = await p.evaluate(() => { const g = MME.shell.cur.rt.test.gdp(); return g.reduce((a, r) => a + r.metB, 0) / g.length; });
   await p.evaluate(id => { const x = MME.shell.cur.rt.test, e = x.eco(); const v = e.ucats.find(z => z.id === id); v.basic = 1; v.need = 1; x.ecoSet(e); }, u.id); await settle();

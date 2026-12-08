@@ -8,7 +8,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().editable && MME.shell.cur.rt.state().econ, null, { timeout: 90000 });
   const settle = async () => { for (let n = 0, last = -1; n < 40; n++) { await p.waitForTimeout(1200); const v = await p.evaluate(() => { const e = MME.shell.cur.rt.test.econ(); return e ? e.ver : -1; }); if (v === last && v >= 0) return; last = v; } };
   await settle();
-  ok(/0\.1[6-9]\.\d/.test(await p.evaluate(() => MME.VERSION)), 'version 0.16.1');
+  { const v = await p.evaluate(() => MME.VERSION), a = '0.16.1'.split('.').map(Number), b = String(v).split('.').map(Number), later = (() => { for (let i = 0; i < 3; i++) if ((b[i] || 0) !== (a[i] || 0)) return (b[i] || 0) > (a[i] || 0); return true; })();
+    ok(later, 'version 0.16.1 or later (' + v + ')'); }   // v0.48.0: the version this test was written for, or any after it
   await p.click('#modes button[data-mode="terrain"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => [...document.querySelectorAll('#featPal .sw')].some(b => /หมู่เกาะกลางทะเล/.test(b.textContent))), 'islands strewn over open sea are a kind of feature');
   // a user's own feature first: the rule leaves it alone

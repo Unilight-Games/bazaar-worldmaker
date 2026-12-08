@@ -31,7 +31,7 @@ const { chromium } = require('./_fit');
   await page.click('#modes button[data-mode="city"]');
   const box = await page.locator('#map').boundingBox();
   const land = await page.evaluate(() => { const ed = window.__ed; return null; });
-  for (const [fx, fy, nm] of [[0.45, 0.45, 'อัลฟา'], [0.55, 0.5, 'เบตา'], [0.5, 0.6, 'แกมมา']]) { await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy); await page.waitForTimeout(300); await page.fill('#cfName', nm); await page.keyboard.press('Enter'); await page.waitForTimeout(200); await page.click('#cfDone').catch(() => {}); await page.waitForTimeout(100); }
+  for (const [fx, fy, nm] of [[0.45, 0.45, 'อัลฟา'], [0.55, 0.5, 'เบตา'], [0.5, 0.6, 'แกมมา']]) { { const s = await require('./_spot')(page, fx, fy); await page.mouse.click(s.x, s.y); } await page.waitForTimeout(300); await page.fill('#cfName', nm); await page.keyboard.press('Enter'); await page.waitForTimeout(200); await page.click('#cfDone').catch(() => {}); await page.waitForTimeout(100); }
   console.log('cities', (await st()).cities);
   await page.click('#modes button[data-mode="trade"]'); await page.waitForTimeout(2500); console.log('trade', JSON.stringify(await st()).slice(0, 200)); await page.screenshot({ path: 'shots/05-trade.png' });
   console.log('cats', (await page.$$eval('#tdCat option', o => o.map(x => x.textContent))).join(' | ').slice(0, 330));
