@@ -138,6 +138,7 @@ function hudRender() {
     if (ctl) { ctl.style.maxWidth = ''; const room = br.right - padR() - 10 - opt.offsetWidth - 10 - ctl.getBoundingClientRect().left; if (room >= 280) ctl.style.maxWidth = Math.floor(room) + 'px'; else top = Math.round(ctl.getBoundingClientRect().bottom - br.top + 8); }
     opt.style.top = top + 'px';
     const zm = box.querySelector('.zoom'); if (zm) zm.style.top = (top + (opt.offsetHeight || 32) + 8) + 'px';
+    { const fw = document.getElementById('mfindBox'); if (fw && zm) fw.style.top = zm.style.top; }   // v0.49.0: the search opens level with its button (29zzt)
     // v0.19.2: what opens under the top controls (the journey and crop windows, a card popped out) starts below them all, and
     // the short messages at the foot of the map rise over the small map
     box.style.setProperty('--uitop', (uiTop() + 8) + 'px');

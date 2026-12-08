@@ -109,8 +109,12 @@ function findGo(it) {
   requestDraw();
 }
 
-// ---- the box ----
-const findBox = $('mfind'), findList = $('mfindList'); let findHits = [], findAt = -1;
+// ---- the box: over the map beside the zoom, shut until asked for, so the bar of tools keeps its height ----
+const findBox = $('mfind'), findList = $('mfindList'), findWrap = $('mfindBox'), findBtn = $('mfindBtn'); let findHits = [], findAt = -1;
+function findOpen() { findWrap.hidden = false; findBtn.setAttribute('aria-expanded', 'true'); findBox.focus(); findBox.select(); if (findBox.value.trim()) findShow(); }
+function findShut() { findList.hidden = true; findWrap.hidden = true; findBtn.setAttribute('aria-expanded', 'false'); if (document.activeElement === findBox) findBox.blur(); }
+findBtn.addEventListener('click', () => { if (findWrap.hidden) findOpen(); else findShut(); });
+for (const ev of ['pointerdown', 'wheel', 'dblclick']) findWrap.addEventListener(ev, e => e.stopPropagation());   // typing and choosing do not reach the map under it
 function findShow() {
   findHits = findSearch(findBox.value); findAt = findHits.length ? 0 : -1;
   if (!findBox.value.trim()) { findList.hidden = true; findList.innerHTML = ''; return; }
@@ -119,23 +123,23 @@ function findShow() {
   findList.hidden = false;
 }
 const findMark = () => { for (const b of findList.querySelectorAll('.mfrow')) b.classList.toggle('on', +b.dataset.i === findAt); const on = findList.querySelector('.mfrow.on'); if (on) on.scrollIntoView({ block: 'nearest' }); };
-function findPick(i) { const it = findHits[i]; if (!it) return; findList.hidden = true; findBox.blur(); findGo(it); }
+function findPick(i) { const it = findHits[i]; if (!it) return; findShut(); findGo(it); }
 findBox.addEventListener('input', findShow);
 findBox.addEventListener('focus', () => { if (findBox.value.trim()) findShow(); });
 findBox.addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!findHits.length) return; findAt = (findAt + (e.key === 'ArrowDown' ? 1 : -1) + findHits.length) % findHits.length; findMark(); }
   else if (e.key === 'Enter') { e.preventDefault(); findPick(Math.max(0, findAt)); }
-  else if (e.key === 'Escape') { e.preventDefault(); if (findBox.value) { findBox.value = ''; findShow(); } else findBox.blur(); }
+  else if (e.key === 'Escape') { e.preventDefault(); if (findBox.value) { findBox.value = ''; findShow(); } else findShut(); }
   e.stopPropagation();
 });
 findList.addEventListener('pointerdown', e => e.preventDefault());   // the box keeps its focus until a row is chosen
 findList.addEventListener('click', e => { const b = e.target.closest('.mfrow'); if (b) findPick(+b.dataset.i); });
-findBox.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== findBox) findList.hidden = true; }, 120));
+findBox.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== findBox) { findList.hidden = true; if (!findBox.value.trim()) findShut(); } }, 150));
 // "/" or Ctrl+K from anywhere on the map that is not a box being typed in
 __on(window, 'keydown', e => {
   const t = e.target, typing = /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable;
   if (typing || e.altKey || !$('mapscreen') || $('mapscreen').hidden) return;
-  if ((e.code === 'Slash' && !e.ctrlKey && !e.metaKey) || ((e.ctrlKey || e.metaKey) && e.code === 'KeyK')) { e.preventDefault(); findBox.focus(); findBox.select(); }
+  if ((e.code === 'Slash' && !e.ctrlKey && !e.metaKey) || ((e.ctrlKey || e.metaKey) && e.code === 'KeyK')) { e.preventDefault(); findOpen(); }
 });
 
 // ---- the table of every community ----

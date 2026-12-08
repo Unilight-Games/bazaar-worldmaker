@@ -14,13 +14,13 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const cities = await T(() => MME.shell.cur.rt.test.cities());
   // ---- the box ----
   const c0 = [...cities].sort((a, b) => b.name.length - a.name.length)[0], part = c0.name.slice(1, 4);
-  await p.click('#mfind'); await p.keyboard.type(part); await sl(250);
+  await p.click('#mfindBtn'); await p.keyboard.type(part); await sl(250);
   const list = await T(() => [...document.querySelectorAll('#mfindList .mfrow')].map(b => b.textContent));
   ok(list.length > 0 && list.some(t => t.includes(c0.name)), 'a part of a community\'s name finds it', `"${part}": ${list.slice(0, 3).join(' | ')}`);
   const hits = await T(q => MME.shell.cur.rt.test.find(q), part), at = hits.findIndex(h => h.k === 'c' && h.id === c0.id);
   for (let i = 0; i < at; i++) await p.keyboard.press('ArrowDown');
   await p.keyboard.press('Enter'); await sl(900);
-  const went = await T(id => { const x = MME.shell.cur.rt.test, c = x.cityXY(id), xy = Array.isArray(c) ? c : [c.x, c.y], r = document.getElementById('map').getBoundingClientRect(), h3 = document.querySelector('#tradebody h3'); return { mode: MME.shell.cur.rt.state().mode, card: h3 ? h3.textContent : '', dx: xy[0] - (r.left + r.width / 2), dy: xy[1] - (r.top + r.height / 2), w: r.width, list: document.getElementById('mfindList').hidden }; }, c0.id);
+  const went = await T(id => { const x = MME.shell.cur.rt.test, c = x.cityXY(id), xy = Array.isArray(c) ? c : [c.x, c.y], r = document.getElementById('map').getBoundingClientRect(), h3 = document.querySelector('#tradebody h3'); return { mode: MME.shell.cur.rt.state().mode, card: h3 ? h3.textContent : '', dx: xy[0] - (r.left + r.width / 2), dy: xy[1] - (r.top + r.height / 2), w: r.width, list: document.getElementById('mfindList').hidden && document.getElementById('mfindBox').hidden }; }, c0.id);
   ok(went.mode === 'trade' && went.card.includes(c0.name) && went.list, 'choosing it opens its card in the trade mode', `${went.mode} "${went.card}"`);
   ok(Math.abs(went.dx) < went.w * 0.2 && Math.abs(went.dy) < 160, 'and the camera goes to it', `${Math.round(went.dx)}, ${Math.round(went.dy)} px from the middle`);
   const st = await T(() => MME.shell.cur.rt.test.eco().states[0]);
@@ -40,16 +40,18 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await T(([id, w]) => MME.shell.cur.rt.test.noteSet('c:' + id, `<p>ตำนานเล่าว่ามี${w}หลับอยู่ใต้ตลาด</p>`), [c1.id, WORD]); await sl(300);
   const nh = await T(w => MME.shell.cur.rt.test.find(w), WORD);
   ok(nh.length === 1 && nh[0].k === 'c' && nh[0].id === c1.id && nh[0].note === 'c:' + c1.id, 'a word written in a community\'s notes finds that community', JSON.stringify(nh));
-  await T(() => { document.getElementById('mfind').value = ''; }); await p.click('#mfind'); await p.keyboard.type(WORD); await sl(250); await p.keyboard.press('Enter'); await sl(700);
+  await T(() => { document.getElementById('mfind').value = ''; }); await p.click('#mfindBtn'); await p.keyboard.type(WORD); await sl(250); await p.keyboard.press('Enter'); await sl(700);
   const nt = await T(() => { const t = document.getElementById('ntTitle'), box = t ? t.closest('.mmodal') : null; return box && !box.hidden ? t.textContent : null; });
   ok(nt && nt.includes(c1.name), 'and choosing it opens the note', nt);
   await T(() => { const b = document.getElementById('ntClose'); if (b) b.click(); }); await sl(200);
   await T(() => { document.getElementById('mfind').value = ''; document.getElementById('mfind').blur(); }); await p.mouse.click(700, 500); await sl(200);
   await p.keyboard.press('Slash'); await sl(150);
-  ok(await T(() => document.activeElement && document.activeElement.id === 'mfind'), '"/" puts the cursor in the box');
+  ok(await T(() => document.activeElement && document.activeElement.id === 'mfind' && !document.getElementById('mfindBox').hidden), '"/" opens the box and puts the cursor in it');
   await p.keyboard.type('ฮฮฮฮฮ'); await sl(200);
   ok(await T(() => !!document.querySelector('#mfindList .mfnone')), 'a name that is nowhere says so');
   await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await sl(100);
+  ok(await T(() => document.getElementById('mfindBox').hidden), 'Esc on an empty box shuts it');
+  ok(await T(() => ['mfindBox', 'mfindBtn', 'mtable'].every(id => { const e = document.getElementById(id); return !!e && !!e.closest('#mapbox') && !e.closest('.mapbar, #toolbar'); })), 'the box and the table sit over the map, so the bar of tools keeps its height (t25 measures it)');
   // ---- the table ----
   await T(() => MME.shell.cur.rt.test.tool({ mode: 'view' })); await sl(300);
   await p.click('#mtable'); await sl(500);

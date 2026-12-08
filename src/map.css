@@ -388,18 +388,22 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .mapmodes .mmleg { flex-basis: auto; padding: 3px 8px; border-radius: 10px; background: rgba(20, 19, 17, .82); border: 1px solid var(--line); }
 
 /* v0.49.0: the search over the whole map, and the table of every community (29zzt) */
-.mfind { position: relative; }
-.mfind input { width: 11em; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; font-size: .86rem; transition: width .15s; }
-.mfind input:focus { width: 17em; outline: 2px solid var(--accent, #c8a24a); outline-offset: -1px; }
-.mfindlist { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 22em; max-width: 34em; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); padding: 3px; }
+/* the search sits over the map beside the zoom (v0.49.0): the bar of tools keeps its height */
+.zoom .zgap { height: 4px; }
+.zoom #mfindBtn, .zoom #mtable { display: flex; align-items: center; justify-content: center; }
+.zoom #mfindBtn[aria-expanded="true"] { border-color: var(--brass); color: var(--brass); }
+.mfind { position: absolute; top: 10px; right: 52px; z-index: 7; }
+.mfind[hidden] { display: none; }
+#mapscreen.fit .mfind { right: 394px; }
+#mapscreen.fit.noside .mfind { right: 52px; }
+.mfind input { width: 17em; height: 34px; padding: 3px 9px; border: 1px solid var(--brass); border-radius: 5px; background: rgba(21, 23, 28, .94); color: var(--text); font: inherit; font-size: .88rem; outline: none; }
+.mfindlist { position: absolute; top: calc(100% + 4px); right: 0; z-index: 40; min-width: 22em; max-width: 34em; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); padding: 3px; }
 .mfindlist[hidden] { display: none; }
 .mfrow { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: .86rem; padding: 4px 7px; border-radius: 4px; cursor: pointer; }
 .mfrow small { opacity: .7; }
 .mfrow.on, .mfrow:hover { background: rgba(200, 162, 74, .18); }
 .mfwhy { display: block; font-size: .78rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mfnone { padding: 6px 8px; font-size: .84rem; opacity: .75; }
-#mapscreen.fit.onebar .mfind input, #mapscreen.fit.onebar .mfind input:focus { width: 9em; }   /* in the one bar the box keeps its width, so the bar does not reflow while typing */
-#mapscreen.fit.onebar .mfindlist { left: auto; right: 0; }
 .ctcard { width: min(1080px, 100%); }
 .ctcard .mmhead .btns { display: flex; gap: 6px; margin: 0; }
 .ctbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 6px; font-size: .86rem; }
