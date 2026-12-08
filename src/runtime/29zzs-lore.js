@@ -12,8 +12,10 @@
 // things share goes with the tab it is read in, else a community, a region, a people, an animal, a dish, in that order.
 // On the map: the ground's card already names the region; it now carries the region's written history as well, and a place
 // name on the map that is a region's name brings that region's history (a community's comes with its card, 29p).
-const LORE_KIND = { c: 'ชุมชน', z: 'ภูมิภาค', x: 'เขตพิเศษ', k: 'เผ่าพันธุ์', a: 'สัตว์ป่า', d: 'อาหาร' };
-const LORE_RANK = { c: 0, z: 1, x: 1, k: 2, a: 3, d: 4 };
+// v0.49.0: a place name on the map has a history of its own too (key 'l:<name's id>'), written from its form in the names mode;
+// the card over the name on the map shows it, and the card over the name in the side panel knows place names after regions.
+const LORE_KIND = { c: 'ชุมชน', z: 'ภูมิภาค', x: 'เขตพิเศษ', l: 'ชื่อสถานที่บนแผนที่', k: 'เผ่าพันธุ์', a: 'สัตว์ป่า', d: 'อาหาร' };
+const LORE_RANK = { c: 0, z: 1, x: 1, l: 1.5, k: 2, a: 3, d: 4 };   // v0.49.0: l, a place name on the map (written in its form, 15-tools)
 const LORE_WAIT = 450, LORE_LEAVE = 260;
 const LORE = { t: 0, hide: 0, x: 0, y: 0, cur: null, rect: null };
 const loreHost = ($('setcard') && $('setcard').closest('aside') && $('setcard').closest('aside').parentElement) || document.body;
@@ -25,6 +27,7 @@ function loreNames() {
   for (const c of visibleCities()) add('c', c.id, c.name);
   const zs = new Set([...Object.keys(ZONE || {}), ...ED.zinfo.keys()]); for (const z of zs) if (z !== '.') add('z', z, zoneInfo(z).name);
   for (const z of ECO.sz || []) add('x', z.id, z.name);
+  for (const L of visibleLabels()) add('l', L.id, L.text);
   for (const o of ECO.kin || []) add('k', o.id, o.name);
   for (const [s, o] of Object.entries(WK || {})) add('a', s, o.name);
   for (const d of DISH0.concat(ECO.dishes)) add('d', d.id, d.name);
@@ -101,11 +104,13 @@ function loreZoneOfLabel(text) { text = String(text || '').trim(); if (!text) re
     st.apply(this, arguments);
     try {
       const pk = pickAt(mx, my), lid = pk && pk.k === 'label' ? pk.id : null, lab = lid ? (visibleLabels().find(l => l.id === lid) || {}).text : '';
-      const zl = lab ? loreZoneOfLabel(lab) : null, zc = zl || zoneOf(id); if (!zc || zc === '.') return;
-      const t = noteText(noteOf('z:' + zc)); if (!t && !zl) return;
-      const z = zoneInfo(zc), add = `<div class="lorebit"><span class="s">${esc(zl ? z.name : 'ประวัติของ' + z.name)}</span>`
-        + (zl && z.lore ? ` · ${esc(z.lore)}` : '') + (t ? `<div class="lore">${esc(t.length > 260 ? t.slice(0, 259) + '…' : t)}</div>` : '') + `</div>`;
-      tip.set(tipBody.innerHTML + add, tipEl.style.getPropertyValue('--c'));
+      const cut = t => t.length > 260 ? t.slice(0, 259) + '…' : t;
+      const lt = lid ? noteText(noteOf('l:' + lid)) : '';   // v0.49.0: the place name's own history
+      let add = lt ? `<div class="lorebit"><span class="s">${esc('ประวัติของ' + lab)}</span><div class="lore">${esc(cut(lt))}</div></div>` : '';
+      const zl = lab ? loreZoneOfLabel(lab) : null, zc = zl || zoneOf(id);
+      if (zc && zc !== '.') { const t = noteText(noteOf('z:' + zc)); if (t || zl) { const z = zoneInfo(zc); add += `<div class="lorebit"><span class="s">${esc(zl ? z.name : 'ประวัติของ' + z.name)}</span>`
+        + (zl && z.lore ? ` · ${esc(z.lore)}` : '') + (t ? `<div class="lore">${esc(cut(t))}</div>` : '') + `</div>`; } }
+      if (add) tip.set(tipBody.innerHTML + add, tipEl.style.getPropertyValue('--c'));
     } catch (err) { console.error('lore', err); }
   };
 }

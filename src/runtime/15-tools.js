@@ -409,6 +409,7 @@ function refreshLabelForm() {
   if (!lsel) return;
   const v = visibleLabels().find(l => l.id === lsel); if (!v) return;
   $('lfText').value = v.text || ''; $('lfSize').value = v.size; $('lfAng').value = String(v.ang); $('lfAngV').textContent = v.ang + '°';
+  { const b = $('lfNote'); if (b) { b.dataset.note = 'l:' + v.id; b.dataset.nt = 'ประวัติของ' + (v.text || 'ชื่อนี้'); b.textContent = typeof noteOf === 'function' && noteOf('l:' + v.id) ? 'อ่านหรือแก้ประวัติ' : 'เขียนประวัติ'; } }   // v0.49.0: a place name's history (29zzs)
   for (const b of document.querySelectorAll('#lfColor button')) b.setAttribute('aria-pressed', String(b.dataset.c === v.color));
   $('lfHint').textContent = baseLabel(lsel) ? 'ชื่อนี้มากับแผนที่ แก้ ย้าย หรือลบได้ ค่าที่แก้จะใช้แทนค่าเดิม' : 'ชื่อที่ใส่เพิ่ม ล้างข้อความจนว่างแล้วกด Enter ก็ลบชื่อนี้ได้';
 }

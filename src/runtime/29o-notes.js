@@ -3,7 +3,7 @@
 // lore written on a community, a region's name, or a state. A note is kept as a little HTML of a few kinds of mark only (bold,
 // italic, underline, two sizes of heading, lists, quotes, paragraphs); anything else in it is dropped when it is read in, so a note
 // from someone else's file cannot carry anything that runs. The notes ride in the economy's document beside the states.
-// Keys (v0.23.0: f a kind of feature, a a kind of animal, e a kind of edge-work; v0.48.0: d a dish, 29zzs): 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
+// Keys (v0.23.0: f a kind of feature, a a kind of animal, e a kind of edge-work; v0.48.0: d a dish, 29zzs; v0.49.0: l a place name on the map): 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
 ECO.notes = {}; ECO.world = { name: '', year: '', era: '' };
 const NOTE_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'H3', 'H4', 'UL', 'OL', 'LI', 'P', 'BR', 'BLOCKQUOTE', 'DIV']);
 const NOTE_MAX = 20000;
@@ -37,7 +37,7 @@ function noteFromPoint(h, name, note) {
   const ld = ecoLoad, sr = ecoSerial;
   ecoLoad = function (b) {
     ld(b); b = b || {};
-    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfaekd]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
+    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfaekdl]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
     const w = b.world && typeof b.world === 'object' ? b.world : {};
     ECO.world = { name: ecoStr(w.name, 80), year: ecoStr(w.year, 40), era: ecoStr(w.era, 80) };
     noteHooks();
