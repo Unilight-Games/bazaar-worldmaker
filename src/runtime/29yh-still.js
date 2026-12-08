@@ -27,6 +27,11 @@ const stillCopy = M => { const o = new Map(); for (const [k, v] of M) o.set(k, {
 const stillPut = (M, S) => { M.clear(); for (const [k, v] of S) M.set(k, { ...v }); };
 // the public works a state paid for last year make its roads cheaper this year (29m); each working writes them into the
 // same record it read them from, so the record is copied, and the working that moved on cannot change where the next starts
+// three more that a working leaves for the next, found on Gresland (the test maps never showed them): the price of a person
+// carried as a good (29g socYear sets it at the end of the year, and the next year's trade reads it), each community's classes
+// by people (29zzg, read when hunger and plague are shared out between the peoples of a mixed community), and what each town
+// could keep of fresh food (29zzo: a trader weighs the spoilage by the seller's keeping of last year). The last made two
+// recalculations after every edit on Gresland differ by up to 5% before they held.
 const stillFisc = F => F && F.pub instanceof Map ? Object.assign({}, F, { pub: new Map(F.pub) }) : F;
 {
   const ec = econCompute;
@@ -40,18 +45,23 @@ const stillFisc = F => F && F.pub instanceof Map ? Object.assign({}, F, { pub: n
   const still = function () {
     const sig = stillSig();
     if (sig !== STILL.sig || !STILL.snap) {        // something changed: move on, from here
-      // the first working of a map: once to fill what is kept (the loads, the splits, the last prices), unseen, so that what the
-      // map shows, and every working that starts again from it, already has them
-      if (!STILL.warm && !LOADS.size) { STILL.warm = true; ECON = stillFresh(ECON); ec.apply(this, arguments); }
-      STILL.sig = sig; STILL.step = true; STILL.miss++;
-      STILL.snap = { E: ECON, loads: stillCopy(LOADS), fuel: stillCopy(FUELMEM), fuelPx, army: ARMY, buy: BUYBOOK, soc: SOC, fisc: stillFisc(FISC), prosy: PROSY, raid: RAID, health: HEALTH, hstate: HSTATE, dyn: DYN, dynmove: DYNMOVE };
+      // the first working of a map starts with nothing kept (no loads, no splits, no last prices): it is shown, and the working
+      // after it, asked for at once, moves on once more from what it left, so that what the map then shows, and every working
+      // that starts again from it, has them. Two workings with the page drawn between them, not one freeze of both (on Gresland
+      // 3.7 seconds in one piece when they ran back to back).
+      const fill = !STILL.warm && !LOADS.size; if (fill) STILL.warm = true;
+      STILL.sig = fill ? null : sig; STILL.step = true; STILL.miss++;
+      STILL.snap = { E: ECON, loads: stillCopy(LOADS), fuel: stillCopy(FUELMEM), fuelPx, army: ARMY, buy: BUYBOOK, soc: SOC, fisc: stillFisc(FISC), prosy: PROSY, raid: RAID, health: HEALTH, hstate: HSTATE, dyn: DYN, dynmove: DYNMOVE, labor: ECAT.labor ? ECAT.labor.v : null, kcls: new Map(KCLS), fresh: FRESH.town };
       ECON = stillFresh(ECON);
-      return ec.apply(this, arguments);
+      const r = ec.apply(this, arguments);
+      if (fill) scheduleEcon(120);
+      return r;
     }
     // nothing changed: from the same start as the last working that moved on
     const S = STILL.snap; STILL.step = false; STILL.hit++;
     ECON = stillFresh(S.E); stillPut(LOADS, S.loads); stillPut(FUELMEM, S.fuel); fuelPx = S.fuelPx; ARMY = S.army; BUYBOOK = S.buy;
     SOC = S.soc; FISC = stillFisc(S.fisc); PROSY = S.prosy; RAID = S.raid; HEALTH = S.health; HSTATE = S.hstate; DYN = S.dyn; DYNMOVE = S.dynmove;
+    if (S.labor != null && ECAT.labor) ECAT.labor.v = S.labor; KCLS.clear(); for (const [k, v] of S.kcls) KCLS.set(k, v); FRESH.town = S.fresh;
     try { return ec.apply(this, arguments); } finally { STILL.step = true; }
   };
 }
