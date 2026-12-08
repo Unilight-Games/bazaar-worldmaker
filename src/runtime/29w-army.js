@@ -81,9 +81,12 @@ pressPow = (s, b) => { const a = ARMY.st.get(s.id), any = ARMY.st.size > 1; retu
 // v0.47.0: the round after is asked for in 120 ms, not 60: under 100 the year is worked out at once, hand on the map or not,
 // and the page froze in the middle of the owner's next stroke; from 100 up it waits until the pointer is lifted and still.
 // The rounds themselves are the same and so are their numbers.
+// v0.48.0: while the year is held (29yh), every working reckons the garrisons from the start the working that moved on
+// started from, so each ends with the same army as that one (the cards read it after the year). The rounds after would start
+// from that same start again and could not move it, so they are asked for only when the year is not held.
 {
   let rounds = 0;
-  const ec = econCompute; econCompute = function () { const r = ec(); try { const ch = armyReckon(); if (ch && rounds < 2) { rounds++; scheduleEcon(120); } else rounds = 0; } catch (err) { console.error(err); } return r; };
+  const ec = econCompute; econCompute = function () { const r = ec(), held = typeof STILL !== 'undefined' && STILL && STILL.held; try { const ch = armyReckon(); if (ch && !held && rounds < 2) { rounds++; scheduleEcon(120); } else rounds = 0; } catch (err) { console.error(err); } return r; };
 }
 
 // ---- the document ----

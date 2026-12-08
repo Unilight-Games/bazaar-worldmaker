@@ -19,10 +19,16 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   const bar = () => T(() => { const m = document.getElementById('map').getBoundingClientRect(); return Math.round(m.top); });
   const top0 = await bar();
   // ---- an edit: the word and the fading, then gone
-  const v0 = await ver(); await tax(0.2); await sl(150); b = await busy();
-  ok(b.dirty && b.text === 'กำลังคิดเศรษฐกิจ' && (await p.textContent('#status')) === 'กำลังคิดเศรษฐกิจ', 'after an edit the save status says the economy is being worked out', b.text);
-  ok((await bar()) === top0, 'and the map does not move for it', top0);
-  ok(b.stale && (await T(() => getComputedStyle(document.getElementById('ecobody')).opacity)) < 0.9, 'and the economy panel fades');
+  // read in the same moment as the edit: the year is worked out 120 ms later and holds the page while it works, so a reading
+  // taken after a wait can land after it; the panel's fading is read with its transition held, so the value it fades to shows
+  const v0 = await ver();
+  const seen = await T(v => { const t = MME.shell.cur.rt.test, d = t.eco(); d.states[0].fisc = Object.assign({}, d.states[0].fisc, { land: v }); t.ecoSet(d);
+    const el = document.getElementById('ecobody'), tr = el.style.transition; el.style.transition = 'none'; const op = +getComputedStyle(el).opacity; el.style.transition = tr;
+    return { b: t.busy(), status: document.getElementById('status').textContent, op, top: Math.round(document.getElementById('map').getBoundingClientRect().top) }; }, 0.2);
+  b = seen.b;
+  ok(b.dirty && b.text === 'กำลังคิดเศรษฐกิจ' && seen.status === 'กำลังคิดเศรษฐกิจ', 'after an edit the save status says the economy is being worked out', b.text + ' / ' + seen.status);
+  ok(seen.top === top0, 'and the map does not move for it', top0 + ' / ' + seen.top);
+  ok(b.stale && seen.op < 0.9, 'and the economy panel fades', seen.op);
   await settle(); b = await busy();
   ok((await ver()) > v0 && !b.dirty && b.text === '' && !b.stale && !/คิดเศรษฐกิจ/.test(await p.textContent('#status')), 'once worked out: the word and the fading are gone', JSON.stringify(b));
   // ---- paused: three edits, nothing worked out

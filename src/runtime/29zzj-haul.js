@@ -65,11 +65,13 @@ function linkDirCost(L, cities, dir) {
   haulApply(); SETTLE.moved = 0;
   const r = ec.apply(this, arguments);
   try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); loadKeep(L); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
-  // v0.48.0: a map just opened is worked a round or two more while its kept loads and heating splits still move, so the first
-  // edit shows what it changed and not the end of the opening (on the scaled test map: up to 4.5% in well-being otherwise)
-  if (!tlQuiet) { SETTLE.n++; if (SETTLE.n < 5 && SETTLE.moved > 0 && HOOK.on('openSettle')) scheduleEcon(120); }
+  // v0.48.0: a map just opened can be worked a round or two more while its kept loads and heating splits still move, so the
+  // first edit shows what it changed and not the end of the opening (on the scaled test map: up to 4.5% in well-being
+  // otherwise). Off unless asked (SETTLE.on): on Gresland it cost 4.6 seconds of freezes at every opening and did not bring
+  // the numbers to rest, as its 397 lines still set each other off.
+  if (!tlQuiet) { SETTLE.n++; if (SETTLE.on && SETTLE.n < 5 && SETTLE.moved > 0) scheduleEcon(120); }
   return r; }; }
-const SETTLE = { n: 0, moved: 0 };                 // workings since the map was opened, and how many kept loads or splits moved in this one
+const SETTLE = { n: 0, moved: 0, on: false };                 // workings since the map was opened, and how many kept loads or splits moved in this one
 // v0.48.0: a line that swings is held still. The return-way discount falls as the return way fills, and a load is all or
 // nothing: where one load rides only for the discount, its riding takes the discount away, it leaves, the discount comes back,
 // and it rides again. Halving each year did not stop that: the kept load ends up going round a third of the jump above and
@@ -131,7 +133,7 @@ $('ecobody').addEventListener('change', e => {
   const r = b && b.haul && typeof b.haul === 'object' ? b.haul : {}, v = { ...HAUL0 };
   for (const [k, , lo, hi] of HAULF) if (r.v && typeof r.v[k] === 'number' && isFinite(r.v[k])) v[k] = clamp(r.v[k], lo, hi);
   ECO.haul = { p: HAULP[r.p] ? r.p : 'custom', v }; if (!Object.keys(HAULP).some(k => k === ECO.haul.p)) ECO.haul.p = Object.keys(HAULP).find(k => HAULF.every(([q]) => Math.abs(hv(HAULP[k].v, q) - v[q]) < 1e-9)) || 'custom';
-  haulApply(); LOADS.clear(); FUELMEM.clear(); SETTLE.n = 0; ld(b); }; }
+  haulApply(); SETTLE.n = 0; ld(b); }; }   // v0.48.0: the kept loads stay through an undo or a friend's change (29yh); a new map starts with none
 // ---- the network kept from year to year (v0.33.0, Claude's fix 6 of the logistics audit) ----
 // The lines were laid anew every year though nothing they rest on had moved: a year of the extra-large test world spent two of
 // its five seconds on them. Now they are kept while everything they rest on is the same: the towns and their ranks and quays,
