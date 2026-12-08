@@ -94,12 +94,30 @@ const ERA_WANT = new Set(['tools', 'tech', 'drink', 'furniture', 'build', 'texti
 // splits the fuel of its hearths and of its forges and kilns between the two by what each cost it last year, from a base the
 // age sets (hc), with an elasticity of two; the machines' power is apart, and burns only what the state chose.
 const FUEL_EL = 2, FUEL_SPLIT = [0.01, 0.85];
-let fuelPx = { ver: -1, at: new Map() };
+let fuelPx = { ver: -1, at: new Map(), used: new Map() };
 function fuelShare(c) {
   const E = ECON, hc = eraC(c).hc; if (!ECAT.coal) return 0;
-  if (fuelPx.ver !== (E ? E.ver : -2)) { fuelPx = { ver: E ? E.ver : -2, at: new Map() }; if (E && E.P1) E.cities.forEach((o, k) => fuelPx.at.set(o.id, [E.P1[k].fuel, E.P1[k].coal])); }
+  if (fuelPx.ver !== (E ? E.ver : -2)) { fuelPx = { ver: E ? E.ver : -2, at: new Map(), used: new Map() }; if (E && E.P1) E.cities.forEach((o, k) => fuelPx.at.set(o.id, [E.P1[k].fuel, E.P1[k].coal])); }
+  if (fuelPx.used.has(c.id)) return fuelPx.used.get(c.id);
   const px = fuelPx.at.get(c.id), pf = px && px[0] > 0 ? px[0] : ECAT.fuel.v, pc = px && px[1] > 0 ? px[1] : ECAT.coal.v, r = Math.pow(pf / pc, FUEL_EL);
-  return clamp(hc * r / (1 - hc + hc * r), FUEL_SPLIT[0], FUEL_SPLIT[1]);
+  const s = fuelSettle(c.id, clamp(hc * r / (1 - hc + hc * r), FUEL_SPLIT[0], FUEL_SPLIT[1])); fuelPx.used.set(c.id, s); return s;
+}
+// v0.48.0: a split that swings is held still. Coal dear, the town burns wood; wood dear the next year, it burns coal: a cobweb
+// that never ends with an elasticity of two (the audit of 7 Dec 2026: with nothing changed, one community of the 180 on the
+// scaled test map went back and forth between a health of 33 and of 57, a life of 37 years and of 56, from one working to the
+// next). A town whose split went one way and then came back the other keeps the middle of the two, and the prices settle under
+// it. It follows again only when the prices ask for a split outside the two it swung between, by a hundredth, the same way on
+// two workings running: a change from outside (a mine opened, a road, a new age). A split that only moves one way is never held.
+// The split is asked once a working for each town, and every pass of that working gets the same.
+const FUELMEM = new Map();                         // town → { s: the split used, raw: what the prices asked, d, hold, lo, hi, hw }
+function fuelSettle(id, raw) {
+  const o = FUELMEM.get(id); if (!o) { FUELMEM.set(id, { s: raw, raw, d: 0, hold: 0 }); return raw; }
+  const d = Math.abs(raw - o.raw) > 1e-4 ? raw - o.raw : 0;
+  if (o.hold && !HOOK.on('fuelHold')) { o.hold = 0; o.d = 0; }
+  if (o.hold) { const way = raw > o.hi + 0.01 ? 1 : raw < o.lo - 0.01 ? -1 : 0; if (way && way === o.hw) { o.hold = 0; o.hw = 0; o.d = 0; } else o.hw = way; }
+  else if (HOOK.on('fuelHold') && d * o.d < 0) { o.hold = 1; o.hw = 0; o.lo = Math.min(raw, o.raw); o.hi = Math.max(raw, o.raw); o.s = (raw + o.raw) / 2; }
+  if (!o.hold) { if (Math.abs(raw - o.s) > 0.01 && typeof SETTLE !== 'undefined') SETTLE.moved++; o.s = raw; o.d = d; }
+  o.raw = raw; return o.s;
 }
 function eraHeat(c, m) { const sh = fuelShare(c), h = m.fuel * sh; m.fuel -= h; m.coal = (m.coal || 0) + h; c.hCoal = h; c.heatF = m.fuel; c.cShare = sh; }
 // the forges and kilns: the same share of the fuel their recipes take is bought as coal

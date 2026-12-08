@@ -38,7 +38,8 @@ function linkCong(L, cities) {
 // wagons and boats go out full and often, up to a quarter off at half its comfort; past its comfort the crowding takes over, so
 // a load's cost runs high when a line is idle, lowest at about a third of its comfort, and climbs when it is crammed. And the way with less on
 // it costs less, up to three tenths off when nothing comes back, for the carts and boats go back anyway. Both from the loads
-// of the years before, halved each year, so a line does not swing; both can be set from 0 to 2 in the carriage table.
+// of the years before, halved each year; both can be set from 0 to 2 in the carriage table. A line that swings all the same
+// is held still (loadKeep, v0.48.0).
 const DENS = 0.25, DENS_AT = 0.5, BACKD = 0.3, BACK_AT = 0.1;   // the return way counts once a line runs at a tenth of its comfort: carts go out and back on any line in use
 function linkShare(L, cities, dir) {
   L.dsc = 0; if (dir > 0) L.bkF = 0; else L.bkB = 0;
@@ -61,10 +62,42 @@ function linkDirCost(L, cities, dir) {
 // before the year: the ships each port had last year; after it: each line's load
 { const ec = econCompute; econCompute = function () {
   shipFill = new Map(); const E0 = ECON; if (E0 && E0.MK) E0.cities.forEach((c, k) => { const m = E0.MK[k].ships; if (m && m[1] > 0.01) shipFill.set(c.id, clamp((m[0] - m[3] + m[2]) / m[1], 0, 1.5)); });
-  haulApply();
+  haulApply(); SETTLE.moved = 0;
   const r = ec.apply(this, arguments);
-  try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); const o = LOADS.get(L.id); LOADS.set(L.id, o == null ? { v: L.vol, f: L.fwd, b: L.back } : { v: 0.5 * o.v + 0.5 * L.vol, f: 0.5 * o.f + 0.5 * L.fwd, b: 0.5 * o.b + 0.5 * L.back }); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
+  try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); loadKeep(L); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
+  // v0.48.0: a map just opened is worked a round or two more while its kept loads and heating splits still move, so the first
+  // edit shows what it changed and not the end of the opening (on the scaled test map: up to 4.5% in well-being otherwise)
+  if (!tlQuiet) { SETTLE.n++; if (SETTLE.n < 5 && SETTLE.moved > 0 && HOOK.on('openSettle')) scheduleEcon(120); }
   return r; }; }
+const SETTLE = { n: 0, moved: 0 };                 // workings since the map was opened, and how many kept loads or splits moved in this one
+// v0.48.0: a line that swings is held still. The return-way discount falls as the return way fills, and a load is all or
+// nothing: where one load rides only for the discount, its riding takes the discount away, it leaves, the discount comes back,
+// and it rides again. Halving each year did not stop that: the kept load ends up going round a third of the jump above and
+// below where the discount turns (the audit of 7 Dec 2026: with nothing changed, the well-being of 42 of 44 communities on the
+// test map went back and forth by up to 7.3% from one working to the next, for ever). So a line whose load went one way and
+// then came back the other is held where it stands: its kept load stops following, the costs it gives stop moving, and what
+// it carries settles, somewhere in the band it was swinging over. It follows again only when what it carries leaves that band
+// by a twentieth of the band's top, the same way on two workings running: a change from outside (a new road, a new town, a
+// line that grew). A line that only climbs or only falls toward its level is never held.
+const LOAD_SEES = 1e-4, LOAD_FREES = 0.05;
+// how much of the kept load stays from before: half when the timeline works the years in between one after another, where the
+// years are a history and trade keeps its habits; none when the year shown is worked again, where working it again is only the
+// way to its settled state and the halving only drew that out (on the scaled test map numbers still moved by 6% at the eighth
+// working with nothing changed)
+const LOAD_KEEP = () => !HOOK.on('loadHalf') || tlQuiet ? 0.5 : 0;
+function loadKeep(L) {
+  const o = LOADS.get(L.id), v = L.vol, d = L.fwd - L.back;
+  if (o == null) { LOADS.set(L.id, { v, f: L.fwd, b: L.back, pv: v, pd: d, dv: 0, dd: 0, hold: 0 }); return; }
+  const size = Math.max(1e-3, v, o.pv), sees = x => Math.abs(x) > LOAD_SEES * size, dv = sees(v - o.pv) ? v - o.pv : 0, dd = sees(d - o.pd) ? d - o.pd : 0;
+  if (o.hold && !HOOK.on('loadHold')) { o.hold = 0; o.dv = 0; o.dd = 0; }   // the rule switched off lets go of what it held
+  if (o.hold) {
+    const m = LOAD_FREES * Math.max(1e-3, o.hi, Math.abs(o.dlo), Math.abs(o.dhi)), out = (x, lo, hi) => x > hi + m ? 1 : x < lo - m ? -1 : 0;
+    const way = out(v, o.lo, o.hi) || 2 * out(d, o.dlo, o.dhi);
+    if (way && way === o.hw) { o.hold = 0; o.hw = 0; o.dv = 0; o.dd = 0; } else o.hw = way;
+  } else if (HOOK.on('loadHold') && (dv * o.dv < 0 || dd * o.dd < 0)) { o.hold = 1; o.hw = 0; o.lo = Math.min(v, o.pv); o.hi = Math.max(v, o.pv); o.dlo = Math.min(d, o.pd); o.dhi = Math.max(d, o.pd); }
+  if (!o.hold) { const k = LOAD_KEEP(), v0 = o.v; o.v = k * o.v + (1 - k) * v; o.f = k * o.f + (1 - k) * L.fwd; o.b = k * o.b + (1 - k) * L.back; o.dv = dv; o.dd = dd; if (Math.abs(o.v - v0) > LOAD_FREES * Math.max(0.05, v0)) SETTLE.moved++; }
+  o.pv = v; o.pd = d;
+}
 // what a stop is a stretch of, for its card (11)
 function stopWhy(L) { const M = ECON && ECON.links.find(x => x.id === L.on); return M ? tf('ช่วงหนึ่งของ@1 @2 ถึง @3 ที่ผ่านชุมชนนี้ ชุมชนจึงขึ้นลงของบนเส้นนั้นได้', linkName(M), ECON.cities[M.ia].name, ECON.cities[M.ib].name) : 'ช่วงหนึ่งของเส้นที่ผ่านชุมชนนี้'; }
 // ---- the line's card: how full it runs, and a railway an age has not reached
@@ -98,7 +131,7 @@ $('ecobody').addEventListener('change', e => {
   const r = b && b.haul && typeof b.haul === 'object' ? b.haul : {}, v = { ...HAUL0 };
   for (const [k, , lo, hi] of HAULF) if (r.v && typeof r.v[k] === 'number' && isFinite(r.v[k])) v[k] = clamp(r.v[k], lo, hi);
   ECO.haul = { p: HAULP[r.p] ? r.p : 'custom', v }; if (!Object.keys(HAULP).some(k => k === ECO.haul.p)) ECO.haul.p = Object.keys(HAULP).find(k => HAULF.every(([q]) => Math.abs(hv(HAULP[k].v, q) - v[q]) < 1e-9)) || 'custom';
-  haulApply(); LOADS.clear(); ld(b); }; }
+  haulApply(); LOADS.clear(); FUELMEM.clear(); SETTLE.n = 0; ld(b); }; }
 // ---- the network kept from year to year (v0.33.0, Claude's fix 6 of the logistics audit) ----
 // The lines were laid anew every year though nothing they rest on had moved: a year of the extra-large test world spent two of
 // its five seconds on them. Now they are kept while everything they rest on is the same: the towns and their ranks and quays,
