@@ -399,6 +399,39 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .mapmodes .mmhint { font: 500 .64rem/1.2 var(--body); color: var(--muted, #9a948a); padding: 6px 6px 2px; }
 .mapmodes .mmleg { flex-basis: auto; padding: 3px 8px; border-radius: 10px; background: rgba(20, 19, 17, .82); border: 1px solid var(--line); }
 
+/* v0.49.0: the search over the whole map, and the table of every community (29zzt) */
+/* the search sits over the map beside the zoom (v0.49.0): the bar of tools keeps its height */
+.zoom .zgap { height: 4px; }
+.zoom #mfindBtn, .zoom #mtable { display: flex; align-items: center; justify-content: center; }
+.zoom #mfindBtn[aria-expanded="true"] { border-color: var(--brass); color: var(--brass); }
+.mfind { position: absolute; top: 10px; right: 52px; z-index: 7; }
+.mfind[hidden] { display: none; }
+#mapscreen.fit .mfind { right: 394px; }
+#mapscreen.fit.noside .mfind { right: 52px; }
+.mfind input { width: 17em; height: 34px; padding: 3px 9px; border: 1px solid var(--brass); border-radius: 5px; background: rgba(21, 23, 28, .94); color: var(--text); font: inherit; font-size: .88rem; outline: none; }
+.mfindlist { position: absolute; top: calc(100% + 4px); right: 0; z-index: 40; min-width: 22em; max-width: 34em; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); padding: 3px; }
+.mfindlist[hidden] { display: none; }
+.mfrow { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: .86rem; padding: 4px 7px; border-radius: 4px; cursor: pointer; }
+.mfrow small { opacity: .7; }
+.mfrow.on, .mfrow:hover { background: rgba(200, 162, 74, .18); }
+.mfwhy { display: block; font-size: .78rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfnone { padding: 6px 8px; font-size: .84rem; opacity: .75; }
+.ctcard { width: min(1080px, 100%); }
+.ctcard .mmhead .btns { display: flex; gap: 6px; margin: 0; }
+.ctbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 6px; font-size: .86rem; }
+.ctbar input[type="search"] { width: 12em; }
+.ctedit { padding: 5px 7px; border: 1px dashed var(--line); border-radius: 6px; }
+.ctmsg { margin: 0 0 6px; }
+.ctwrap { overflow: auto; min-height: 0; flex: 1 1 auto; }
+.cttab { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.cttab th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; }
+.cttab td { padding: 3px 6px; border-bottom: 1px solid rgba(127, 127, 127, .15); }
+.cttab .n { text-align: right; font-variant-numeric: tabular-nums; }
+.cttab .ctc { width: 1.6em; cursor: default; }
+.cttab tr.on td { background: rgba(200, 162, 74, .12); }
+.mfhit { animation: mfhit 1.5s ease-out; border-radius: 4px; }
+@keyframes mfhit { 0%, 40% { background: rgba(200, 162, 74, .45); } 100% { background: transparent; } }
+
 /* ---------- Bazaar Worldmaker: the menu, the library and the room, in the map's own ink and brass ---------- */
 :root { --good: #7cc47f; --warn: #e2748a; --panel2: #262a33; }
 body { min-height: 100vh; }
@@ -1299,6 +1332,7 @@ b.warn { color: var(--warn); font-weight: 600; }
               <label>Name <input id="lfText" maxlength="60" autocomplete="off"></label>
               <label>Size <select id="lfSize"></select></label>
               <label>Angle <input id="lfAng" type="range" min="-90" max="90" step="5"><span id="lfAngV"></span></label>
+              <button type="button" class="btn" id="lfNote" data-note="" data-nt="">Write history</button>
               <button type="button" class="btn warn" id="lfDel">Delete this name</button>
               <button type="button" class="btn" id="lfDone">Done</button>
             </div>
@@ -1371,7 +1405,8 @@ b.warn { color: var(--warn); font-weight: 600; }
       <div class="ctl"><button id="names" type="button" aria-pressed="true">Place names</button><button id="cnames" type="button" aria-pressed="true">City names</button><button id="seasonBtn" type="button" aria-pressed="false">Season: whole year</button><button id="surfBtn" type="button" aria-pressed="true">Snow·Dry</button><button id="landBtn" type="button" aria-pressed="true" title="Farms, cleared forest, logged forest and mines that the cities' people need">City land</button><label class="tierpick" title="People on the whole map; city sizes, GDP and the land cities use follow it"><span>Total population of the map</span><select id="tierSel" aria-label="Total population of the map"></select><input id="tierNum" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" hidden aria-label="Your own population for the whole map" title="Type the number of people on the whole map, e.g. 250,000,000 or 250 million or 2.5 billion"><span id="tierUnit" class="tu">people</span></label><div class="setpick" role="group" aria-label="World settings" title="Set the map's states, goods, goods classes, currency and organizations; opens in the side panel on the right"><span>Settings</span><button type="button" data-eco="states" aria-pressed="false">States</button><button type="button" data-eco="goods" aria-pressed="false">Goods</button><button type="button" data-eco="cats" aria-pressed="false">Goods classes</button><button type="button" data-eco="gdp" aria-pressed="false">Currency</button><button type="button" data-eco="orgs" aria-pressed="false">Organizations</button></div><button id="layersBtn" type="button" aria-expanded="false" aria-controls="layers">Routes</button><button id="nsizeBtn" type="button" aria-expanded="false" aria-controls="nsize">Name size</button></div>
       <div class="layers" id="layers" hidden></div>
       <div class="layers nsize" id="nsize" hidden></div>
-      <div class="zoom"><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Show the whole continent" aria-label="Show the whole continent">⤢</button></div>
+      <div class="mfind" id="mfindBox" hidden><input type="search" id="mfind" placeholder="Search the map" title="Find a community, state, unit of rule, organisation, region, place name, people, dish, or a word in the notes (/ or Ctrl+K)" autocomplete="off" spellcheck="false" aria-controls="mfindList"><div class="mfindlist" id="mfindList" role="listbox" hidden></div></div>
+      <div class="zoom"><button type="button" id="mfindBtn" title="ค้นหาบนแผนที่ (/ หรือ Ctrl+K)" aria-label="Search the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button type="button" id="mtable" title="Every community on the map: sort, filter, edit many at once, and export or import CSV" aria-label="Every community on the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8h14M3 12.3h14M8 8v8.5" stroke="currentColor" stroke-width="1.6"/></svg></button><span class="zgap"></span><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Show the whole continent" aria-label="Show the whole continent">⤢</button></div>
       <div id="scalebar"><span></span><i></i></div>
       <div class="tip" id="tip"></div>
       <div class="toast" id="toast" aria-live="polite"></div>
@@ -1404,19 +1439,19 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.48.0"></script>
+<script src="firebase-config.js?v=0.49.0"></script>
 <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\.mp3(\?|$)/.test(u); })) }); }; sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>
-<script src="engine-en/gen.js?v=0.48.0"></script>
-<script src="engine-en/store.js?v=0.48.0"></script>
-<script src="engine-en/backup.js?v=0.48.0"></script>
-<script src="engine-en/net.js?v=0.48.0"></script>
-<script src="engine-en/fire.js?v=0.48.0"></script>
-<script src="engine-en/defaults.js?v=0.48.0"></script>
-<script src="engine-en/runtime.js?v=0.48.0"></script>
-<script src="engine-en/shell.js?v=0.48.0"></script>
-<script src="engine-en/hub.js?v=0.48.0"></script>
-<script src="engine-en/policy.js?v=0.48.0"></script>
-<script src="engine-en/tutor-lines.js?v=0.48.0"></script>
-<script src="engine-en/tutor.js?v=0.48.0"></script>
+<script src="engine-en/gen.js?v=0.49.0"></script>
+<script src="engine-en/store.js?v=0.49.0"></script>
+<script src="engine-en/backup.js?v=0.49.0"></script>
+<script src="engine-en/net.js?v=0.49.0"></script>
+<script src="engine-en/fire.js?v=0.49.0"></script>
+<script src="engine-en/defaults.js?v=0.49.0"></script>
+<script src="engine-en/runtime.js?v=0.49.0"></script>
+<script src="engine-en/shell.js?v=0.49.0"></script>
+<script src="engine-en/hub.js?v=0.49.0"></script>
+<script src="engine-en/policy.js?v=0.49.0"></script>
+<script src="engine-en/tutor-lines.js?v=0.49.0"></script>
+<script src="engine-en/tutor.js?v=0.49.0"></script>
 </body>
 </html>
