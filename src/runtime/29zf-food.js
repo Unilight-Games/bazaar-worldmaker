@@ -373,7 +373,7 @@ function foodHTML() {
       + `<label>ใครกิน <select data-df="cls"${dis}><option value="">ตามราคาวัตถุดิบ</option><option value="hi"${d.cls === 'hi' ? ' selected' : ''}>ชนชั้นสูง</option><option value="mid"${d.cls === 'mid' ? ' selected' : ''}>ชนชั้นกลางขึ้นไป</option><option value="low"${d.cls === 'low' ? ' selected' : ''}>ทุกชนชั้น</option></select></label><label><input type="checkbox" data-df="alc"${d.alc ? ' checked' : ''}${dis}> มีแอลกอฮอล์</label></div>`
       + `<div class="erow">${[0, 1, 2, 3, 4].map(i => { const r = (d.need[i] || '').split('|'); return `<label>วัตถุดิบ ${i + 1} <select data-dn="${i}" data-alt="0"${dis}>${tagOpts(r[0] || '')}</select> หรือ <select data-dn="${i}" data-alt="1"${dis}>${tagOpts(r[1] || '')}</select></label>`; }).join('')}</div>`
       + `<div class="erow"><label style="flex:1">คำอธิบาย <input type="text" data-df="note" maxlength="300" value="${esc(d.note || '')}" style="width:100%"${dis}></label></div>`
-      + `<div class="btns"><button type="button" class="btn warn" data-fa="del"${dis}>ลบเมนูนี้</button></div></div></details>`;
+      + `<div class="btns"><button type="button" class="btn" data-note="d:${d.id}" data-nt="${esc('ประวัติของ' + d.name)}">${noteOf('d:' + d.id) ? 'อ่านหรือแก้ประวัติ' : 'เขียนประวัติ'}</button><button type="button" class="btn warn" data-fa="del"${dis}>ลบเมนูนี้</button></div></div></details>`;
   }).join(''); else h += '<p class="note">ยังไม่มีเมนูที่เพิ่มเอง</p>';
   h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>เพิ่มเมนู</button></div>`;
   h += `<details class="efold" data-fold="dish0"><summary>เมนูตั้งต้น ${DISH0.length} เมนู <small>เอาติ๊กออกเพื่อปิดเมนูในแผนที่นี้</small></summary><div class="eform"><div class="polset">`
