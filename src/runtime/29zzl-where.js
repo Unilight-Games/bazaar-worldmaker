@@ -292,7 +292,7 @@ function whereEditorHTML(T) {
   h += `<div class="btns"><button type="button" class="btn" data-a="whsnew">เพิ่มชุดเงื่อนไข</button>${sets.length && !pre ? '<button type="button" class="btn" data-a="whpsave">บันทึกเป็นชุดพื้นที่ใหม่</button>' : ''}</div>`;
   h += `<div class="erow"><label><input type="checkbox" data-f="whdep"${w.dep ? ' checked' : ''}> แหล่งกระจายเป็นจุด เช่น สายแร่</label>${w.dep ? `<label>มีในพื้นที่ร้อยละ <input type="number" data-f="whdepd" min="1" max="100" step="1" value="${Math.round(w.dep.d * 100)}"></label><button type="button" class="btn sm" data-a="whdeps">สุ่มตำแหน่งใหม่</button>` : ''}</div>`;
   const pa = (w.pa || []).length, pc = (w.pc || []).length;
-  h += `<div class="erow"><span>ระบายเอง</span><button type="button" class="btn sm${whPaint === 'a' ? ' on' : ''}" data-a="whpaint" data-v="a">เพิ่มพื้นที่</button><button type="button" class="btn sm${whPaint === 'c' ? ' on' : ''}" data-a="whpaint" data-v="c">ตัดพื้นที่</button>${whPaint ? '<button type="button" class="btn sm" data-a="whpaint" data-v="">หยุดระบาย</button>' : ''}<label>แปรง <input type="number" data-f="whbn" min="0" max="6" step="1" value="${whBrushN}"></label></div>`;
+  h += `<div class="erow"><span>ระบายเอง</span><button type="button" class="btn sm${whPaint === 'a' ? ' on' : ''}" data-a="whpaint" data-v="a">เพิ่มพื้นที่</button><button type="button" class="btn sm${whPaint === 'c' ? ' on' : ''}" data-a="whpaint" data-v="c">ตัดพื้นที่</button>${whPaint ? '<button type="button" class="btn sm" data-a="whpaint" data-v="">หยุดระบาย</button>' : ''}<label>แปรง <input type="number" data-f="whbn" min="0" max="6" step="1" value="${whBrushN === FILL ? 1 : whBrushN}"${whBrushN === FILL ? ' disabled' : ''}></label><button type="button" class="btn sm bkt${whBrushN === FILL ? ' on' : ''}" data-a="whfill" title="${FILL_TIP}">ถังสี</button></div>`;
   if (pa || pc) h += `<div class="erow"><span class="w">${tf('ระบายเพิ่ม @1 ช่อง ตัดออก @2 ช่อง', pa, pc)}${!sets.some(s => !s.ex) && pa ? ' ' + 'ไม่มีชุดเงื่อนไขที่ให้เกิด พื้นที่จึงมีเฉพาะช่องที่ระบายเพิ่ม' : ''}</span><button type="button" class="btn sm" data-a="whpclear">ล้างที่ระบาย</button></div>`;
   if (!triv) {
     const a = whereSuit(E); let n = 0, land = 0, sum = 0; for (const i of a.list) { n++; sum += a.s[i]; if (!isW(eff(i))) land++; }
@@ -326,6 +326,7 @@ $('ecobody').addEventListener('click', e => {
   if (a === 'whcat') { ecoSel = 'cat:' + b.dataset.c; whPaint = null; ecoRender(); requestDraw(); $('ecobody').scrollIntoView({ block: 'nearest' }); return; }
   if (a === 'whclose') { ecoSel = null; whPaint = null; ecoRender(); requestDraw(); return; }
   if (a === 'whpaint') { whPaint = b.dataset.v || null; ecoRender(); requestDraw(); return; }
+  if (a === 'whfill') { whBrushN = whBrushN === FILL ? 1 : FILL; ecoRender(); requestDraw(); return; }   // v0.48.0: the bucket (29zzr)
   const T = whereTarget(); if (!T) return;
   if (a === 'whclear') { delete T.o[T.key]; whPaint = null; whChanged(); return; }
   if (a === 'whall') { T.o[T.key] = { all: 1 }; whPaint = null; whChanged(); return; }
@@ -391,7 +392,7 @@ __on(window, 'pointermove', e => { if (whPainting) whPaintAt(e); });
 __on(window, 'pointerup', () => { if (!whPainting) return; whPainting = false; if (whDraft) whChanged(); });
 { const rn = reachNow; reachNow = function () {
   if (!whPaintOn() || !cursor || pinch || spaceDown || (act && act.k === 'pan')) return rn.apply(this, arguments);
-  const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const cells = [...brush(h, whBrushN)];
+  const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const cells = [...brushShow(h, whBrushN)];
   return { h, n: whBrushN, tint: whPaint === 'a' ? '236,200,96' : '200,90,80', cells, all: cells.length };
 }; }
 // ---- on the map: the area of the card that is open, brighter where it suits better ----

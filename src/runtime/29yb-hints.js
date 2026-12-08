@@ -57,7 +57,7 @@ function keyHintNow() {
     const r = rn(); if (r) return r;
     if (!cursor || pinch || !editable || spaceDown || (act && act.k === 'pan') || mode !== 'econ' || (ecoTab !== 'cul' && ecoTab !== 'rel')) return null;
     const o = belById(ecoTab, BEL.pick); if (!o && !BEL.erase) return null;
-    const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const n = BEL.n, all = brush(h, n), erase = BEL.erase;
+    const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const n = BEL.n, all = brushShow(h, n), erase = BEL.erase;
     const cells = erase ? all : all.filter(i => !isW(eff(i))), c = !erase && /^#[0-9a-f]{6}$/i.test(o.col) ? o.col : null;
     return { h, n, tint: c ? [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',') : '236,236,236', cells, all: all.length };
   };

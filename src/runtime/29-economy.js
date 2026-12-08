@@ -703,6 +703,7 @@ function clInputs() { for (const [k, , , id] of CLSET) { $(id).value = CLO.set[k
 for (const [k, lo, hi, id] of CLSET) $(id).onchange = () => { if (!editable) return; const v = $(id).value.trim(); if (v === '' || !Number.isFinite(+v)) delete CLO.set[k]; else CLO.set[k] = clamp(+v, lo, hi); clInputs(); clChanged(); };
 function clPaintAt(e) {
   const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  if (clBrushN === FILL && clSeen.size) return;   // v0.48.0: the bucket pours once a press
   const A = climEnsure(), L = clLayer, st = CLSTEP[L], sign = clTool === 'up' ? 1 : -1; let any = false;
   for (const i of brush(h, clBrushN)) {
     if (clSeen.has(i) || isW(eff(i))) continue; clSeen.add(i); any = true;

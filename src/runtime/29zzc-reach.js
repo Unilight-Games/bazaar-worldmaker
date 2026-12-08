@@ -9,13 +9,13 @@
     const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
     // the peoples: land only, unless taking a people away; the tint of the people, grey when it takes away
     if (mode === 'econ' && ecoTab === 'kin' && (KIN.pick || KIN.erase)) {
-      const o = KIN.pick ? kinById(KIN.pick) : null, all = brush(h, KIN.n), out = KIN.erase || KIN.pm === 'sub';
+      const o = KIN.pick ? kinById(KIN.pick) : null, all = brushShow(h, KIN.n), out = KIN.erase || KIN.pm === 'sub';
       const cells = KIN.erase ? all : all.filter(i => !isW(eff(i))), c = !out && o && /^#[0-9a-f]{6}$/i.test(o.col) ? o.col : null;
       return { h, n: KIN.n, tint: c ? [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',') : '236,236,236', cells, all: all.length };
     }
     // the special features: only the hexes where the feature may lie are filled; the rest of the brush is drawn dashed
     if (mode === 'terrain' && typeof featPick !== 'undefined' && featPick != null) {
-      const all = brush(h, bsize), erase = featPick === 'x', k = erase ? null : FK[featPick]; if (!erase && !k) return null;
+      const all = brushShow(h, bsize), erase = featPick === 'x', k = erase ? null : FK[featPick]; if (!erase && !k) return null;
       const cells = erase ? all : all.filter(i => featOk(k, i));
       return { h, n: bsize, tint: erase ? '236,236,236' : rgbOf(k.col), cells, all: all.length };
     }

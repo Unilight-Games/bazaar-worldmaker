@@ -190,7 +190,7 @@ function draw() {
   if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null) && !(typeof featPick !== 'undefined' && featPick != null)) {
     const h = hexAt(cursor[0], cursor[1]);
     if (h >= 0) {
-      ctx.beginPath(); for (const i of brush(h, bsize)) hexPath(ctx, i, 1);
+      ctx.beginPath(); for (const i of brushShow(h, bsize)) hexPath(ctx, i, 1);
       if (bcode !== 'restore') { ctx.fillStyle = chipColor(bcode); ctx.globalAlpha = 0.38; ctx.fill(); ctx.globalAlpha = 1; }
       ctx.lineWidth = 1.4 * px; ctx.strokeStyle = 'rgba(255,244,214,.95)'; ctx.stroke();
     }

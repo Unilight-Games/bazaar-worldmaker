@@ -95,6 +95,7 @@
 29zzo-fresh.js
 29zzp-rites.js
 29zzq-energy.js
+29zzr-bucket.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js

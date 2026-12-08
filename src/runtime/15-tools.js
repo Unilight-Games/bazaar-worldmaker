@@ -3,7 +3,10 @@ let mode = 'view', bcode = 'g', bsize = 2, rtool = 'draw', rkind = 'river', rsiz
 let act = null, pinch = null, riv = null, sel = null, editBase = null, spaceDown = false, overMap = false;
 let editable = false;                              // tools unlock once the saved edits have loaded (or the page has no store)
 const undoS = [], redoS = [];
+const FILL = 9;                                    // v0.48.0: the bucket, as a size of brush: the region of one kind around the hex (29zzr)
+const FILL_TIP = 'เทถังสี: กดที่ช่องหนึ่ง ช่องที่ติดกันและเป็นชนิดเดียวกับช่องนั้นจะเปลี่ยนเป็นสิ่งที่เลือกไว้ทั้งหมด';
 function brush(h, size) {
+  if (size === FILL) return fillRegion(h);
   const seen = new Set([h]); let ring = [h];
   for (let r = 1; r < size; r++) { const nxt = []; for (const u of ring) for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !seen.has(v)) { seen.add(v); nxt.push(v); } } ring = nxt; }
   return [...seen];
@@ -11,6 +14,7 @@ function brush(h, size) {
 // v0.23.0: the hexes a brush passes over between two pointer events, so a quick stroke leaves no gaps (as the ground's own
 // brush always did). st keeps where the last event was; a fresh stroke starts with an empty st.
 function brushPath(st, mx, my, size) {
+  if (size === FILL) { const first = !st.last; st.last = [mx, my]; if (!first) return []; const h = hexAt(mx, my); return h >= 0 ? fillRegion(h) : []; }   // a press pours once
   const a = st.last || [mx, my], dx = mx - a[0], dy = my - a[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (R * 0.5))), out = new Set();
   for (let s = st.last ? 1 : 0; s <= n; s++) { const h = hexAt(a[0] + dx * s / n, a[1] + dy * s / n); if (h >= 0 && h !== st.lh) { st.lh = h; for (const i of brush(h, size)) out.add(i); } }
   st.last = [mx, my]; return [...out];
@@ -207,7 +211,7 @@ function strokeTo(mx, my) {
     const x = a[0] + dx * s / n, y = a[1] + dy * s / n;
     if (erase) { eraseAt(x, y, changed); continue; }
     const h = hexAt(x, y);
-    if (h >= 0 && h !== act.lastHex) { act.lastHex = h; for (const i of brush(h, bsize)) paintHex(i, changed); }
+    if (h >= 0 && h !== act.lastHex && !(bsize === FILL && act.filled)) { act.lastHex = h; if (bsize === FILL) act.filled = true; for (const i of brush(h, bsize)) paintHex(i, changed); }
   }
   act.last = [mx, my];
   const flip = act.flip;

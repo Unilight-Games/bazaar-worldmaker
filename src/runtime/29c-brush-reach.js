@@ -4,8 +4,8 @@
 // tinted by what it would do to them, and the card says the same in words.
 let REACH = null;
 // v0.23.1: one row of brush sizes for every card that paints (the wild animals, the special zones, the government)
-const BRN = ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง'];
-const brushSeg = (id, n) => `<div class="seg" id="${id}">${[1, 2, 3, 4].map(k => `<button type="button" data-bn="${k}" aria-pressed="${k === n}">${BRN[k]}</button>`).join('')}</div>`;
+const BRN = ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง', '', '', '', '', 'ถังสี'];   // 9: the bucket (v0.48.0, 29zzr)
+const brushSeg = (id, n) => `<div class="seg" id="${id}">${[1, 2, 3, 4, FILL].map(k => `<button type="button" data-bn="${k}" aria-pressed="${k === n}"${k === FILL ? ' class="bkt" title="' + FILL_TIP + '"' : ''}>${BRN[k]}</button>`).join('')}</div>`;
 // a colour as the reach wants it, "r,g,b", from any colour the page knows (#hex, hsl())
 const rgbOf = (() => { let c = null; return col => { if (!c) c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#ececec'; c.fillStyle = col || '#ececec'; const v = c.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map(k => parseInt(v.slice(k, k + 2), 16)).join(',') : '236,236,236'; }; })();
 function reachNow() {
@@ -23,7 +23,7 @@ function reachNow() {
   }
   if (!n) return null;
   const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
-  const cells = []; for (const i of brush(h, n)) if (!land || !isW(eff(i))) cells.push(i);
+  const cells = []; for (const i of brushShow(h, n)) if (!land || !isW(eff(i))) cells.push(i);
   // v0.23.1: a state's brush takes every county it touches, whole
   if ((mode === 'econ' && ecoTab === 'states' && ecoPaint != null) || (admPainting() && ADM.pt === 3)) { admReachState(cells); return { h, n, tint, cells, all: cells.length }; }
   // v0.23.1: a duchy or a kingdom takes whole units: the reach shows all of each unit the brush would carry over
@@ -32,7 +32,7 @@ function reachNow() {
     for (const i of cells) { const ch = admChain(i); let x = null; for (let t = ADM.pt - 1; t >= 0 && !x; t--) x = ch[t]; if (x && !more.has(x.id)) { more.add(x.id); for (const j of X.hexes.get(x.id) || []) if (!seen.has(j)) { seen.add(j); cells.push(j); } } }
     return { h, n, tint, cells, all: cells.length };
   }
-  return { h, n, tint, cells, all: brush(h, n).length };
+  return { h, n, tint, cells, all: fillCount(h, n) };
 }
 const __drawReach = draw;
 draw = function () {
@@ -46,7 +46,7 @@ draw = function () {
     ctx.lineWidth = 1.5 * px; ctx.strokeStyle = 'rgba(255,244,214,.95)'; ctx.stroke();
   }
   if (REACH.cells.length < REACH.all) {              // the part of the brush that lies on water, where the climate brush changes nothing
-    ctx.beginPath(); for (const i of brush(REACH.h, REACH.n)) if (!REACH.cells.includes(i)) hexPath(ctx, i, 1);
+    ctx.beginPath(); { const inR = new Set(REACH.cells); for (const i of brushShow(REACH.h, REACH.n)) if (!inR.has(i)) hexPath(ctx, i, 1); }
     ctx.setLineDash([3 * px, 3 * px]); ctx.lineWidth = 1 * px; ctx.strokeStyle = 'rgba(255,244,214,.45)'; ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.restore();
