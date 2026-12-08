@@ -1,5 +1,6 @@
 // v0.48.0: a word while the economy waits to be worked out or is being worked out, the panels faded meanwhile, and a pause.
-// Here, on the harsh test map: after an edit the word shows and the economy panel fades, and both go once the year is worked
+// v0.48.0, the same day: the word is the save status's own and the pause a switch on the map (a row of their own cost the map
+// 31 pixels at 1,440 wide). Here, on the harsh test map: after an edit the word shows and the economy panel fades, and both go once the year is worked
 // out; paused, three edits in a row work nothing out and the word says the edits wait; going on works the year out and
 // gives about the numbers the same edits give unpaused; the English page says it in English; a page that only looks has none.
 const open = require('./_open');
@@ -14,25 +15,27 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await settle();
   await p.click('#modes button[data-mode="econ"]'); await sl(600);
   let b = await busy();
-  ok(b.shown && !b.dirty && b.text === '', 'settled: the pause button shows and no word', JSON.stringify(b));
-  ok(await T(() => !!document.querySelector('#ecoBusy') && document.querySelector('#ecoBusy').previousElementSibling === document.getElementById('status')), 'the word and the button sit right after the save status');
+  ok(b.shown && !b.dirty && b.text === '', 'settled: the switch shows on the map and no word', JSON.stringify(b));
+  const bar = () => T(() => { const m = document.getElementById('map').getBoundingClientRect(); return Math.round(m.top); });
+  const top0 = await bar();
   // ---- an edit: the word and the fading, then gone
   const v0 = await ver(); await tax(0.2); await sl(150); b = await busy();
-  ok(b.dirty && b.text === 'กำลังคิดเศรษฐกิจ', 'after an edit the word says the economy is being worked out', b.text);
+  ok(b.dirty && b.text === 'กำลังคิดเศรษฐกิจ' && (await p.textContent('#status')) === 'กำลังคิดเศรษฐกิจ', 'after an edit the save status says the economy is being worked out', b.text);
+  ok((await bar()) === top0, 'and the map does not move for it', top0);
   ok(b.stale && (await T(() => getComputedStyle(document.getElementById('ecobody')).opacity)) < 0.9, 'and the economy panel fades');
   await settle(); b = await busy();
-  ok((await ver()) > v0 && !b.dirty && b.text === '' && !b.stale, 'once worked out: the word and the fading are gone', JSON.stringify(b));
+  ok((await ver()) > v0 && !b.dirty && b.text === '' && !b.stale && !/คิดเศรษฐกิจ/.test(await p.textContent('#status')), 'once worked out: the word and the fading are gone', JSON.stringify(b));
   // ---- paused: three edits, nothing worked out
-  await p.click('#ecoPause'); b = await busy();
-  ok(b.paused && (await T(() => document.getElementById('ecoPause').getAttribute('aria-pressed'))) === 'true', 'the button pauses', b.text);
+  await p.click('#mapbox [data-hud="econ"]'); b = await busy();
+  ok(b.paused && (await T(() => document.querySelector('#mapbox [data-hud="econ"]').getAttribute('aria-pressed'))) === 'false', 'the switch pauses', b.text);
   const v1 = await ver();
   await tax(0.3); await sl(300); await tax(0.35); await sl(300); await tax(0.4); await sl(2500);
   b = await busy();
   ok((await ver()) === v1, 'paused: three edits work nothing out', (await ver()) + ' = ' + v1);
-  ok(b.dirty && b.text === 'พักการคิดไว้ มีงานแก้รอคิด', 'and the word says the edits wait', b.text);
-  ok(await T(() => document.getElementById('ecoPause').textContent === 'คิดต่อ'), 'the button now says go on');
+  ok(b.dirty && b.text === 'พักการคิดไว้ มีงานแก้รอคิด' && (await p.textContent('#status')) === b.text, 'and the save status says the edits wait', b.text);
+  ok(await T(() => document.querySelector('#mapbox [data-hud="econ"]').textContent === 'คิดเศรษฐกิจ ○'), 'the switch shows it is off');
   // ---- going on: once
-  await p.click('#ecoPause'); await settle(); b = await busy();
+  await p.click('#mapbox [data-hud="econ"]'); await settle(); b = await busy();
   const v2 = await ver(); const wPaused = await wire();
   ok(!b.paused && !b.dirty && b.text === '', 'going on: worked out, nothing waits', JSON.stringify(b));
   ok(v2 > v1, 'and the year was worked out', v1 + ' -> ' + v2);
@@ -51,9 +54,9 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await browser.close();
   // ---- English
   ({ browser, p, errs } = await open({ testmap: true, page: 'en.html', w: 1536, h: 900 }));
-  await settle(); await p.click('#ecoPause'); await tax(0.3); await sl(1500);
-  const en = await T(() => [document.querySelector('#ecoBusy .ebtxt').textContent, document.getElementById('ecoPause').textContent]);
-  ok(en[0] === 'Economy paused, edits waiting' && en[1] === 'Go on', 'the English page says it in English', en.join(' | '));
+  await settle(); await p.click('#mapbox [data-hud="econ"]'); await tax(0.3); await sl(1500);
+  const en = await T(() => [document.getElementById('status').textContent, document.querySelector('#mapbox [data-hud="econ"]').textContent]);
+  ok(en[0] === 'Economy paused, edits waiting' && en[1] === 'Economy ○', 'the English page says it in English', en.join(' | '));
   ok(!errs.length, 'English: no page errors', errs.slice(0, 3).join(' | '));
   await browser.close();
   console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

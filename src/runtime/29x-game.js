@@ -148,14 +148,15 @@ function hudRender() {
   // during a lesson the scale sits at the top of the map, where the row of map buttons may now reach: it goes below them
   { const sb = $('scalebar'), ctl = document.querySelector('#mapbox .ctl'); if (sb && ctl) { sb.style.top = ''; if (document.body.classList.contains('tutoring')) { const a = sb.getBoundingClientRect(), c = ctl.getBoundingClientRect(); if (a.top < c.bottom && a.bottom > c.top && a.left < c.right && a.right > c.left) sb.style.top = Math.round(c.bottom - box.getBoundingClientRect().top + 6) + 'px'; } } }
   const w = ECO.world, wt = [w.name, w.era, w.year ? 'ปี ' + w.year : ''].filter(Boolean).join(' · ');
-  const key = wt + GAME.sfx + GAME.music; if (key === optLast) return; optLast = key;
-  opt.innerHTML = `<button type="button" data-hud="world" class="w" title="ข้อมูลโลก: ชื่อ ยุค ปี และประวัติ">${esc(wt || 'ตั้งชื่อโลก')}</button><button type="button" data-hud="sfx" aria-pressed="${GAME.sfx}" title="เสียงประกอบ">${GAME.sfx ? 'เสียง ●' : 'เสียง ○'}</button><button type="button" data-hud="music" aria-pressed="${GAME.music}" title="เพลง">${GAME.music ? 'เพลง ●' : 'เพลง ○'}</button><button type="button" data-hud="bare" title="ซ่อนเครื่องมือทั้งหมดบนแผนที่ (U)">ซ่อน</button><button type="button" data-hud="keys" title="คีย์ลัด">?</button>`;
+  const key = wt + GAME.sfx + GAME.music + econPaused + (readOnly || !editable); if (key === optLast) return; optLast = key;
+  opt.innerHTML = `<button type="button" data-hud="world" class="w" title="ข้อมูลโลก: ชื่อ ยุค ปี และประวัติ">${esc(wt || 'ตั้งชื่อโลก')}</button><button type="button" data-hud="sfx" aria-pressed="${GAME.sfx}" title="เสียงประกอบ">${GAME.sfx ? 'เสียง ●' : 'เสียง ○'}</button><button type="button" data-hud="music" aria-pressed="${GAME.music}" title="เพลง">${GAME.music ? 'เพลง ●' : 'เพลง ○'}</button>${readOnly || !editable ? '' : `<button type="button" data-hud="econ" aria-pressed="${!econPaused}" title="${econPaused ? 'พักการคิดเศรษฐกิจอยู่ กดเพื่อคิดครั้งเดียวจากงานแก้ทั้งหมดที่รอไว้' : 'คิดเศรษฐกิจหลังแก้ทุกครั้ง กดเพื่อพักไว้ระหว่างแก้หลายอย่างต่อกัน ตัวเลขที่เห็นระหว่างพักเป็นของก่อนแก้'}">${econPaused ? 'คิดเศรษฐกิจ ○' : 'คิดเศรษฐกิจ ●'}</button>`}<button type="button" data-hud="bare" title="ซ่อนเครื่องมือทั้งหมดบนแผนที่ (U)">ซ่อน</button><button type="button" data-hud="keys" title="คีย์ลัด">?</button>`;
 }
 opt.addEventListener('click', e => {
   const b = e.target.closest('[data-hud]'); if (!b) return; const k = b.dataset.hud; sfx('tick');
   if (k === 'world') noteOpen('w', 'ข้อมูลโลก');
   else if (k === 'sfx') { GAME.sfx = !GAME.sfx; gameSave(); optLast = ''; hudRender(); if (GAME.sfx) sfx('open'); }
   else if (k === 'music') { GAME.music = !GAME.music; gameSave(); optLast = ''; hudRender(); if (GAME.music) musicStart(); else musicStop(); }
+  else if (k === 'econ') { if (typeof ECOBUSY !== 'undefined' && ECOBUSY) ECOBUSY.pause(!econPaused); optLast = ''; hudRender(); }   // v0.48.0 (29yf)
   else if (k === 'keys') keysHelp();
   else if (k === 'bare') bareToggle();
 });
