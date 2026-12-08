@@ -28,6 +28,27 @@ const TRVK = {
 const HOLY = { 1: ['ศาลเจ้าท้องถิ่น', 1], 2: ['ศูนย์แสวงบุญของภูมิภาค', 3], 3: ['ศูนย์แสวงบุญใหญ่', 8] };
 ECO.holy = {};
 let TRV = null;
+// v0.49.0, the owner's go-ahead of 9 Dec 2026: a journey keeps last year's way. Every journey between two towns takes the one
+// cheapest way, and where two ways cost within a few in a hundred of each other a small turn in the loads sent all of them from
+// one to the other: on Gresland, workings with nothing changed between them took every traveller off a busy line (2,169 to 0
+// between Baotarn and Jorshu) and put them back the next. Now a journey goes on by the way it went last year while that way costs
+// no more than a tenth over the cheapest; past that it takes the cheapest and keeps that. Goods' loads are held the same way
+// (29zzj). The ways are kept by the towns' and lines' names, and go with what a held year starts from (29yh).
+let TWAY = new Map(); const TWAY_KEEP = 0.1;
+function trvWays(E) {
+  const NWAY = E.NWAY || null, ix = new Map(E.links.map((L, k) => [L.id, k])), next = new Map(), on = HOOK.on('trvHold');
+  const cost = w => { let s = 0; for (const [li, d] of w) { const L = E.links[li]; if (!L || L.fail || !isFinite(L.wF)) return Infinity; s += d > 0 ? L.wF : L.wB; } return s; };
+  const back = (o, i, j) => { const w = []; let at = i; for (const [id, d] of o) { const li = ix.get(id), L = li == null ? null : E.links[li]; if (!L) return null; if (d > 0 ? L.ia !== at : L.ib !== at) return null; at = d > 0 ? L.ib : L.ia; w.push([li, d]); } return at === j ? w : null; };
+  const f = (i, j) => {
+    const nw = NWAY ? NWAY[i][j] : null; if (!nw || !nw.length) return nw;
+    const key = E.cities[i].id + '>' + E.cities[j].id; let w = nw;
+    if (on) { const o = next.get(key) || TWAY.get(key), ow = o ? back(o, i, j) : null; if (ow && cost(ow) <= cost(nw) * (1 + TWAY_KEEP)) w = ow; }
+    if (!next.has(key)) next.set(key, w.map(([li, d]) => [E.links[li].id, d]));
+    return w;
+  };
+  f.keep = () => { TWAY = next; };   // once the journeys are on the lines: the ways of this year, and no others
+  return f;
+}
 { const ec = econCompute; econCompute = function () { RAIL_STEP = TU('railStep'); return ec(); }; }
 
 // how holy a city is: the owner's mark, the houses of faiths in it, old stones nearby and the great peak in sight
@@ -87,12 +108,13 @@ function trvApply(E, rows, book, mean, tpairs) {
   rows.forEach((r, k) => { r.inc += spendIn[k] - spendOut[k]; r.trv = { out: Object.fromEntries(Object.keys(TRVK).map(q => [q, out[q][k]])), inn: Object.fromEntries(Object.keys(TRVK).map(q => [q, inn[q][k]])), spendIn: spendIn[k], spendOut: spendOut[k] }; });
   // on the lines
   for (const L of E.links) { L.pax = 0; L.paxBy = { tour: 0, per: 0, pilg: 0, biz: 0 }; }
-  let tot = 0, ride = 0, onRail = 0; const by = { tour: 0, per: 0, pilg: 0, biz: 0 };
+  let tot = 0, ride = 0, onRail = 0; const by = { tour: 0, per: 0, pilg: 0, biz: 0 }, wayOf = trvWays(E);
   for (const [i, j, x, k] of pairs) {
-    by[k] += x; tot += x; const way = NWAY ? NWAY[i][j] : null; if (!way || !way.length) continue;
+    by[k] += x; tot += x; const way = wayOf(i, j); if (!way || !way.length) continue;
     let dry = 0, rl = 0; for (const [li] of way) { const L = E.links[li]; if (!L) continue; L.pax += x; L.paxBy[k] += x; dry += L.dry + L.wet; rl += L.rail || 0; }
     ride += x; if (dry > 0) onRail += x * rl / dry;
   }
+  wayOf.keep();
   let top = 0; for (const L of E.links) if (L.pax > top) top = L.pax;
   TRV = { by, tot, ride, onRail, top, sp, pairs: pairs.length, holy: holy.map((x, k) => [k, x]).filter(x => x[1].h > 0) };
   E.trv = TRV;

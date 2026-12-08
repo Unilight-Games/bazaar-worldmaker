@@ -88,7 +88,7 @@ function econCompute() {
   const wetEnd = (L, atA) => { const st = L.states; if (!st) return false; for (let q = 1; q <= 2 && q < st.length; q++) if (st[atA ? q : st.length - 1 - q] & 1) return true; return false; };
   const adj = cities.map(() => []);
   // v0.33.0: each way of a line costs what it costs that way (upriver dearer), by kind under each end's age, and dearer as it fills (29zzj)
-  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const k = ecoLinkCost(L, cities) / Math.max(1e-9, L.cost) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); adj[L.ia].push([L.ib, k * linkDirCost(L, cities, 1), li, wa, wb]); adj[L.ib].push([L.ia, k * linkDirCost(L, cities, -1), li, wb, wa]); });
+  links.forEach((L, li) => { if (L.fail) return; const wa = wetEnd(L, true), wb = wetEnd(L, false); const k = ecoLinkCost(L, cities) / Math.max(1e-9, L.cost) * orgHaul(cities[L.ia], cities[L.ib]) * socHaul(L, cities); L.wF = k * linkDirCost(L, cities, 1); L.wB = k * linkDirCost(L, cities, -1); adj[L.ia].push([L.ib, L.wF, li, wa, wb]); adj[L.ib].push([L.ia, L.wB, li, wb, wa]); });   // wF, wB: what the line costs each way, kept for the travellers' ways (29j)
   const NT = [], NWAY = [];                         // NWAY[i][j]: the lines from i to j, each as [line, +1 from its first city or -1]
   for (let i = 0; i < n; i++) {                     // states: a city, reached by land (2k) or still afloat (2k + 1)
     const d = new Float64Array(2 * n).fill(Infinity), pv = new Int32Array(2 * n).fill(-1), pl = new Int32Array(2 * n).fill(-1), done = new Uint8Array(2 * n); d[2 * i] = 0;
