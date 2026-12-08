@@ -386,3 +386,32 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .mapmodes .mmpop button[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); background: rgba(207, 169, 94, .12); }
 .mapmodes .mmhint { font: 500 .64rem/1.2 var(--body); color: var(--muted, #9a948a); padding: 6px 6px 2px; }
 .mapmodes .mmleg { flex-basis: auto; padding: 3px 8px; border-radius: 10px; background: rgba(20, 19, 17, .82); border: 1px solid var(--line); }
+
+/* v0.49.0: the search over the whole map, and the table of every community (29zzt) */
+.mfind { position: relative; }
+.mfind input { width: 11em; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: inherit; font: inherit; font-size: .86rem; transition: width .15s; }
+.mfind input:focus { width: 17em; outline: 2px solid var(--accent, #c8a24a); outline-offset: -1px; }
+.mfindlist { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; min-width: 22em; max-width: 34em; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); padding: 3px; }
+.mfindlist[hidden] { display: none; }
+.mfrow { display: block; width: 100%; text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: .86rem; padding: 4px 7px; border-radius: 4px; cursor: pointer; }
+.mfrow small { opacity: .7; }
+.mfrow.on, .mfrow:hover { background: rgba(200, 162, 74, .18); }
+.mfwhy { display: block; font-size: .78rem; opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mfnone { padding: 6px 8px; font-size: .84rem; opacity: .75; }
+#mapscreen.fit.onebar .mfind input, #mapscreen.fit.onebar .mfind input:focus { width: 9em; }   /* in the one bar the box keeps its width, so the bar does not reflow while typing */
+#mapscreen.fit.onebar .mfindlist { left: auto; right: 0; }
+.ctcard { width: min(1080px, 100%); }
+.ctcard .mmhead .btns { display: flex; gap: 6px; margin: 0; }
+.ctbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 6px; font-size: .86rem; }
+.ctbar input[type="search"] { width: 12em; }
+.ctedit { padding: 5px 7px; border: 1px dashed var(--line); border-radius: 6px; }
+.ctmsg { margin: 0 0 6px; }
+.ctwrap { overflow: auto; min-height: 0; flex: 1 1 auto; }
+.cttab { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.cttab th { position: sticky; top: 0; background: var(--panel); text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); cursor: pointer; white-space: nowrap; user-select: none; }
+.cttab td { padding: 3px 6px; border-bottom: 1px solid rgba(127, 127, 127, .15); }
+.cttab .n { text-align: right; font-variant-numeric: tabular-nums; }
+.cttab .ctc { width: 1.6em; cursor: default; }
+.cttab tr.on td { background: rgba(200, 162, 74, .12); }
+.mfhit { animation: mfhit 1.5s ease-out; border-radius: 4px; }
+@keyframes mfhit { 0%, 40% { background: rgba(200, 162, 74, .45); } 100% { background: transparent; } }

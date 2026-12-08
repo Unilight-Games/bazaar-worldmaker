@@ -440,6 +440,8 @@
     // on the fitted screen the tools ride in the top bar beside the map's name, so the map gets the row they stood in
     const bar = scr.querySelector('.mapbar'), row = scr.querySelector('#toolbar .tbrow'), md = $('modes'), hi = $('history'), gr = bar && bar.querySelector('.grow');
     if (bar && row && md && hi && gr) { if (on && md.parentNode !== bar) { bar.insertBefore(md, gr); bar.insertBefore(hi, gr); } else if (!on && md.parentNode !== row) { row.insertBefore(hi, row.firstChild); row.insertBefore(md, hi); } }
+    // v0.49.0: the search box and the table of communities ride with the tools (29zzt)
+    { const fb = $('mfindBox'), tb = $('mtable'); if (bar && row && hi && gr && fb && tb) { if (on && fb.parentNode !== bar) { bar.insertBefore(fb, gr); bar.insertBefore(tb, gr); } else if (!on && fb.parentNode !== row) { hi.after(fb); fb.after(tb); } } }
     scr.classList.toggle('onebar', on && !!md && md.parentNode === bar);
     const op = $('opts'), moved = on && !teach && PAN.ox != null, fold = on && !teach && PAN.fold;
     if (op) { op.classList.toggle('folded', fold); op.classList.toggle('moved', moved); const f = $('optsFold'); if (f) { f.textContent = fold ? '▸' : '▾'; f.setAttribute('aria-expanded', String(!fold)); } }

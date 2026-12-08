@@ -97,6 +97,7 @@
 29zzq-energy.js
 29zzr-bucket.js
 29zzs-lore.js
+29zzt-find.js
 29y-typing.js
 29yb-hints.js
 29yc-detail.js
