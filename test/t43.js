@@ -44,6 +44,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   // of this test are put in it before the journey is measured
   await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.states.forEach(s => { s.era = 'ind'; }); x.ecoSet(e); }); await settle();
   const T1b = await p.evaluate(() => MME.shell.cur.rt.test.trv());   // the travellers of the same age, before the railway
+  // v0.48.0: the travellers of one line swing from one working to the next (on this map 7,097, 88, 85, 2,735, 2,049, 6,788
+  // after the railway, while the map as a whole moves by under 0.3%): they take one way or another whole. A working is held
+  // where it settles (29yh), so one reading is one of those; the line is read as the mean of six workings moved on by hand.
+  const lineMean = async () => { let s = 0; for (let k = 0; k < 6; k++) { const v0 = await p.evaluate(() => MME.shell.cur.rt.test.econ().ver); await p.evaluate(k => MME.shell.cur.rt.test.hookOff(k % 2 ? [] : ['zzMoveOn']), k); await p.waitForFunction(v => MME.shell.cur.rt.test.econ().ver !== v, v0); await settle(); const T = await p.evaluate(() => MME.shell.cur.rt.test.trv()); s += T.links.filter(L => (L.a === pick.a && L.b === pick.b) || (L.a === pick.b && L.b === pick.a)).reduce((x, L) => x + L.pax, 0); } return s / 6; };
+  const m0 = await lineMean();
   const nt0 = await p.evaluate(([a, b]) => MME.shell.cur.rt.test.nt(a, b), [pick.a, pick.b]);
   await p.click('#modes button[data-mode="route"]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => !!document.querySelector('#rtCls button[data-k="rail"]')), 'the road tool offers a railway');
@@ -58,7 +63,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const T2 = await p.evaluate(() => MME.shell.cur.rt.test.trv());
   ok(T2.links.some(L => L.rail > 0 && L.pax > 0) && T2.onRail > 0, `travellers ride the railway (${Math.round(T2.onRail)} mostly by rail)`);
   const pr = (T, a, b) => T.links.filter(L => (L.a === a && L.b === b) || (L.a === b && L.b === a)).reduce((x, L) => x + L.pax, 0);
-  ok(pr(T2, pick.a, pick.b) > pr(T1b, pick.a, pick.b), `more people travel the line the railway runs along (${Math.round(pr(T1b, pick.a, pick.b))} → ${Math.round(pr(T2, pick.a, pick.b))})`);
+  const m1 = await lineMean();
+  ok(m1 > m0, `more people travel the line the railway runs along, the mean of six workings (${Math.round(m0)} → ${Math.round(m1)})`);
   ok(/ทางรถไฟ/.test(await p.evaluate(() => document.getElementById('rfInfo').textContent)), 'the chosen railway is named in the route form');
   // the button that joins loose cities lays roads, never rails
   const nr = await p.evaluate(() => MME.shell.cur.rt.test.rail().rails.length);
