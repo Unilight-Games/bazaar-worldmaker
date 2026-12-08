@@ -36,6 +36,18 @@ button:disabled { opacity: .42; cursor: default; }
 .status.ok::before { background: #7fae6a; }
 .status.busy::before { background: var(--brass); }
 .status.bad::before { background: #d07a64; }
+/* v0.48.0: the economy at work, and the pause beside the save status (29yf) */
+.ebusy { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.ebusy .ebtxt:empty { display: none; }
+.ebusy.on .ebtxt::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brass); margin-right: 6px; vertical-align: 1px; animation: ebPulse 1.1s ease-in-out infinite; }
+.ebusy.paused .ebtxt::before { animation: none; background: #8fa3c0; }
+.ebusy .ebp { border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 2px 8px; border-radius: 5px; font: 500 .76rem/1.3 var(--body); cursor: pointer; }
+.ebusy .ebp:hover, .ebusy .ebp:focus-visible { border-color: var(--brass); outline: none; }
+.ebusy .ebp[aria-pressed="true"] { border-color: var(--brass); color: var(--brass); }
+@keyframes ebPulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .ebusy.on .ebtxt::before { animation: none; } }
+#ecobody, #tradebody { transition: opacity .25s; }
+body.ecostale #ecobody, body.ecostale #tradebody { opacity: .62; }
 .opts { margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
 .pal { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }

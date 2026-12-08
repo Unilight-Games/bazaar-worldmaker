@@ -100,4 +100,5 @@
 29yc-detail.js
 29yd-massif.js
 29ye-once.js
+29yf-busy.js
 30-api.js

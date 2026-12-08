@@ -1,0 +1,60 @@
+// v0.48.0: a word while the economy waits to be worked out or is being worked out, the panels faded meanwhile, and a pause.
+// Here, on the harsh test map: after an edit the word shows and the economy panel fades, and both go once the year is worked
+// out; paused, three edits in a row work nothing out and the word says the edits wait; going on works the year out and
+// gives about the numbers the same edits give unpaused; the English page says it in English; a page that only looks has none.
+const open = require('./_open');
+let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m, x === undefined ? '' : x); if (!c) fails++; };
+(async () => {
+  let { browser, p, errs } = await open({ testmap: true, w: 1536, h: 900 });
+  const T = (f, a) => p.evaluate(f, a), sl = ms => p.waitForTimeout(ms);
+  const ver = () => T(() => MME.shell.cur.rt.test.econ().ver), busy = () => T(() => MME.shell.cur.rt.test.busy());
+  const settle = async () => { let last = -1, same = 0; for (let k = 0; k < 400 && same < 8; k++) { await sl(500); const v = await ver(); if (v === last) same++; else { same = 0; last = v; } } };
+  const tax = v => T(v => { const t = MME.shell.cur.rt.test, d = t.eco(); d.states[0].fisc = Object.assign({}, d.states[0].fisc, { land: v }); t.ecoSet(d); }, v);
+  const wire = () => T(() => JSON.stringify(MME.shell.cur.rt.test.wire().map(r => [r.id, +r.well.toFixed(6), +r.inc.toFixed(6)])));
+  await settle();
+  await p.click('#modes button[data-mode="econ"]'); await sl(600);
+  let b = await busy();
+  ok(b.shown && !b.dirty && b.text === '', 'settled: the pause button shows and no word', JSON.stringify(b));
+  ok(await T(() => !!document.querySelector('#ecoBusy') && document.querySelector('#ecoBusy').previousElementSibling === document.getElementById('status')), 'the word and the button sit right after the save status');
+  // ---- an edit: the word and the fading, then gone
+  const v0 = await ver(); await tax(0.2); await sl(150); b = await busy();
+  ok(b.dirty && b.text === 'กำลังคิดเศรษฐกิจ', 'after an edit the word says the economy is being worked out', b.text);
+  ok(b.stale && (await T(() => getComputedStyle(document.getElementById('ecobody')).opacity)) < 0.9, 'and the economy panel fades');
+  await settle(); b = await busy();
+  ok((await ver()) > v0 && !b.dirty && b.text === '' && !b.stale, 'once worked out: the word and the fading are gone', JSON.stringify(b));
+  // ---- paused: three edits, nothing worked out
+  await p.click('#ecoPause'); b = await busy();
+  ok(b.paused && (await T(() => document.getElementById('ecoPause').getAttribute('aria-pressed'))) === 'true', 'the button pauses', b.text);
+  const v1 = await ver();
+  await tax(0.3); await sl(300); await tax(0.35); await sl(300); await tax(0.4); await sl(2500);
+  b = await busy();
+  ok((await ver()) === v1, 'paused: three edits work nothing out', (await ver()) + ' = ' + v1);
+  ok(b.dirty && b.text === 'พักการคิดไว้ มีงานแก้รอคิด', 'and the word says the edits wait', b.text);
+  ok(await T(() => document.getElementById('ecoPause').textContent === 'คิดต่อ'), 'the button now says go on');
+  // ---- going on: once
+  await p.click('#ecoPause'); await settle(); b = await busy();
+  const v2 = await ver(); const wPaused = await wire();
+  ok(!b.paused && !b.dirty && b.text === '', 'going on: worked out, nothing waits', JSON.stringify(b));
+  ok(v2 > v1, 'and the year was worked out', v1 + ' -> ' + v2);
+  { const v3 = await ver(); await T(() => MME.shell.cur.rt.recalc()); await p.waitForFunction(v => MME.shell.cur.rt.test.econ().ver !== v, v3, { timeout: 120000 }); await settle();
+    const A = JSON.parse(wPaused), B = JSON.parse(await wire()); let m = 0; for (let i = 0; i < A.length; i++) for (const j of [1, 2]) m = Math.max(m, Math.abs(A[i][j] - B[i][j]) / Math.max(1e-9, Math.abs(A[i][j]), Math.abs(B[i][j])));
+    ok(m < 0.002, 'and worked out again with nothing changed it gives the same numbers', (100 * m).toFixed(4) + '%'); }
+  // the same three edits unpaused, from the same start, on a fresh page: the same numbers
+  await browser.close();
+  ({ browser, p, errs } = await open({ testmap: true, w: 1536, h: 900 }));
+  await settle(); await tax(0.2); await settle(); await tax(0.3); await settle(); await tax(0.35); await settle(); await tax(0.4); await settle();
+  const wPlain = await wire();
+  const most = (() => { const A = JSON.parse(wPaused), B = JSON.parse(wPlain); let m = 0; for (let i = 0; i < A.length; i++) for (const j of [1, 2]) m = Math.max(m, Math.abs(A[i][j] - B[i][j]) / Math.max(1e-9, Math.abs(A[i][j]), Math.abs(B[i][j]))); return m; })();
+  // not to the last digit: the lines held still (29zzj) rest where the path left them in the band they swung over
+  ok(most < 0.05, 'paused then gone on gives about the numbers of the same edits made one by one', (100 * most).toFixed(4) + '%');
+  ok(!errs.length, 'no page errors', errs.slice(0, 3).join(' | '));
+  await browser.close();
+  // ---- English
+  ({ browser, p, errs } = await open({ testmap: true, page: 'en.html', w: 1536, h: 900 }));
+  await settle(); await p.click('#ecoPause'); await tax(0.3); await sl(1500);
+  const en = await T(() => [document.querySelector('#ecoBusy .ebtxt').textContent, document.getElementById('ecoPause').textContent]);
+  ok(en[0] === 'Economy paused, edits waiting' && en[1] === 'Go on', 'the English page says it in English', en.join(' | '));
+  ok(!errs.length, 'English: no page errors', errs.slice(0, 3).join(' | '));
+  await browser.close();
+  console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error('TEST FAILED', e.message); process.exit(1); });

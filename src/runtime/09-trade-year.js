@@ -1,5 +1,5 @@
 // ---------- the year's trade ----------
-let ECON = null, econDirty = true, econTimer = 0;
+let ECON = null, econDirty = true, econTimer = 0, econPaused = false;   // econPaused: the owner paused the working (v0.48.0, 29yf)
 let dynPop = id => 1;                              // v0.24.0: births, deaths and migration over the years (29zo)
 let armyNeed = (c, cat) => 0;                       // v0.19.0: what a garrison's kit asks of its city (29w)
 function econCompute() {
@@ -278,7 +278,7 @@ function scheduleEcon(ms = 350) {
   econDirty = true; clearTimeout(econTimer);
   const now = ms < 100;
   const run = () => {
-    econTimer = 0; if (!econDirty) return;
+    econTimer = 0; if (!econDirty || econPaused) return;   // paused: the edits wait, the year still to be worked, for "go on" (29yf)
     const quiet = performance.now() - econLastUp;
     if (!now && (econHeld || quiet < ECON_QUIET)) { econTimer = setTimeout(run, econHeld ? 250 : ECON_QUIET - quiet + 20); return; }
     econDirty = false;
