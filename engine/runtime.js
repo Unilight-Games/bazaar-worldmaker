@@ -1841,7 +1841,7 @@ function eBundles(links, cities) {
 }
 
 // ---------- the year's trade ----------
-let ECON = null, econDirty = true, econTimer = 0;
+let ECON = null, econDirty = true, econTimer = 0, econPaused = false;   // econPaused: the owner paused the working (v0.48.0, 29yf)
 let dynPop = id => 1;                              // v0.24.0: births, deaths and migration over the years (29zo)
 let armyNeed = (c, cat) => 0;                       // v0.19.0: what a garrison's kit asks of its city (29w)
 function econCompute() {
@@ -2120,7 +2120,7 @@ function scheduleEcon(ms = 350) {
   econDirty = true; clearTimeout(econTimer);
   const now = ms < 100;
   const run = () => {
-    econTimer = 0; if (!econDirty) return;
+    econTimer = 0; if (!econDirty || econPaused) return;   // paused: the edits wait, the year still to be worked, for "go on" (29yf)
     const quiet = performance.now() - econLastUp;
     if (!now && (econHeld || quiet < ECON_QUIET)) { econTimer = setTimeout(run, econHeld ? 250 : ECON_QUIET - quiet + 20); return; }
     econDirty = false;
@@ -2882,7 +2882,7 @@ function draw() {
   if (mode === 'terrain' && cursor && !panning && !pinch && !(typeof edgePick !== 'undefined' && edgePick != null) && !(typeof featPick !== 'undefined' && featPick != null)) {
     const h = hexAt(cursor[0], cursor[1]);
     if (h >= 0) {
-      ctx.beginPath(); for (const i of brush(h, bsize)) hexPath(ctx, i, 1);
+      ctx.beginPath(); for (const i of brushShow(h, bsize)) hexPath(ctx, i, 1);
       if (bcode !== 'restore') { ctx.fillStyle = chipColor(bcode); ctx.globalAlpha = 0.38; ctx.fill(); ctx.globalAlpha = 1; }
       ctx.lineWidth = 1.4 * px; ctx.strokeStyle = 'rgba(255,244,214,.95)'; ctx.stroke();
     }
@@ -2936,7 +2936,10 @@ let mode = 'view', bcode = 'g', bsize = 2, rtool = 'draw', rkind = 'river', rsiz
 let act = null, pinch = null, riv = null, sel = null, editBase = null, spaceDown = false, overMap = false;
 let editable = false;                              // tools unlock once the saved edits have loaded (or the page has no store)
 const undoS = [], redoS = [];
+const FILL = 9;                                    // v0.48.0: the bucket, as a size of brush: the region of one kind around the hex (29zzr)
+const FILL_TIP = 'เทถังสี: กดที่ช่องหนึ่ง ช่องที่ติดกันและเป็นชนิดเดียวกับช่องนั้นจะเปลี่ยนเป็นสิ่งที่เลือกไว้ทั้งหมด';
 function brush(h, size) {
+  if (size === FILL) return fillRegion(h);
   const seen = new Set([h]); let ring = [h];
   for (let r = 1; r < size; r++) { const nxt = []; for (const u of ring) for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v >= 0 && !seen.has(v)) { seen.add(v); nxt.push(v); } } ring = nxt; }
   return [...seen];
@@ -2944,6 +2947,7 @@ function brush(h, size) {
 // v0.23.0: the hexes a brush passes over between two pointer events, so a quick stroke leaves no gaps (as the ground's own
 // brush always did). st keeps where the last event was; a fresh stroke starts with an empty st.
 function brushPath(st, mx, my, size) {
+  if (size === FILL) { const first = !st.last; st.last = [mx, my]; if (!first) return []; const h = hexAt(mx, my); return h >= 0 ? fillRegion(h) : []; }   // a press pours once
   const a = st.last || [mx, my], dx = mx - a[0], dy = my - a[1], n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (R * 0.5))), out = new Set();
   for (let s = st.last ? 1 : 0; s <= n; s++) { const h = hexAt(a[0] + dx * s / n, a[1] + dy * s / n); if (h >= 0 && h !== st.lh) { st.lh = h; for (const i of brush(h, size)) out.add(i); } }
   st.last = [mx, my]; return [...out];
@@ -3140,7 +3144,7 @@ function strokeTo(mx, my) {
     const x = a[0] + dx * s / n, y = a[1] + dy * s / n;
     if (erase) { eraseAt(x, y, changed); continue; }
     const h = hexAt(x, y);
-    if (h >= 0 && h !== act.lastHex) { act.lastHex = h; for (const i of brush(h, bsize)) paintHex(i, changed); }
+    if (h >= 0 && h !== act.lastHex && !(bsize === FILL && act.filled)) { act.lastHex = h; if (bsize === FILL) act.filled = true; for (const i of brush(h, bsize)) paintHex(i, changed); }
   }
   act.last = [mx, my];
   const flip = act.flip;
@@ -5806,6 +5810,7 @@ function clInputs() { for (const [k, , , id] of CLSET) { $(id).value = CLO.set[k
 for (const [k, lo, hi, id] of CLSET) $(id).onchange = () => { if (!editable) return; const v = $(id).value.trim(); if (v === '' || !Number.isFinite(+v)) delete CLO.set[k]; else CLO.set[k] = clamp(+v, lo, hi); clInputs(); clChanged(); };
 function clPaintAt(e) {
   const [mx, my] = toMap(e.clientX, e.clientY), h = hexAt(mx, my); if (h < 0) return;
+  if (clBrushN === FILL && clSeen.size) return;   // v0.48.0: the bucket pours once a press
   const A = climEnsure(), L = clLayer, st = CLSTEP[L], sign = clTool === 'up' ? 1 : -1; let any = false;
   for (const i of brush(h, clBrushN)) {
     if (clSeen.has(i) || isW(eff(i))) continue; clSeen.add(i); any = true;
@@ -5960,8 +5965,8 @@ clInputs();
 // tinted by what it would do to them, and the card says the same in words.
 let REACH = null;
 // v0.23.1: one row of brush sizes for every card that paints (the wild animals, the special zones, the government)
-const BRN = ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง'];
-const brushSeg = (id, n) => `<div class="seg" id="${id}">${[1, 2, 3, 4].map(k => `<button type="button" data-bn="${k}" aria-pressed="${k === n}">${BRN[k]}</button>`).join('')}</div>`;
+const BRN = ['', '1 ช่อง', '7 ช่อง', '19 ช่อง', '37 ช่อง', '', '', '', '', 'ถังสี'];   // 9: the bucket (v0.48.0, 29zzr)
+const brushSeg = (id, n) => `<div class="seg" id="${id}">${[1, 2, 3, 4, FILL].map(k => `<button type="button" data-bn="${k}" aria-pressed="${k === n}"${k === FILL ? ' class="bkt" title="' + FILL_TIP + '"' : ''}>${BRN[k]}</button>`).join('')}</div>`;
 // a colour as the reach wants it, "r,g,b", from any colour the page knows (#hex, hsl())
 const rgbOf = (() => { let c = null; return col => { if (!c) c = document.createElement('canvas').getContext('2d'); c.fillStyle = '#ececec'; c.fillStyle = col || '#ececec'; const v = c.fillStyle; return /^#[0-9a-f]{6}$/i.test(v) ? [1, 3, 5].map(k => parseInt(v.slice(k, k + 2), 16)).join(',') : '236,236,236'; }; })();
 function reachNow() {
@@ -5979,7 +5984,7 @@ function reachNow() {
   }
   if (!n) return null;
   const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
-  const cells = []; for (const i of brush(h, n)) if (!land || !isW(eff(i))) cells.push(i);
+  const cells = []; for (const i of brushShow(h, n)) if (!land || !isW(eff(i))) cells.push(i);
   // v0.23.1: a state's brush takes every county it touches, whole
   if ((mode === 'econ' && ecoTab === 'states' && ecoPaint != null) || (admPainting() && ADM.pt === 3)) { admReachState(cells); return { h, n, tint, cells, all: cells.length }; }
   // v0.23.1: a duchy or a kingdom takes whole units: the reach shows all of each unit the brush would carry over
@@ -5988,7 +5993,7 @@ function reachNow() {
     for (const i of cells) { const ch = admChain(i); let x = null; for (let t = ADM.pt - 1; t >= 0 && !x; t--) x = ch[t]; if (x && !more.has(x.id)) { more.add(x.id); for (const j of X.hexes.get(x.id) || []) if (!seen.has(j)) { seen.add(j); cells.push(j); } } }
     return { h, n, tint, cells, all: cells.length };
   }
-  return { h, n, tint, cells, all: brush(h, n).length };
+  return { h, n, tint, cells, all: fillCount(h, n) };
 }
 const __drawReach = draw;
 draw = function () {
@@ -6002,7 +6007,7 @@ draw = function () {
     ctx.lineWidth = 1.5 * px; ctx.strokeStyle = 'rgba(255,244,214,.95)'; ctx.stroke();
   }
   if (REACH.cells.length < REACH.all) {              // the part of the brush that lies on water, where the climate brush changes nothing
-    ctx.beginPath(); for (const i of brush(REACH.h, REACH.n)) if (!REACH.cells.includes(i)) hexPath(ctx, i, 1);
+    ctx.beginPath(); { const inR = new Set(REACH.cells); for (const i of brushShow(REACH.h, REACH.n)) if (!inR.has(i)) hexPath(ctx, i, 1); }
     ctx.setLineDash([3 * px, 3 * px]); ctx.lineWidth = 1 * px; ctx.strokeStyle = 'rgba(255,244,214,.45)'; ctx.stroke(); ctx.setLineDash([]);
   }
   ctx.restore();
@@ -8740,7 +8745,7 @@ $('infobody').addEventListener('change', e => {
 // lore written on a community, a region's name, or a state. A note is kept as a little HTML of a few kinds of mark only (bold,
 // italic, underline, two sizes of heading, lists, quotes, paragraphs); anything else in it is dropped when it is read in, so a note
 // from someone else's file cannot carry anything that runs. The notes ride in the economy's document beside the states.
-// Keys (v0.23.0: f a kind of feature, a a kind of animal, e a kind of edge-work): 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
+// Keys (v0.23.0: f a kind of feature, a a kind of animal, e a kind of edge-work; v0.48.0: d a dish, 29zzs): 'w' the world, 'c:<community>', 's:<state>', 'z:<region code>', 'h:<hex>', 'x:<special zone>'.
 ECO.notes = {}; ECO.world = { name: '', year: '', era: '' };
 const NOTE_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'H3', 'H4', 'UL', 'OL', 'LI', 'P', 'BR', 'BLOCKQUOTE', 'DIV']);
 const NOTE_MAX = 20000;
@@ -8774,7 +8779,7 @@ function noteFromPoint(h, name, note) {
   const ld = ecoLoad, sr = ecoSerial;
   ecoLoad = function (b) {
     ld(b); b = b || {};
-    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfaek]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
+    ECO.notes = {}; if (b.notes && typeof b.notes === 'object') for (const [k, v] of Object.entries(b.notes).slice(0, 6000)) { if (typeof k !== 'string' || k.length > 130 || !/^(w|[cszhxurfaekd]:.+)$/.test(k)) continue; const h = noteClean(v); if (h) ECO.notes[k] = h; }
     const w = b.world && typeof b.world === 'object' ? b.world : {};
     ECO.world = { name: ecoStr(w.name, 80), year: ecoStr(w.year, 40), era: ecoStr(w.era, 80) };
     noteHooks();
@@ -9595,7 +9600,7 @@ function belHTML(k) {
   const L = belList(k), a = belCells(k), T = belTraits(k), dis = editable ? '' : ' disabled', n = {}; for (const id of a) if (id) n[id] = (n[id] || 0) + 1;
   const cs = ECON ? ECON.cities : [], cn = {}; for (const c of cs) { const b = belCity(c.id)[k]; if (b) cn[b.id] = (cn[b.id] || 0) + 1; }
   let h = `<div class="btns" style="margin:0 0 6px"><button type="button" class="btn" data-bl="new"${dis}>${window.MME_LANG === 'en' ? 'Add ' + belName[k].toLowerCase() : 'เพิ่ม' + belName[k]}</button><button type="button" class="btn" data-bl="states"${dis}>${window.MME_LANG === 'en' ? 'One ' + belName[k].toLowerCase() + ' per state' : 'สร้างหนึ่ง' + belName[k] + 'ต่อรัฐ'}</button><button type="button" class="btn" data-bl="spread"${dis}>กระจายจากชุมชนใหญ่</button><label>จำนวน <select id="belSeeds"${dis}>${[2, 3, 4, 6, 8, 12].map(x => `<option${x === (k === 'cul' ? 6 : 3) ? ' selected' : ''}>${x}</option>`).join('')}</select></label></div>`
-    + `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="belBrush">${[[1, '1 ช่อง'], [2, '7 ช่อง'], [3, '19 ช่อง'], [4, '37 ช่อง']].map(([v, t]) => `<button type="button" data-n="${v}" aria-pressed="${BEL.n === v}">${t}</button>`).join('')}</div><label><input type="checkbox" id="belErase"${BEL.erase ? ' checked' : ''}${dis}> ลบออก</label></div>`;
+    + `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="belBrush">${[[1, '1 ช่อง'], [2, '7 ช่อง'], [3, '19 ช่อง'], [4, '37 ช่อง'], [FILL, 'ถังสี']].map(([v, t]) => `<button type="button" data-n="${v}" aria-pressed="${BEL.n === v}">${t}</button>`).join('')}</div><label><input type="checkbox" id="belErase"${BEL.erase ? ' checked' : ''}${dis}> ลบออก</label></div>`;
   for (const o of L) {
     const on = BEL.pick === o.id && ecoTab === k, R = k === 'rel' ? BEL.tithe && BEL.tithe[o.id] : null;
     h += `<details class="efold scard" data-bid="${o.id}"${on ? ' open' : ''}><summary><i class="sdot" style="background:${o.col}"></i>${esc(o.name)} <small>${n[o.id] || 0} ช่อง · ${cn[o.id] || 0} ชุมชน</small></summary><div class="eform">`
@@ -10783,9 +10788,12 @@ pressPow = (s, b) => { const a = ARMY.st.get(s.id), any = ARMY.st.size > 1; retu
 // v0.47.0: the round after is asked for in 120 ms, not 60: under 100 the year is worked out at once, hand on the map or not,
 // and the page froze in the middle of the owner's next stroke; from 100 up it waits until the pointer is lifted and still.
 // The rounds themselves are the same and so are their numbers.
+// v0.48.0: while the year is held (29yh), every working reckons the garrisons from the start the working that moved on
+// started from, so each ends with the same army as that one (the cards read it after the year). The rounds after would start
+// from that same start again and could not move it, so they are asked for only when the year is not held.
 {
   let rounds = 0;
-  const ec = econCompute; econCompute = function () { const r = ec(); try { const ch = armyReckon(); if (ch && rounds < 2) { rounds++; scheduleEcon(120); } else rounds = 0; } catch (err) { console.error(err); } return r; };
+  const ec = econCompute; econCompute = function () { const r = ec(), held = typeof STILL !== 'undefined' && STILL && STILL.held; try { const ch = armyReckon(); if (ch && !held && rounds < 2) { rounds++; scheduleEcon(120); } else rounds = 0; } catch (err) { console.error(err); } return r; };
 }
 
 // ---- the document ----
@@ -11025,14 +11033,15 @@ function hudRender() {
   // during a lesson the scale sits at the top of the map, where the row of map buttons may now reach: it goes below them
   { const sb = $('scalebar'), ctl = document.querySelector('#mapbox .ctl'); if (sb && ctl) { sb.style.top = ''; if (document.body.classList.contains('tutoring')) { const a = sb.getBoundingClientRect(), c = ctl.getBoundingClientRect(); if (a.top < c.bottom && a.bottom > c.top && a.left < c.right && a.right > c.left) sb.style.top = Math.round(c.bottom - box.getBoundingClientRect().top + 6) + 'px'; } } }
   const w = ECO.world, wt = [w.name, w.era, w.year ? 'ปี ' + w.year : ''].filter(Boolean).join(' · ');
-  const key = wt + GAME.sfx + GAME.music; if (key === optLast) return; optLast = key;
-  opt.innerHTML = `<button type="button" data-hud="world" class="w" title="ข้อมูลโลก: ชื่อ ยุค ปี และประวัติ">${esc(wt || 'ตั้งชื่อโลก')}</button><button type="button" data-hud="sfx" aria-pressed="${GAME.sfx}" title="เสียงประกอบ">${GAME.sfx ? 'เสียง ●' : 'เสียง ○'}</button><button type="button" data-hud="music" aria-pressed="${GAME.music}" title="เพลง">${GAME.music ? 'เพลง ●' : 'เพลง ○'}</button><button type="button" data-hud="bare" title="ซ่อนเครื่องมือทั้งหมดบนแผนที่ (U)">ซ่อน</button><button type="button" data-hud="keys" title="คีย์ลัด">?</button>`;
+  const key = wt + GAME.sfx + GAME.music + econPaused + (readOnly || !editable); if (key === optLast) return; optLast = key;
+  opt.innerHTML = `<button type="button" data-hud="world" class="w" title="ข้อมูลโลก: ชื่อ ยุค ปี และประวัติ">${esc(wt || 'ตั้งชื่อโลก')}</button><button type="button" data-hud="sfx" aria-pressed="${GAME.sfx}" title="เสียงประกอบ">${GAME.sfx ? 'เสียง ●' : 'เสียง ○'}</button><button type="button" data-hud="music" aria-pressed="${GAME.music}" title="เพลง">${GAME.music ? 'เพลง ●' : 'เพลง ○'}</button>${readOnly || !editable ? '' : `<button type="button" data-hud="econ" aria-pressed="${!econPaused}" title="${econPaused ? 'พักการคิดเศรษฐกิจอยู่ กดเพื่อคิดครั้งเดียวจากงานแก้ทั้งหมดที่รอไว้' : 'คิดเศรษฐกิจหลังแก้ทุกครั้ง กดเพื่อพักไว้ระหว่างแก้หลายอย่างต่อกัน ตัวเลขที่เห็นระหว่างพักเป็นของก่อนแก้'}">${econPaused ? 'คิดเศรษฐกิจ ○' : 'คิดเศรษฐกิจ ●'}</button>`}<button type="button" data-hud="bare" title="ซ่อนเครื่องมือทั้งหมดบนแผนที่ (U)">ซ่อน</button><button type="button" data-hud="keys" title="คีย์ลัด">?</button>`;
 }
 opt.addEventListener('click', e => {
   const b = e.target.closest('[data-hud]'); if (!b) return; const k = b.dataset.hud; sfx('tick');
   if (k === 'world') noteOpen('w', 'ข้อมูลโลก');
   else if (k === 'sfx') { GAME.sfx = !GAME.sfx; gameSave(); optLast = ''; hudRender(); if (GAME.sfx) sfx('open'); }
   else if (k === 'music') { GAME.music = !GAME.music; gameSave(); optLast = ''; hudRender(); if (GAME.music) musicStart(); else musicStop(); }
+  else if (k === 'econ') { if (typeof ECOBUSY !== 'undefined' && ECOBUSY) ECOBUSY.pause(!econPaused); optLast = ''; hudRender(); }   // v0.48.0 (29yf)
   else if (k === 'keys') keysHelp();
   else if (k === 'bare') bareToggle();
 });
@@ -11833,7 +11842,7 @@ function foodHTML() {
       + `<label>ใครกิน <select data-df="cls"${dis}><option value="">ตามราคาวัตถุดิบ</option><option value="hi"${d.cls === 'hi' ? ' selected' : ''}>ชนชั้นสูง</option><option value="mid"${d.cls === 'mid' ? ' selected' : ''}>ชนชั้นกลางขึ้นไป</option><option value="low"${d.cls === 'low' ? ' selected' : ''}>ทุกชนชั้น</option></select></label><label><input type="checkbox" data-df="alc"${d.alc ? ' checked' : ''}${dis}> มีแอลกอฮอล์</label></div>`
       + `<div class="erow">${[0, 1, 2, 3, 4].map(i => { const r = (d.need[i] || '').split('|'); return `<label>วัตถุดิบ ${i + 1} <select data-dn="${i}" data-alt="0"${dis}>${tagOpts(r[0] || '')}</select> หรือ <select data-dn="${i}" data-alt="1"${dis}>${tagOpts(r[1] || '')}</select></label>`; }).join('')}</div>`
       + `<div class="erow"><label style="flex:1">คำอธิบาย <input type="text" data-df="note" maxlength="300" value="${esc(d.note || '')}" style="width:100%"${dis}></label></div>`
-      + `<div class="btns"><button type="button" class="btn warn" data-fa="del"${dis}>ลบเมนูนี้</button></div></div></details>`;
+      + `<div class="btns"><button type="button" class="btn" data-note="d:${d.id}" data-nt="${esc('ประวัติของ' + d.name)}">${noteOf('d:' + d.id) ? 'อ่านหรือแก้ประวัติ' : 'เขียนประวัติ'}</button><button type="button" class="btn warn" data-fa="del"${dis}>ลบเมนูนี้</button></div></div></details>`;
   }).join(''); else h += '<p class="note">ยังไม่มีเมนูที่เพิ่มเอง</p>';
   h += `<div class="btns"><button type="button" class="btn" data-fa="new"${dis}>เพิ่มเมนู</button></div>`;
   h += `<details class="efold" data-fold="dish0"><summary>เมนูตั้งต้น ${DISH0.length} เมนู <small>เอาติ๊กออกเพื่อปิดเมนูในแผนที่นี้</small></summary><div class="eform"><div class="polset">`
@@ -14408,7 +14417,7 @@ function kinHTML() {
   const dis = editable ? '' : ' disabled', cnt = {}; let nmix = 0; for (const v of ECO.kinc) { const L = kinCell(v); if (L.length > 1) nmix++; for (const r of L) cnt[r] = (cnt[r] || 0) + 1 / L.length; } for (const r of Object.keys(cnt)) cnt[r] = Math.round(cnt[r]);
   const cs = ECON ? ECON.cities : [], pop = {}; for (const c of cs) kinEach(kinMix(c.id), (o, s) => { pop[o.id] = (pop[o.id] || 0) + s * (c.people || 0); });
   let h = `<div class="btns" style="margin:0 0 6px"><button type="button" class="btn" data-kl="new"${dis}>เพิ่มเผ่าพันธุ์</button><label>เริ่มจากแบบ ${kinSel('id="kinPre"', '', Object.entries(KPRE).map(([k, v]) => [k, v[0]]), dis)}</label></div>`
-    + `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="kinBrush">${[[1, '1 ช่อง'], [2, '7 ช่อง'], [3, '19 ช่อง'], [4, '37 ช่อง']].map(([v, t]) => `<button type="button" data-n="${v}" aria-pressed="${KIN.n === v}">${t}</button>`).join('')}</div><label><input type="checkbox" id="kinErase"${KIN.erase ? ' checked' : ''}${dis}> ลบออก</label></div>`
+    + `<div class="erow"><span class="lbl">แปรง</span><div class="seg" id="kinBrush">${[[1, '1 ช่อง'], [2, '7 ช่อง'], [3, '19 ช่อง'], [4, '37 ช่อง'], [FILL, 'ถังสี']].map(([v, t]) => `<button type="button" data-n="${v}" aria-pressed="${KIN.n === v}">${t}</button>`).join('')}</div><label><input type="checkbox" id="kinErase"${KIN.erase ? ' checked' : ''}${dis}> ลบออก</label></div>`
     + `<div class="erow"><span class="lbl">วิธีระบาย</span><div class="seg" id="kinPm">${[['set', 'แทนที่', 'ช่องนั้นเหลือเผ่าที่เลือกเผ่าเดียว'], ['add', 'เพิ่มเข้าไป', 'เพิ่มเผ่าที่เลือกเข้าไปในช่อง ระบายซ้ำเพื่อเพิ่มสัดส่วนทีละหนึ่งในสี่'], ['sub', 'เอาเผ่านี้ออก', 'เอาเผ่าที่เลือกออกจากช่อง เผ่าอื่นอยู่ต่อ']].map(([v, t, w]) => `<button type="button" data-pm="${v}" aria-pressed="${KIN.pm === v}" title="${w}">${t}</button>`).join('')}</div></div>`
     + (nmix ? `<div class="tr w">มี ${nmix} ช่องที่หลายเผ่าอยู่ร่วมกัน (ลายทางบนแผนที่)</div>` : '');
   for (const o of ECO.kin) {
@@ -15292,13 +15301,13 @@ mmKey = ''; mapModeRender(); mapModePlace();
     const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null;
     // the peoples: land only, unless taking a people away; the tint of the people, grey when it takes away
     if (mode === 'econ' && ecoTab === 'kin' && (KIN.pick || KIN.erase)) {
-      const o = KIN.pick ? kinById(KIN.pick) : null, all = brush(h, KIN.n), out = KIN.erase || KIN.pm === 'sub';
+      const o = KIN.pick ? kinById(KIN.pick) : null, all = brushShow(h, KIN.n), out = KIN.erase || KIN.pm === 'sub';
       const cells = KIN.erase ? all : all.filter(i => !isW(eff(i))), c = !out && o && /^#[0-9a-f]{6}$/i.test(o.col) ? o.col : null;
       return { h, n: KIN.n, tint: c ? [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',') : '236,236,236', cells, all: all.length };
     }
     // the special features: only the hexes where the feature may lie are filled; the rest of the brush is drawn dashed
     if (mode === 'terrain' && typeof featPick !== 'undefined' && featPick != null) {
-      const all = brush(h, bsize), erase = featPick === 'x', k = erase ? null : FK[featPick]; if (!erase && !k) return null;
+      const all = brushShow(h, bsize), erase = featPick === 'x', k = erase ? null : FK[featPick]; if (!erase && !k) return null;
       const cells = erase ? all : all.filter(i => featOk(k, i));
       return { h, n: bsize, tint: erase ? '236,236,236' : rgbOf(k.col), cells, all: all.length };
     }
@@ -16218,12 +16227,30 @@ const ERA_WANT = new Set(['tools', 'tech', 'drink', 'furniture', 'build', 'texti
 // splits the fuel of its hearths and of its forges and kilns between the two by what each cost it last year, from a base the
 // age sets (hc), with an elasticity of two; the machines' power is apart, and burns only what the state chose.
 const FUEL_EL = 2, FUEL_SPLIT = [0.01, 0.85];
-let fuelPx = { ver: -1, at: new Map() };
+let fuelPx = { ver: -1, at: new Map(), used: new Map() };
 function fuelShare(c) {
   const E = ECON, hc = eraC(c).hc; if (!ECAT.coal) return 0;
-  if (fuelPx.ver !== (E ? E.ver : -2)) { fuelPx = { ver: E ? E.ver : -2, at: new Map() }; if (E && E.P1) E.cities.forEach((o, k) => fuelPx.at.set(o.id, [E.P1[k].fuel, E.P1[k].coal])); }
+  if (fuelPx.ver !== (E ? E.ver : -2)) { fuelPx = { ver: E ? E.ver : -2, at: new Map(), used: new Map() }; if (E && E.P1) E.cities.forEach((o, k) => fuelPx.at.set(o.id, [E.P1[k].fuel, E.P1[k].coal])); }
+  if (fuelPx.used.has(c.id)) return fuelPx.used.get(c.id);
   const px = fuelPx.at.get(c.id), pf = px && px[0] > 0 ? px[0] : ECAT.fuel.v, pc = px && px[1] > 0 ? px[1] : ECAT.coal.v, r = Math.pow(pf / pc, FUEL_EL);
-  return clamp(hc * r / (1 - hc + hc * r), FUEL_SPLIT[0], FUEL_SPLIT[1]);
+  const s = fuelSettle(c.id, clamp(hc * r / (1 - hc + hc * r), FUEL_SPLIT[0], FUEL_SPLIT[1])); fuelPx.used.set(c.id, s); return s;
+}
+// v0.48.0: a split that swings is held still. Coal dear, the town burns wood; wood dear the next year, it burns coal: a cobweb
+// that never ends with an elasticity of two (the audit of 7 Dec 2026: with nothing changed, one community of the 180 on the
+// scaled test map went back and forth between a health of 33 and of 57, a life of 37 years and of 56, from one working to the
+// next). A town whose split went one way and then came back the other keeps the middle of the two, and the prices settle under
+// it. It follows again only when the prices ask for a split outside the two it swung between, by a hundredth, the same way on
+// two workings running: a change from outside (a mine opened, a road, a new age). A split that only moves one way is never held.
+// The split is asked once a working for each town, and every pass of that working gets the same.
+const FUELMEM = new Map();                         // town → { s: the split used, raw: what the prices asked, d, hold, lo, hi, hw }
+function fuelSettle(id, raw) {
+  const o = FUELMEM.get(id); if (!o) { FUELMEM.set(id, { s: raw, raw, d: 0, hold: 0 }); return raw; }
+  const d = Math.abs(raw - o.raw) > 1e-4 ? raw - o.raw : 0;
+  if (o.hold && !HOOK.on('fuelHold')) { o.hold = 0; o.d = 0; }
+  if (o.hold) { const way = raw > o.hi + 0.01 ? 1 : raw < o.lo - 0.01 ? -1 : 0; if (way && way === o.hw) { o.hold = 0; o.hw = 0; o.d = 0; } else o.hw = way; }
+  else if (HOOK.on('fuelHold') && d * o.d < 0) { o.hold = 1; o.hw = 0; o.lo = Math.min(raw, o.raw); o.hi = Math.max(raw, o.raw); o.s = (raw + o.raw) / 2; }
+  if (!o.hold) { if (Math.abs(raw - o.s) > 0.01 && typeof SETTLE !== 'undefined') SETTLE.moved++; o.s = raw; o.d = d; }
+  o.raw = raw; return o.s;
 }
 function eraHeat(c, m) { const sh = fuelShare(c), h = m.fuel * sh; m.fuel -= h; m.coal = (m.coal || 0) + h; c.hCoal = h; c.heatF = m.fuel; c.cShare = sh; }
 // the forges and kilns: the same share of the fuel their recipes take is bought as coal
@@ -16403,7 +16430,8 @@ function linkCong(L, cities) {
 // wagons and boats go out full and often, up to a quarter off at half its comfort; past its comfort the crowding takes over, so
 // a load's cost runs high when a line is idle, lowest at about a third of its comfort, and climbs when it is crammed. And the way with less on
 // it costs less, up to three tenths off when nothing comes back, for the carts and boats go back anyway. Both from the loads
-// of the years before, halved each year, so a line does not swing; both can be set from 0 to 2 in the carriage table.
+// of the years before, halved each year; both can be set from 0 to 2 in the carriage table. A line that swings all the same
+// is held still (loadKeep, v0.48.0).
 const DENS = 0.25, DENS_AT = 0.5, BACKD = 0.3, BACK_AT = 0.1;   // the return way counts once a line runs at a tenth of its comfort: carts go out and back on any line in use
 function linkShare(L, cities, dir) {
   L.dsc = 0; if (dir > 0) L.bkF = 0; else L.bkB = 0;
@@ -16426,10 +16454,44 @@ function linkDirCost(L, cities, dir) {
 // before the year: the ships each port had last year; after it: each line's load
 { const ec = econCompute; econCompute = function () {
   shipFill = new Map(); const E0 = ECON; if (E0 && E0.MK) E0.cities.forEach((c, k) => { const m = E0.MK[k].ships; if (m && m[1] > 0.01) shipFill.set(c.id, clamp((m[0] - m[3] + m[2]) / m[1], 0, 1.5)); });
-  haulApply();
+  haulApply(); SETTLE.moved = 0;
   const r = ec.apply(this, arguments);
-  try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); const o = LOADS.get(L.id); LOADS.set(L.id, o == null ? { v: L.vol, f: L.fwd, b: L.back } : { v: 0.5 * o.v + 0.5 * L.vol, f: 0.5 * o.f + 0.5 * L.fwd, b: 0.5 * o.b + 0.5 * L.back }); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
+  try { if (ECON && ECON.links) { const seen = new Set(); for (const L of ECON.links) { seen.add(L.id); loadKeep(L); } for (const id of [...LOADS.keys()]) if (!seen.has(id)) LOADS.delete(id); } } catch (e) { console.error('loads', e); }
+  // v0.48.0: a map just opened can be worked a round or two more while its kept loads and heating splits still move, so the
+  // first edit shows what it changed and not the end of the opening (on the scaled test map: up to 4.5% in well-being
+  // otherwise). Off unless asked (SETTLE.on): on Gresland it cost 4.6 seconds of freezes at every opening and did not bring
+  // the numbers to rest, as its 397 lines still set each other off.
+  if (!tlQuiet) { SETTLE.n++; if (SETTLE.on && SETTLE.n < 5 && SETTLE.moved > 0) scheduleEcon(120); }
   return r; }; }
+const SETTLE = { n: 0, moved: 0, on: false };                 // workings since the map was opened, and how many kept loads or splits moved in this one
+// v0.48.0: a line that swings is held still. The return-way discount falls as the return way fills, and a load is all or
+// nothing: where one load rides only for the discount, its riding takes the discount away, it leaves, the discount comes back,
+// and it rides again. Halving each year did not stop that: the kept load ends up going round a third of the jump above and
+// below where the discount turns (the audit of 7 Dec 2026: with nothing changed, the well-being of 42 of 44 communities on the
+// test map went back and forth by up to 7.3% from one working to the next, for ever). So a line whose load went one way and
+// then came back the other is held where it stands: its kept load stops following, the costs it gives stop moving, and what
+// it carries settles, somewhere in the band it was swinging over. It follows again only when what it carries leaves that band
+// by a twentieth of the band's top, the same way on two workings running: a change from outside (a new road, a new town, a
+// line that grew). A line that only climbs or only falls toward its level is never held.
+const LOAD_SEES = 1e-4, LOAD_FREES = 0.05;
+// how much of the kept load stays from before: half when the timeline works the years in between one after another, where the
+// years are a history and trade keeps its habits; none when the year shown is worked again, where working it again is only the
+// way to its settled state and the halving only drew that out (on the scaled test map numbers still moved by 6% at the eighth
+// working with nothing changed)
+const LOAD_KEEP = () => !HOOK.on('loadHalf') || tlQuiet ? 0.5 : 0;
+function loadKeep(L) {
+  const o = LOADS.get(L.id), v = L.vol, d = L.fwd - L.back;
+  if (o == null) { LOADS.set(L.id, { v, f: L.fwd, b: L.back, pv: v, pd: d, dv: 0, dd: 0, hold: 0 }); return; }
+  const size = Math.max(1e-3, v, o.pv), sees = x => Math.abs(x) > LOAD_SEES * size, dv = sees(v - o.pv) ? v - o.pv : 0, dd = sees(d - o.pd) ? d - o.pd : 0;
+  if (o.hold && !HOOK.on('loadHold')) { o.hold = 0; o.dv = 0; o.dd = 0; }   // the rule switched off lets go of what it held
+  if (o.hold) {
+    const m = LOAD_FREES * Math.max(1e-3, o.hi, Math.abs(o.dlo), Math.abs(o.dhi)), out = (x, lo, hi) => x > hi + m ? 1 : x < lo - m ? -1 : 0;
+    const way = out(v, o.lo, o.hi) || 2 * out(d, o.dlo, o.dhi);
+    if (way && way === o.hw) { o.hold = 0; o.hw = 0; o.dv = 0; o.dd = 0; } else o.hw = way;
+  } else if (HOOK.on('loadHold') && (dv * o.dv < 0 || dd * o.dd < 0)) { o.hold = 1; o.hw = 0; o.lo = Math.min(v, o.pv); o.hi = Math.max(v, o.pv); o.dlo = Math.min(d, o.pd); o.dhi = Math.max(d, o.pd); }
+  if (!o.hold) { const k = LOAD_KEEP(), v0 = o.v; o.v = k * o.v + (1 - k) * v; o.f = k * o.f + (1 - k) * L.fwd; o.b = k * o.b + (1 - k) * L.back; o.dv = dv; o.dd = dd; if (Math.abs(o.v - v0) > LOAD_FREES * Math.max(0.05, v0)) SETTLE.moved++; }
+  o.pv = v; o.pd = d;
+}
 // what a stop is a stretch of, for its card (11)
 function stopWhy(L) { const M = ECON && ECON.links.find(x => x.id === L.on); return M ? tf('ช่วงหนึ่งของ@1 @2 ถึง @3 ที่ผ่านชุมชนนี้ ชุมชนจึงขึ้นลงของบนเส้นนั้นได้', linkName(M), ECON.cities[M.ia].name, ECON.cities[M.ib].name) : 'ช่วงหนึ่งของเส้นที่ผ่านชุมชนนี้'; }
 // ---- the line's card: how full it runs, and a railway an age has not reached
@@ -16463,7 +16525,7 @@ $('ecobody').addEventListener('change', e => {
   const r = b && b.haul && typeof b.haul === 'object' ? b.haul : {}, v = { ...HAUL0 };
   for (const [k, , lo, hi] of HAULF) if (r.v && typeof r.v[k] === 'number' && isFinite(r.v[k])) v[k] = clamp(r.v[k], lo, hi);
   ECO.haul = { p: HAULP[r.p] ? r.p : 'custom', v }; if (!Object.keys(HAULP).some(k => k === ECO.haul.p)) ECO.haul.p = Object.keys(HAULP).find(k => HAULF.every(([q]) => Math.abs(hv(HAULP[k].v, q) - v[q]) < 1e-9)) || 'custom';
-  haulApply(); LOADS.clear(); ld(b); }; }
+  haulApply(); SETTLE.n = 0; ld(b); }; }   // v0.48.0: the kept loads stay through an undo or a friend's change (29yh); a new map starts with none
 // ---- the network kept from year to year (v0.33.0, Claude's fix 6 of the logistics audit) ----
 // The lines were laid anew every year though nothing they rest on had moved: a year of the extra-large test world spent two of
 // its five seconds on them. Now they are kept while everything they rest on is the same: the towns and their ranks and quays,
@@ -17031,7 +17093,7 @@ function whereEditorHTML(T) {
   h += `<div class="btns"><button type="button" class="btn" data-a="whsnew">เพิ่มชุดเงื่อนไข</button>${sets.length && !pre ? '<button type="button" class="btn" data-a="whpsave">บันทึกเป็นชุดพื้นที่ใหม่</button>' : ''}</div>`;
   h += `<div class="erow"><label><input type="checkbox" data-f="whdep"${w.dep ? ' checked' : ''}> แหล่งกระจายเป็นจุด เช่น สายแร่</label>${w.dep ? `<label>มีในพื้นที่ร้อยละ <input type="number" data-f="whdepd" min="1" max="100" step="1" value="${Math.round(w.dep.d * 100)}"></label><button type="button" class="btn sm" data-a="whdeps">สุ่มตำแหน่งใหม่</button>` : ''}</div>`;
   const pa = (w.pa || []).length, pc = (w.pc || []).length;
-  h += `<div class="erow"><span>ระบายเอง</span><button type="button" class="btn sm${whPaint === 'a' ? ' on' : ''}" data-a="whpaint" data-v="a">เพิ่มพื้นที่</button><button type="button" class="btn sm${whPaint === 'c' ? ' on' : ''}" data-a="whpaint" data-v="c">ตัดพื้นที่</button>${whPaint ? '<button type="button" class="btn sm" data-a="whpaint" data-v="">หยุดระบาย</button>' : ''}<label>แปรง <input type="number" data-f="whbn" min="0" max="6" step="1" value="${whBrushN}"></label></div>`;
+  h += `<div class="erow"><span>ระบายเอง</span><button type="button" class="btn sm${whPaint === 'a' ? ' on' : ''}" data-a="whpaint" data-v="a">เพิ่มพื้นที่</button><button type="button" class="btn sm${whPaint === 'c' ? ' on' : ''}" data-a="whpaint" data-v="c">ตัดพื้นที่</button>${whPaint ? '<button type="button" class="btn sm" data-a="whpaint" data-v="">หยุดระบาย</button>' : ''}<label>แปรง <input type="number" data-f="whbn" min="0" max="6" step="1" value="${whBrushN === FILL ? 1 : whBrushN}"${whBrushN === FILL ? ' disabled' : ''}></label><button type="button" class="btn sm bkt${whBrushN === FILL ? ' on' : ''}" data-a="whfill" title="${FILL_TIP}">ถังสี</button></div>`;
   if (pa || pc) h += `<div class="erow"><span class="w">${tf('ระบายเพิ่ม @1 ช่อง ตัดออก @2 ช่อง', pa, pc)}${!sets.some(s => !s.ex) && pa ? ' ' + 'ไม่มีชุดเงื่อนไขที่ให้เกิด พื้นที่จึงมีเฉพาะช่องที่ระบายเพิ่ม' : ''}</span><button type="button" class="btn sm" data-a="whpclear">ล้างที่ระบาย</button></div>`;
   if (!triv) {
     const a = whereSuit(E); let n = 0, land = 0, sum = 0; for (const i of a.list) { n++; sum += a.s[i]; if (!isW(eff(i))) land++; }
@@ -17065,6 +17127,7 @@ $('ecobody').addEventListener('click', e => {
   if (a === 'whcat') { ecoSel = 'cat:' + b.dataset.c; whPaint = null; ecoRender(); requestDraw(); $('ecobody').scrollIntoView({ block: 'nearest' }); return; }
   if (a === 'whclose') { ecoSel = null; whPaint = null; ecoRender(); requestDraw(); return; }
   if (a === 'whpaint') { whPaint = b.dataset.v || null; ecoRender(); requestDraw(); return; }
+  if (a === 'whfill') { whBrushN = whBrushN === FILL ? 1 : FILL; ecoRender(); requestDraw(); return; }   // v0.48.0: the bucket (29zzr)
   const T = whereTarget(); if (!T) return;
   if (a === 'whclear') { delete T.o[T.key]; whPaint = null; whChanged(); return; }
   if (a === 'whall') { T.o[T.key] = { all: 1 }; whPaint = null; whChanged(); return; }
@@ -17130,7 +17193,7 @@ __on(window, 'pointermove', e => { if (whPainting) whPaintAt(e); });
 __on(window, 'pointerup', () => { if (!whPainting) return; whPainting = false; if (whDraft) whChanged(); });
 { const rn = reachNow; reachNow = function () {
   if (!whPaintOn() || !cursor || pinch || spaceDown || (act && act.k === 'pan')) return rn.apply(this, arguments);
-  const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const cells = [...brush(h, whBrushN)];
+  const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const cells = [...brushShow(h, whBrushN)];
   return { h, n: whBrushN, tint: whPaint === 'a' ? '236,200,96' : '200,90,80', cells, all: cells.length };
 }; }
 // ---- on the map: the area of the card that is open, brighter where it suits better ----
@@ -17564,6 +17627,185 @@ function kcalYear(E) {
   const h = fp(f); if (!HOOK.on('foodEnergy') || !ECON) return h; const k = ECON.cities.findIndex(c => c.id === f.id), K = KCAL.town[k]; if (!K || (K.own > 0.97 && K.bought > 0.97)) return h;
   return h + `<div class="tr w"><b>พลังงานจากหมวดธัญพืช</b>: ของที่ปลูกเองให้พลังงาน ${Math.round(K.own * 100)}% ของธัญพืช · ที่ซื้อมา ${Math.round(K.bought * 100)}% (ผัก ผลไม้ อิ่มน้อยกว่าข้าว)</div>`;
 }; }
+// ---------- the bucket (v0.48.0) ----------
+// The owner, 7 Dec 2026: a paint bucket in every brush; pour it and the hexes of one kind that touch the one poured on become
+// the kind in hand. The bucket is a ninth size of brush (FILL, 15-tools) beside 1, 7, 19 and 37 hexes: the brush's own
+// painting does the rest, so what a bucket changes is undone, saved and sent to the room as a stroke is. A press pours once;
+// dragging after it pours nothing more.
+// What "of one kind" means is the brush's own: the ground under the ground brush, the feature under the features brush, the
+// state under the states brush, a culture, a faith, the peoples of a hex, a people's wild land, a special zone, an animal's
+// range, a good's area, and under the climate brush the band of the layer in view (as wide as one step of the brush). The
+// brushes that paint land alone stop at the water; the ground, the features, the states and the zones flow over it.
+// The government's brush starts from a community, as it always did: poured, it fills the land around the community that no
+// unit of that tier holds yet, within the community's state; poured to erase, the unit's land that touches the hex pressed.
+const FILL_SHOW = 4000;                            // the most hexes the pointer's preview outlines (the nearest first)
+function fillSpec(h) {
+  const land = f => i => isW(eff(i)) ? '~' : f(i);
+  if (mode === 'terrain') {
+    if (typeof edgePick !== 'undefined' && edgePick != null) return null;
+    if (featPick != null) return { key: i => ECO.feat[i] || '.' };
+    return { key: i => eff(i) };
+  }
+  if (mode === 'climate') {
+    if (!clTool || !CLSTEP[clLayer] || !CLL[clLayer]) return null; const A = climEnsure(), step = CLSTEP[clLayer][0], L = CLL[clLayer];
+    return { key: land(i => String(Math.round(L.v(A, i) / step))) };
+  }
+  if (mode === 'econ') {
+    if (ecoTab === 'states') return { key: i => ECO.cells[i] || '.' };
+    if (ecoTab === 'cul' || ecoTab === 'rel') { const a = belCells(ecoTab); return { key: land(i => a[i] || '') }; }
+    if (ecoTab === 'kin') {
+      if (KINW.pick) { const S = new Set(ECO.kinw[KINW.pick] || []); return { key: land(i => S.has(i) ? 'w' : '') }; }
+      return { key: land(i => ECO.kinc[i] || '') };
+    }
+    if (ecoTab === 'adm') {
+      const d = ADM.drag, tier = d ? d.tier : ADM.pt, at = i => { const u = admLevelAt(i, tier); return u ? (u.st ? 'S:' + u.st.id : u.id) : ''; };
+      if (d && d.tgt && d.tgt !== '.') return { key: land(i => (at(i) ? 'held' : 'free') + '|' + ECO.cells[i]), ref: 'free|' + ECO.cells[h] };
+      return { key: land(at) };
+    }
+    if (ecoTab === 'goods' && typeof whereTarget === 'function') {
+      const T = whereTarget(), w = T && whGet(T), c = w && whereClean(w); if (!c) return { key: () => 'in' };
+      const S = whereSuit(whereEff(c)).s; return { key: i => S[i] > 0 ? 'in' : 'out' };
+    }
+    return null;
+  }
+  if (mode === 'info') {
+    if (iptool === 'zone') return { key: i => ECO.szc[i] || '' };
+    if (iptool === 'animal' && wPick) { const A = ECO.wadd[wPick], D = ECO.wdeny[wPick]; return { key: i => A && A.has(i) ? 'a' : D && D.has(i) ? 'd' : '' }; }
+    return null;
+  }
+  return null;
+}
+// the hexes the bucket fills from h, nearest first; h itself always
+function fillRegion(h) {
+  if (!(h >= 0 && h < N)) return [];
+  const S = fillSpec(h); if (!S) return [h];
+  const ref = S.ref != null ? S.ref : S.key(h), seen = new Uint8Array(N), out = [h]; seen[h] = 1;
+  for (let q = 0; q < out.length; q++) { const u = out[q]; for (let j = 0; j < 6; j++) { const v = NB[u * 6 + j]; if (v < 0 || seen[v]) continue; seen[v] = 1; if (S.key(v) === ref) out.push(v); } }
+  return out;
+}
+// what the pointer shows before a press: the same region, kept a moment while the pointer stays in it, and outlined only near
+// the pointer when it is very large
+const FILLC = { at: 0, tool: '', set: null, list: null };
+__on(window, 'pointerup', () => { FILLC.set = null; }, true);
+__on(window, 'keydown', () => { FILLC.set = null; }, true);
+function brushShow(h, n) {
+  if (n !== FILL) return brush(h, n);
+  const tool = mode + '|' + ecoTab + '|' + (typeof iptool !== 'undefined' ? iptool : '') + '|' + clLayer + '|' + (featPick || '') + '|' + (KINW.pick || '');
+  if (!(FILLC.set && FILLC.tool === tool && FILLC.set.has(h) && performance.now() - FILLC.at < 1500)) { const L = fillRegion(h); FILLC.set = new Set(L); FILLC.list = L; FILLC.tool = tool; FILLC.at = performance.now(); }
+  return FILLC.list.length > FILL_SHOW ? FILLC.list.slice(0, FILL_SHOW) : FILLC.list;
+}
+const fillCount = (h, n) => n === FILL ? (brushShow(h, n), FILLC.list.length) : brush(h, n).length;
+// ---------- a name's history when the pointer rests on it (v0.48.0) ----------
+// The owner, 8 Dec 2026: the foods, the wild animals, the regions, the peoples and each community can have a history written,
+// and it shows when the pointer rests on the name. Before, a community's history showed only from the map (29p); an animal's,
+// a people's and a region's were written in their cards and read only there; a dish had nowhere to keep one.
+// Now a dish has its history too (the key 'd:<dish>', for the map's own dishes and the starting ones alike), and wherever one of
+// those names stands in the side panel or in the card of the ground under the pointer, resting the pointer on it for a little
+// under half a second brings up a card: what kind of thing it is, the short description it carries if it has one, the history
+// written of it, and a button to read the whole of it or to write it.
+// A name is found from the words under the pointer, so every list and card that prints the name has it without a mark put on
+// each: the longest known name that covers the spot and stands apart (no Thai or Latin letter joined to it on either side, so a
+// people's name inside a sentence, glued to the words around it, is a word of the sentence and brings nothing). A name two
+// things share goes with the tab it is read in, else a community, a region, a people, an animal, a dish, in that order.
+// On the map: the ground's card already names the region; it now carries the region's written history as well, and a place
+// name on the map that is a region's name brings that region's history (a community's comes with its card, 29p).
+const LORE_KIND = { c: 'ชุมชน', z: 'ภูมิภาค', x: 'เขตพิเศษ', k: 'เผ่าพันธุ์', a: 'สัตว์ป่า', d: 'อาหาร' };
+const LORE_RANK = { c: 0, z: 1, x: 1, k: 2, a: 3, d: 4 };
+const LORE_WAIT = 450, LORE_LEAVE = 260;
+const LORE = { t: 0, hide: 0, x: 0, y: 0, cur: null, rect: null };
+const loreHost = ($('setcard') && $('setcard').closest('aside') && $('setcard').closest('aside').parentElement) || document.body;
+const loreEl = document.createElement('div'); loreEl.className = 'lorecard'; loreEl.hidden = true; loreEl.setAttribute('role', 'tooltip');
+loreHost.appendChild(loreEl); __offs.push(() => loreEl.remove());
+// every name the card knows, as it stands now (asked only once the pointer has rested, so built afresh each time)
+function loreNames() {
+  const out = [], add = (k, id, name) => { name = String(name || '').trim(); if (name.length >= 2) out.push({ k, id, name }); };
+  for (const c of visibleCities()) add('c', c.id, c.name);
+  const zs = new Set([...Object.keys(ZONE || {}), ...ED.zinfo.keys()]); for (const z of zs) if (z !== '.') add('z', z, zoneInfo(z).name);
+  for (const z of ECO.sz || []) add('x', z.id, z.name);
+  for (const o of ECO.kin || []) add('k', o.id, o.name);
+  for (const [s, o] of Object.entries(WK || {})) add('a', s, o.name);
+  for (const d of DISH0.concat(ECO.dishes)) add('d', d.id, d.name);
+  return out;
+}
+const loreJoined = ch => !!ch && /[฀-๿A-Za-z]/.test(ch);
+const loreCtx = () => mode === 'econ' ? ({ food: 'd', kin: 'k' })[ecoTab] || '' : mode === 'info' && iptool === 'animal' ? 'a' : '';
+// the name under the pointer, with the box it is drawn in, or nothing
+function loreAt(x, y) {
+  let node = null, off = 0;
+  if (document.caretPositionFromPoint) { const p = document.caretPositionFromPoint(x, y); if (p) { node = p.offsetNode; off = p.offset; } }
+  else if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); if (r) { node = r.startContainer; off = r.startOffset; } }
+  if (!node || node.nodeType !== 3) return null;
+  const el = node.parentElement; if (!el || !el.closest('aside, #tip') || el.closest('input, select, textarea, option, .lorecard, .mmodal, [contenteditable="true"]')) return null;
+  const t = node.nodeValue || '', ctx = loreCtx(); let best = null;
+  const rank = n => (n.k === ctx ? -1 : LORE_RANK[n.k]);
+  for (const n of loreNames()) {
+    const L = n.name.length; if (L > t.length) continue;
+    for (let i = t.indexOf(n.name, Math.max(0, off - L)); i >= 0 && i <= off; i = t.indexOf(n.name, i + 1)) {
+      if (i + L < off || loreJoined(t[i - 1]) || loreJoined(t[i + L])) continue;
+      if (!best || L > best.L || (L === best.L && rank(n) < rank(best.n))) best = { n, i, L };
+    }
+  }
+  if (!best) return null;
+  const r = document.createRange(); r.setStart(node, best.i); r.setEnd(node, best.i + best.L);
+  const on = [...r.getClientRects()].some(b => x >= b.left - 1 && x <= b.right + 1 && y >= b.top - 1 && y <= b.bottom + 1);
+  return on ? { ...best.n, key: best.n.k + ':' + best.n.id, rect: r.getBoundingClientRect() } : null;
+}
+// what the card says of it
+function loreCardHTML(n) {
+  let sub = LORE_KIND[n.k], short = '';
+  if (n.k === 'c') {
+    const c = visibleCities().find(v => v.id === n.id), E = ECON && ECON.cities.find(v => v.id === n.id), st = E && E.st ? ECO.states.find(s => s.id === E.st) : null;
+    if (c) sub = (CK[c.kind] || CK.city).name + (st ? ' · ' + st.name : '') + (E ? ' · ' + socN(E.pop * ECO.unit) + ' คน' : ''); short = (c && c.note) || '';
+  } else if (n.k === 'z') short = zoneInfo(n.id).lore || '';
+  else if (n.k === 'x') { const z = ECO.sz.find(v => v.id === n.id); if (z && SZK[z.kind]) sub = SZK[z.kind].name; }
+  else if (n.k === 'a') short = (WK[n.id] && WK[n.id].desc) || '';
+  else if (n.k === 'd') { const d = DISH0.concat(ECO.dishes).find(v => v.id === n.id); if (d) { sub += ' · ' + (FKIND[d.kind] || ''); short = d.note || ''; } }
+  const note = noteOf(n.key), title = 'ประวัติของ' + n.name;
+  const btn = note ? (editable ? 'อ่านทั้งหมดหรือแก้' : 'อ่านทั้งหมด') : editable ? 'เขียนประวัติ' : '';
+  return `<b>${esc(n.name)}</b><div class="m">${esc(sub)}</div>` + (short ? `<div class="lore">${esc(short)}</div>` : '')
+    + (note ? `<div class="lorebody">${note}</div>` : `<div class="m lorenone">${editable ? 'ยังไม่มีประวัติ' : 'ยังไม่มีใครเขียนประวัติไว้'}</div>`)
+    + (btn ? `<div class="btns"><button type="button" class="btn" data-note="${esc(n.key)}" data-nt="${esc(title)}">${btn}</button></div>` : '');
+}
+function loreShow(n) {
+  LORE.cur = n; LORE.rect = n.rect; loreEl.innerHTML = loreCardHTML(n); loreEl.hidden = false;
+  const r = n.rect, w = loreEl.offsetWidth, h = loreEl.offsetHeight, W = window.innerWidth, H = window.innerHeight;
+  let top = r.bottom + 6; if (top + h > H - 6 && r.top - h - 6 >= 6) top = r.top - h - 6;
+  loreEl.style.left = Math.max(6, Math.min(W - w - 6, r.left)) + 'px'; loreEl.style.top = Math.max(6, Math.min(H - h - 6, top)) + 'px';
+}
+function loreHide() { clearTimeout(LORE.t); clearTimeout(LORE.hide); LORE.t = LORE.hide = 0; LORE.cur = LORE.rect = null; loreEl.hidden = true; }
+const loreInRect = (r, x, y, pad) => !!r && x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+__on(document, 'pointermove', e => {
+  if (e.pointerType === 'touch') return;
+  LORE.x = e.clientX; LORE.y = e.clientY;
+  const onCard = !loreEl.hidden && loreEl.contains(e.target);
+  if (onCard || (LORE.cur && loreInRect(LORE.rect, e.clientX, e.clientY, 3))) { clearTimeout(LORE.hide); LORE.hide = 0; clearTimeout(LORE.t); LORE.t = 0; return; }
+  if (LORE.cur && !LORE.hide) LORE.hide = setTimeout(loreHide, LORE_LEAVE);
+  clearTimeout(LORE.t); LORE.t = 0;
+  if (!e.target || !e.target.closest || !e.target.closest('aside, #tip') || e.buttons) return;
+  LORE.t = setTimeout(() => { LORE.t = 0; const n = loreAt(LORE.x, LORE.y); if (!n) return; if (LORE.cur && LORE.cur.key === n.key) { LORE.rect = n.rect; return; } clearTimeout(LORE.hide); LORE.hide = 0; loreShow(n); }, LORE_WAIT);
+}, { passive: true });
+__on(document, 'pointerdown', e => { if (!loreEl.contains(e.target)) loreHide(); }, true);
+__on(document, 'wheel', e => { if (!loreEl.contains(e.target)) loreHide(); }, { passive: true, capture: true });
+__on(document, 'scroll', () => loreHide(), true);
+__on(window, 'keydown', e => { if (e.key === 'Escape' && !loreEl.hidden) loreHide(); });
+loreEl.addEventListener('click', e => { if (e.target.closest('[data-note]')) setTimeout(loreHide, 0); });
+loreEl.addEventListener('pointerleave', () => { if (LORE.cur && !LORE.hide) LORE.hide = setTimeout(loreHide, LORE_LEAVE); });
+
+// ---- on the map: the ground's card carries the region's history, and a place name that is a region's name brings it ----
+function loreZoneOfLabel(text) { text = String(text || '').trim(); if (!text) return null; for (const z of new Set([...Object.keys(ZONE || {}), ...ED.zinfo.keys()])) if (z !== '.' && zoneInfo(z).name === text) return z; return null; }
+{
+  const st = showTip; showTip = function (id, mx, my, e) {
+    st.apply(this, arguments);
+    try {
+      const pk = pickAt(mx, my), lid = pk && pk.k === 'label' ? pk.id : null, lab = lid ? (visibleLabels().find(l => l.id === lid) || {}).text : '';
+      const zl = lab ? loreZoneOfLabel(lab) : null, zc = zl || zoneOf(id); if (!zc || zc === '.') return;
+      const t = noteText(noteOf('z:' + zc)); if (!t && !zl) return;
+      const z = zoneInfo(zc), add = `<div class="lorebit"><span class="s">${esc(zl ? z.name : 'ประวัติของ' + z.name)}</span>`
+        + (zl && z.lore ? ` · ${esc(z.lore)}` : '') + (t ? `<div class="lore">${esc(t.length > 260 ? t.slice(0, 259) + '…' : t)}</div>` : '') + `</div>`;
+      tip.set(tipBody.innerHTML + add, tipEl.style.getPropertyValue('--c'));
+    } catch (err) { console.error('lore', err); }
+  };
+}
 // ---------- what is being typed survives a redraw (v0.19.6) ----------
 // The owner and a friend working in one room found that text being typed sometimes vanished (26 Nov 2026). A change heard
 // from the room reloads a document and redraws the panels: the economy card is written afresh and the community's form is
@@ -17652,7 +17894,7 @@ function keyHintNow() {
     const r = rn(); if (r) return r;
     if (!cursor || pinch || !editable || spaceDown || (act && act.k === 'pan') || mode !== 'econ' || (ecoTab !== 'cul' && ecoTab !== 'rel')) return null;
     const o = belById(ecoTab, BEL.pick); if (!o && !BEL.erase) return null;
-    const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const n = BEL.n, all = brush(h, n), erase = BEL.erase;
+    const h = hexAt(cursor[0], cursor[1]); if (h < 0) return null; const n = BEL.n, all = brushShow(h, n), erase = BEL.erase;
     const cells = erase ? all : all.filter(i => !isW(eff(i))), c = !erase && /^#[0-9a-f]{6}$/i.test(o.col) ? o.col : null;
     return { h, n, tint: c ? [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)).join(',') : '236,236,236', cells, all: all.length };
   };
@@ -17866,6 +18108,140 @@ const ONCE = { hit: 0, miss: 0, off: false };        // how often the rows were 
   ecoApply = function () { drop(); return ap.apply(this, arguments); };
   for (const ev of ['pointerdown', 'pointerup', 'keydown', 'input', 'change']) __on(document, ev, drop, true);
 }
+// ---------- the economy at work, and a pause (v0.48.0) ----------
+// The owner, 7 Dec 2026, took the first proposal of the audit for ease of use (the economy freezes the page for two seconds on
+// a map of 180 communities, and nothing said so):
+//   - a word in the save status while the year waits to be worked out or is being worked out, and the figures of the economy
+//     and trade panels faded until it is done, for until then they are the figures of before the edit;
+//   - a switch on the map that pauses the working: edit many things one after another without a freeze after each, then go on and the
+//     year is worked out once for all of them. The pause is this page's alone (a friend in the room works the year on their own
+//     page) and ends with the map.
+// The timeline's years in between are worked out as before, paused or not: a year asked for is a year the owner wants to see.
+{
+  // v0.48.0, the same day: the first try put a word and a button of their own after the save status, and at 1,440 pixels wide
+  // they pushed the top bar to a second row and took 31 pixels off the map. Now the word is the save status's own (its width is
+  // already kept for it, so nothing moves), and the pause is a switch in the row of buttons on the map, beside the sound.
+  // A word of the economy stands over a routine word of saving ("รอบันทึก", "กำลังบันทึก", "บันทึกแล้ว"), never over an error,
+  // the loading of the map, or a page that only looks.
+  const busyText = () => econPaused ? (econDirty ? 'พักการคิดไว้ มีงานแก้รอคิด' : 'พักการคิดเศรษฐกิจไว้') : econDirty && editable && !readOnly ? 'กำลังคิดเศรษฐกิจ' : '';
+  const st0 = status;
+  status = function () {
+    st0(); const el = $('status'), t = busyText(); if (!el || !t || readOnly || !editable || /\bbad\b/.test(el.className)) return;
+    el.textContent = t; el.className = 'status busy econ' + (econPaused ? ' paused' : '');
+  };
+  const busyUpd = () => { status(); document.body.classList.toggle('ecostale', econDirty && editable && !readOnly); if (typeof hudRender === 'function') hudRender(); };
+  const econPause = on => { on = !!on; if (on === econPaused) return; econPaused = on; if (!on && econDirty) scheduleEcon(0); busyUpd(); };
+  { const se = scheduleEcon; scheduleEcon = function () { const r = se.apply(this, arguments); busyUpd(); return r; }; }
+  { const ec = econCompute; econCompute = function () { try { return ec.apply(this, arguments); } finally { busyUpd(); } }; }
+  __offs.push(() => { document.body.classList.remove('ecostale'); });
+  var ECOBUSY = { upd: busyUpd, pause: econPause, text: busyText, shown: () => !!document.querySelector('#mapbox [data-hud="econ"]') };
+  busyUpd();
+}
+// ---------- the ceiling of health, held to the end (v0.48.0) ----------
+// The ceiling of health (29zu: 60 with no healer, more with schools of medicine and the like) is reckoned at its place among
+// the parts, and the parts added after it went past it: the quality of the table (29zzn, up to +4) and the healer's herbs (+3).
+// On Gresland four communities with no healer stood at 60.2 to 61.0 (the old test t92 caught it). The labour's parts (29zzk)
+// already kept under it. Here, last of all, what is over the ceiling is taken off the ceiling's own row.
+{ const ho = healthOf; healthOf = function (r, k) {
+  const H = ho(r, k);
+  try {
+    const c = r && r.c; if (!c || !HOOK.on('ceilLast') || lockOf('health', c.id)) return H;
+    const cap = ceilOf('health', c.id); if (!cap || !(H.score > cap.v + 1e-9)) return H;
+    const over = H.score - cap.v, i = H.parts.findIndex(p => p[2] === 'ceil');
+    if (i >= 0) H.parts[i][1] = Math.round((H.parts[i][1] - over) * 10) / 10; else H.parts.push([ceilPart('health', cap), -Math.round(over * 10) / 10, 'ceil']);
+    H.score = cap.v; return hRedo(H, c.id);
+  } catch (err) { console.error('ceiling', err); }
+  return H;
+}; }
+// ---------- the year worked again with nothing changed gives the same numbers (v0.48.0) ----------
+// The owner, 7 Dec 2026, took the recommendation: working the year again with nothing changed must give the same numbers. A
+// working reads what the one before it left: the last prices (the heating's wood or coal, 29zzi; the ships a port has, 29zzj),
+// the loads each line carried (29zzj), the garrisons' needs (29w). So each working moved them on, and where a load rides a line
+// all or nothing they never came to rest: on Gresland, with nothing changed, a community's income went up and down by a
+// quarter from one working to the next. Holding the lines and splits that swing (29zzj, 29zzi) made it rarer; on a map of 397
+// lines that push on each other it still went on.
+// So a working moves the kept state on only when the map has changed since the last one that did: the documents of the map,
+// the economy and the climate, the modifiers switched off, the timeline's year. With nothing changed, it starts from the very
+// state that one started from: the same last results, the same loads and splits, the same needs of the garrisons, and so it
+// gives the same numbers. Any edit, the owner's or a friend's in the room, moves the kept state on once. The first working of a
+// map runs once unseen before the one shown, so what is kept is filled from the start.
+// The timeline's years in between move it on at every working as before: they are a history. The year on show is held like
+// any other (its number is part of what counts as a change).
+var STILL = { sig: null, last: null, snap: null, step: true, held: false, hit: 0, miss: 0, warm: false, rounds: 0, moved: 0 };
+// A change is shown where it settles, not a year after it. A working reads last year's prices, so a big change takes a few
+// workings to come through: a head of the model raised from a thousand to a million on the test map grew food to 8.2 times
+// what is eaten in the first working, 20.8 in the next, then 20.1 and 20.1. Held after the first, the map showed 8.2 for good,
+// and the button that sets a fitting head (29zzh) sized it from 8.2 and left the map with 3 times the food and no trade.
+// So after a working that moved on, if it moved what the communities make (at the goods' worth) or their people by more than
+// two in a hundred, summed over the map, the next working moves on again, up to three more; then the year is held as above.
+// The opening counts its second working as the first of these. On Gresland an edit of one town's people (by a quarter or so)
+// moves the map by about one in a hundred, and a working after it would move it by under two in a thousand more: such an edit
+// is shown from its own working, and a round would only cost a second (at one in a hundred, every such edit took two).
+const STILL_MOVE = 0.02, STILL_ROUNDS = 3;
+function stillMoved(A, B) {
+  if (!A || !B || !A.MK || !B.MK || !A.cities || !B.cities) return 1;
+  const at = new Map(A.cities.map((c, k) => [c.id, k])); let dm = 0, sm = 0, dp = 0, sp = 0;
+  const made = M => { let x = 0; if (M) for (const cat of Object.keys(M)) { const m = M[cat]; if (m && m[0] > 0) x += m[0] * ((ECAT[cat] && ECAT[cat].v) || 1); } return x; };
+  B.cities.forEach((c, k) => {
+    const j = at.get(c.id), xa = j != null ? made(A.MK[j]) : 0, xb = made(B.MK[k]); dm += Math.abs(xb - xa); sm += Math.max(xa, xb);
+    const pa = j != null ? (A.cities[j].people || A.cities[j].pop || 0) : 0, pb = c.people || c.pop || 0; dp += Math.abs(pb - pa); sp += Math.max(pa, pb);
+  });
+  return Math.max(sm > 0 ? dm / sm : 0, sp > 0 ? dp / sp : 0);
+}
+function stillSig() {
+  let s = ''; for (const k of Object.keys(DOCS)) { try { s += k + JSON.stringify(serial(k)); } catch (err) { s += k + '?'; } }
+  for (const k of ['eco', 'clim']) if (SIDE[k]) { try { s += k + SIDE[k].ser(); } catch (err) { s += k + '?'; } }
+  s += '|' + [...HOOK.off].sort().join(',') + '|' + TL.on + ':' + TL.cur + '|' + (WHATIF ? JSON.stringify(WHATIF) : '');
+  let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 ^ c, 0x5bd1e995); }
+  return s.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36);
+}
+// the start of a working under a number not used before: what is kept by the number of the working (fuel prices, the towns of
+// a government, the lands of a city) is then worked out for this working, never taken from one before an edit
+const stillFresh = E => E ? Object.assign(Object.create(Object.getPrototypeOf(E)), E, { ver: (ECON ? ECON.ver : 0) + 1 }) : E;
+const stillCopy = M => { const o = new Map(); for (const [k, v] of M) o.set(k, { ...v }); return o; };
+const stillPut = (M, S) => { M.clear(); for (const [k, v] of S) M.set(k, { ...v }); };
+// the public works a state paid for last year make its roads cheaper this year (29m); each working writes them into the
+// same record it read them from, so the record is copied, and the working that moved on cannot change where the next starts
+// three more that a working leaves for the next, found on Gresland (the test maps never showed them): the price of a person
+// carried as a good (29g socYear sets it at the end of the year, and the next year's trade reads it), each community's classes
+// by people (29zzg, read when hunger and plague are shared out between the peoples of a mixed community), and what each town
+// could keep of fresh food (29zzo: a trader weighs the spoilage by the seller's keeping of last year). The last made two
+// recalculations after every edit on Gresland differ by up to 5% before they held.
+const stillFisc = F => F && F.pub instanceof Map ? Object.assign({}, F, { pub: new Map(F.pub) }) : F;
+{
+  const ec = econCompute;
+  // held: the working goes through the rule above (the garrisons' wrapper, 29w, asks no rounds after a held working)
+  econCompute = function () {
+    const h0 = STILL.held;
+    if (tlQuiet || simLag || !HOOK.on('stillYear')) { STILL.step = true; STILL.sig = null; STILL.snap = null; STILL.held = false; try { return ec.apply(this, arguments); } finally { STILL.held = h0; } }
+    STILL.held = true;
+    try { return still.apply(this, arguments); } finally { STILL.held = h0; }
+  };
+  const still = function () {
+    const sig = stillSig();
+    if (sig !== STILL.sig || !STILL.snap) {        // something changed: move on, from here
+      // the first working of a map starts with nothing kept (no loads, no splits, no last prices): it is shown, and the working
+      // after it, asked for at once, moves on once more from what it left, so that what the map then shows, and every working
+      // that starts again from it, has them. Two workings with the page drawn between them, not one freeze of both (on Gresland
+      // 3.7 seconds in one piece when they ran back to back).
+      const fill = !STILL.warm && !LOADS.size; if (fill) STILL.warm = true;
+      if (sig !== STILL.last) STILL.rounds = 0;       // a change of the map, not a round of settling asked for below
+      STILL.last = sig; STILL.sig = sig; STILL.step = true; STILL.miss++; const prev = ECON;
+      STILL.snap = { E: ECON, loads: stillCopy(LOADS), fuel: stillCopy(FUELMEM), fuelPx, army: ARMY, buy: BUYBOOK, soc: SOC, fisc: stillFisc(FISC), prosy: PROSY, raid: RAID, health: HEALTH, hstate: HSTATE, dyn: DYN, dynmove: DYNMOVE, labor: ECAT.labor ? ECAT.labor.v : null, kcls: new Map(KCLS), fresh: FRESH.town };
+      ECON = stillFresh(ECON);
+      const r = ec.apply(this, arguments);
+      STILL.moved = fill ? 1 : stillMoved(prev, ECON);
+      if (STILL.moved > STILL_MOVE && STILL.rounds < STILL_ROUNDS) { STILL.rounds++; STILL.sig = null; scheduleEcon(120); }
+      return r;
+    }
+    // nothing changed: from the same start as the last working that moved on
+    const S = STILL.snap; STILL.step = false; STILL.hit++;
+    ECON = stillFresh(S.E); stillPut(LOADS, S.loads); stillPut(FUELMEM, S.fuel); fuelPx = S.fuelPx; ARMY = S.army; BUYBOOK = S.buy;
+    SOC = S.soc; FISC = stillFisc(S.fisc); PROSY = S.prosy; RAID = S.raid; HEALTH = S.health; HSTATE = S.hstate; DYN = S.dyn; DYNMOVE = S.dynmove;
+    if (S.labor != null && ECAT.labor) ECAT.labor.v = S.labor; KCLS.clear(); for (const [k, v] of S.kcls) KCLS.set(k, v); FRESH.town = S.fresh;
+    try { return ec.apply(this, arguments); } finally { STILL.step = true; }
+  };
+}
 return {
   destroy() { __dead = true; for (const f of __offs) f(); cancelAnimationFrame(rq); cancelAnimationFrame(fxRaf); cancelAnimationFrame(panRaf); if (window.__ed && window.__ed.ED === ED) { window.__ed = null; window.__terrain = null; } },   // v0.47.0: the handles the tests read no longer hold a closed map
 
@@ -17905,7 +18281,8 @@ return {
       for (const [g, v] of E.prod[k]) if (g.includes(':')) x.made += v; for (const cat of EMADEC) { const pr = E.P1 && E.P1[k] && E.P1[k][cat]; if (pr > 0 && ECAT[cat]) { x.mp += pr / ECAT[cat].v; x.mn++; } }
       const B = typeof buyOf === 'function' ? buyOf(k) : null; if (B) { x.have += B.have || 0; x.spent += B.spent || 0; } const r = DYN.city && DYN.city.get(c.id); if (r) x.gdp += r.gdp || 0;
       for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { x.food += Math.max(0, m[0] - m[3] + m[2]); x.fneed += m[1]; } } const F = fuelState(c, k); if (F) { x.fuel += F.ratio * p; x.fw += p; } });
-      for (const x of Object.values(o)) { x.madePrice = x.mn ? x.mp / x.mn : null; x.food = x.fneed ? x.food / x.fneed : null; x.fuel = x.fw ? x.fuel / x.fw : null; delete x.mp; delete x.mn; delete x.fneed; delete x.fw; } return o; }, logi: () => { const E = ECON; if (!E) return null; const L = E.links || [], C = E.cities; const lone = C.filter((c, k) => !L.some(l => !l.fail && (l.ia === k || l.ib === k))).map(c => c.name); const fail = L.filter(l => l.fail).length; const ntInf = []; C.forEach((c, i) => { let n = 0; C.forEach((d, j) => { if (i !== j && !isFinite(E.NT[i][j])) n++; }); if (n) ntInf.push([c.name, n]); }); let wet = 0, dry = 0, rail = 0, road = 0; for (const l of L) { wet += l.wet || 0; dry += l.dry || 0; rail += l.rail || 0; road += l.road || 0; } const vs = L.filter(l => !l.fail).map(l => ({ t: l.tier, v: +l.vol.toFixed(2), cap: isFinite(l.cap) ? +l.cap.toFixed(1) : null, u: l.load != null ? +l.load.toFixed(2) : null, g: l.cong != null ? +l.cong.toFixed(2) : null })).sort((a, b) => b.v - a.v); const pc = f => vs.length ? vs[Math.floor(f * (vs.length - 1))].v : 0; return { local: L.filter(l => l.tier === 'local' && !l.fail).length, volTop: vs.slice(0, 6), volP50: vs.length ? vs[Math.floor(vs.length / 2)].v : 0, volP10: pc(0.1), over: vs.filter(x => x.u > 1).length, towns: C.length, links: L.length, fail, lone, ntInf: ntInf.slice(0, 12), ntInfN: ntInf.length, rounds: E.rounds, prof: E.prof, ms: E.ms, steps: { wet, dry, rail, road }, km: ECOX.km, heapMax: HMAX2, N, EMAX, capHit: E.capHit }; }, detour: lim => { const E = ECON; if (!E) return null; const C = E.cities, out = []; C.forEach((a, i) => { const s = eSearch(a.h, null); C.forEach((b, j) => { if (j <= i) return; const t = b.h * 2, d = S2[t] === s ? G2[t] : Infinity; if (!(d < (lim || 30)) || !(d > 0)) return; const cost = Math.min(...E.links.filter(L => !L.fail).map(L => L.cost)); out.push([a.name, b.name, +d.toFixed(2), +E.NT[i][j].toFixed(2), +(E.NT[i][j] / d).toFixed(2)]); }); }); out.sort((x, y) => y[4] - x[4]); const r = out.map(x => x[4]).sort((x, y) => x - y), q = f => r.length ? r[Math.floor(f * (r.length - 1))] : null; return { pairs: out.length, med: q(0.5), p90: q(0.9), max: q(1), worst: out.slice(0, 6) }; }, netShape: () => ECON ? JSON.stringify({ L: ECON.links.map(L => [L.id, L.tier, L.a, L.b, +L.cost.toFixed(6), L.states ? L.states.length : -1, L.cF ? +(L.cF.w + L.cF.r + L.cF.l + L.cF.q).toFixed(6) : 0, L.cB ? +(L.cB.w + L.cB.r + L.cB.l + L.cB.q).toFixed(6) : 0]).sort(), C: ECON.cities.map(c => [c.id, c.rank, c.home >= 0 ? ECON.cities[c.home].id : null, c.hub, c.mesh]) }) : null, wetCosts: () => { const E = ECON; let w = 0, asym = 0; for (const L of E.links) { if (L.fail || !L.cF) continue; w += L.cF.w + L.cB.w; if (Math.abs(L.cF.w - L.cB.w) > 0.01) asym++; } return { w, asym }; }, railLine: () => { const E = ECON; const L = E.links.filter(L => !L.fail && L.rail > 0).sort((a, b) => b.rail - a.rail)[0]; if (!L) return null; const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(L); return { id: L.id, rail: L.rail, cost: linkDirCost(L, E.cities, 1), card: d.textContent }; }, passBy: () => { const E = ECON; const at = new Map(E.cities.map((c, k) => [c.h, k])); let n = 0, both = 0; const towns = new Set(); for (const L of E.links) { if (L.fail || !L.states) continue; for (const t of L.states.slice(1, -1)) { const k = at.get(t >> 1); if (k != null && k !== L.ia && k !== L.ib) { n++; towns.add(k); if (E.links.some(M => !M.fail && ((M.ia === k && (M.ib === L.ia || M.ib === L.ib)) || (M.ib === k && (M.ia === L.ia || M.ia === L.ib))))) both++; break; } } } return { lines: E.links.filter(L => !L.fail).length, linesThroughTowns: n, alreadyLinked: both, townsPassed: towns.size, towns: E.cities.length }; }, haulSum: () => { const E = ECON; if (!E) return null; let v = 0, ton = 0, d = 0, b = 0, n = 0, stops = 0; for (const L of E.links) { if (L.fail) continue; v += L.vol; ton += L.vol * L.cost; if (L.tier === 'stop') stops++; if (L.vol > 0) { n++; d += (L.dsc || 0) * L.vol; b += ((L.bkF || 0) * L.fwd + (L.bkB || 0) * L.back); } } return { vol: +v.toFixed(2), volCost: +ton.toFixed(1), dsc: v ? +(d / v).toFixed(3) : 0, bk: v ? +(b / v).toFixed(3) : 0, busy: n, stops, flows: E.flows.length }; }, pickLink: k => { const E = ECON; if (!E) return null; const L = k === 'stop' ? E.links.find(L => L.tier === 'stop' && !L.fail && L.vol > 0) || E.links.find(L => L.tier === 'stop' && !L.fail) : E.links.filter(L => !L.fail && L.dsc > 0.03 && ((L.bkF || 0) + (L.bkB || 0)) > 0.02).sort((a, b) => b.vol - a.vol)[0]; if (L) selectLink(L.id); return L ? L.id : null; }, lawRows: () => ECON ? ECON.cities.map(c => { const x = c.lx; return x ? { id: c.id, st: c.st, people: c.people, a: x.a, k: x.k, base: x.base, out: x.out, fld: x.fld, dig: x.dig, kw: x.kw, pr: x.pr, lq: x.lq, Q: x.Q, kd: x.kd, cost: x.cost, L: x.L, die: x.die.reduce((a, p) => a + p[1], 0), un: x.un.reduce((a, p) => a + p[1], 0), work: c.work, fs: x.fs, fs0: x.fs0, share: x.share, ki: c.ki, reg: c.reg } : { id: c.id }; }) : [], badCats: () => ECON ? [...new Set(ECON.prod.flatMap(P => [...P.keys()]).filter(id => !ECAT[catOf(id)]).map(id => id + '>' + catOf(id)))].slice(0, 20) : null, once: () => ({ ...ONCE }), onceOff: v => { ONCE.off = !!v; }, pickTown: id => { setMode('trade'); selectTrade(id); }, tierWords: () => ({ stat: Object.fromEntries(Object.entries(STAT).map(([k, v]) => [k, v.tiers.map(t => t[1])])), pros: PROS.map(x => x[0]), hlv: HLV.map(x => x[0]), dun: DUN.map(x => x[0]), fac: FACLV.slice(), klv: KLV.map(x => x[1]) }), netHits: () => NETC ? NETC.hits : null, hooks: () => [...HOOK.hit].sort(), hookOff: list => { HOOK.off = new Set(list || []); HOOK.hit.clear(); ecoChanged(true); ecoRender(); }, sig: () => { const E = ECON; if (!E) return null; const o = { hs: 0, dy: 0, fu: 0 }; E.cities.forEach((c, k) => { for (const [cat, v] of Object.entries(E.need[k])) o['n.' + cat] = (o['n.' + cat] || 0) + v; for (const [g, v] of E.prod[k]) { const cat = catOf(g); o['p.' + cat] = (o['p.' + cat] || 0) + v; } for (const [cat, m] of Object.entries(E.MK[k])) o['m.' + cat] = (o['m.' + cat] || 0) + m[0] + m[2] + m[3]; const H = HEALTH.get(c.id); if (H) o.hs += H.score; const x = DYN.city && DYN.city.get(c.id); if (x) o.dy += x.birth * 1e3 + x.lit; const F = fuelState(c, k); if (F) o.fu += F.ratio; }); return o; }, fuelOnes: () => ECON ? ECON.cities.every(c => Math.abs(fuelMul(c) - 1) < 1e-9) : null, normals: () => { const E = ECON; if (!E) return null; let P = 0, fS = 0, fB = 0, fu = 0, fn = 0, hs = 0, b = 0, d = 0, lit = 0, broke = 0, cold = 0, wP = 0; const st = {};
+      for (const x of Object.values(o)) { x.madePrice = x.mn ? x.mp / x.mn : null; x.food = x.fneed ? x.food / x.fneed : null; x.fuel = x.fw ? x.fuel / x.fw : null; delete x.mp; delete x.mn; delete x.fneed; delete x.fw; } return o; }, logi: () => { const E = ECON; if (!E) return null; const L = E.links || [], C = E.cities; const lone = C.filter((c, k) => !L.some(l => !l.fail && (l.ia === k || l.ib === k))).map(c => c.name); const fail = L.filter(l => l.fail).length; const ntInf = []; C.forEach((c, i) => { let n = 0; C.forEach((d, j) => { if (i !== j && !isFinite(E.NT[i][j])) n++; }); if (n) ntInf.push([c.name, n]); }); let wet = 0, dry = 0, rail = 0, road = 0; for (const l of L) { wet += l.wet || 0; dry += l.dry || 0; rail += l.rail || 0; road += l.road || 0; } const vs = L.filter(l => !l.fail).map(l => ({ t: l.tier, v: +l.vol.toFixed(2), cap: isFinite(l.cap) ? +l.cap.toFixed(1) : null, u: l.load != null ? +l.load.toFixed(2) : null, g: l.cong != null ? +l.cong.toFixed(2) : null })).sort((a, b) => b.v - a.v); const pc = f => vs.length ? vs[Math.floor(f * (vs.length - 1))].v : 0; return { local: L.filter(l => l.tier === 'local' && !l.fail).length, volTop: vs.slice(0, 6), volP50: vs.length ? vs[Math.floor(vs.length / 2)].v : 0, volP10: pc(0.1), over: vs.filter(x => x.u > 1).length, towns: C.length, links: L.length, fail, lone, ntInf: ntInf.slice(0, 12), ntInfN: ntInf.length, rounds: E.rounds, prof: E.prof, ms: E.ms, steps: { wet, dry, rail, road }, km: ECOX.km, heapMax: HMAX2, N, EMAX, capHit: E.capHit }; }, detour: lim => { const E = ECON; if (!E) return null; const C = E.cities, out = []; C.forEach((a, i) => { const s = eSearch(a.h, null); C.forEach((b, j) => { if (j <= i) return; const t = b.h * 2, d = S2[t] === s ? G2[t] : Infinity; if (!(d < (lim || 30)) || !(d > 0)) return; const cost = Math.min(...E.links.filter(L => !L.fail).map(L => L.cost)); out.push([a.name, b.name, +d.toFixed(2), +E.NT[i][j].toFixed(2), +(E.NT[i][j] / d).toFixed(2)]); }); }); out.sort((x, y) => y[4] - x[4]); const r = out.map(x => x[4]).sort((x, y) => x - y), q = f => r.length ? r[Math.floor(f * (r.length - 1))] : null; return { pairs: out.length, med: q(0.5), p90: q(0.9), max: q(1), worst: out.slice(0, 6) }; }, netShape: () => ECON ? JSON.stringify({ L: ECON.links.map(L => [L.id, L.tier, L.a, L.b, +L.cost.toFixed(6), L.states ? L.states.length : -1, L.cF ? +(L.cF.w + L.cF.r + L.cF.l + L.cF.q).toFixed(6) : 0, L.cB ? +(L.cB.w + L.cB.r + L.cB.l + L.cB.q).toFixed(6) : 0]).sort(), C: ECON.cities.map(c => [c.id, c.rank, c.home >= 0 ? ECON.cities[c.home].id : null, c.hub, c.mesh]) }) : null, wetCosts: () => { const E = ECON; let w = 0, asym = 0; for (const L of E.links) { if (L.fail || !L.cF) continue; w += L.cF.w + L.cB.w; if (Math.abs(L.cF.w - L.cB.w) > 0.01) asym++; } return { w, asym }; }, railLine: () => { const E = ECON; const L = E.links.filter(L => !L.fail && L.rail > 0).sort((a, b) => b.rail - a.rail)[0]; if (!L) return null; const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(L); return { id: L.id, rail: L.rail, cost: linkDirCost(L, E.cities, 1), card: d.textContent }; }, passBy: () => { const E = ECON; const at = new Map(E.cities.map((c, k) => [c.h, k])); let n = 0, both = 0; const towns = new Set(); for (const L of E.links) { if (L.fail || !L.states) continue; for (const t of L.states.slice(1, -1)) { const k = at.get(t >> 1); if (k != null && k !== L.ia && k !== L.ib) { n++; towns.add(k); if (E.links.some(M => !M.fail && ((M.ia === k && (M.ib === L.ia || M.ib === L.ib)) || (M.ib === k && (M.ia === L.ia || M.ia === L.ib))))) both++; break; } } } return { lines: E.links.filter(L => !L.fail).length, linesThroughTowns: n, alreadyLinked: both, townsPassed: towns.size, towns: E.cities.length }; }, haulSum: () => { const E = ECON; if (!E) return null; let v = 0, ton = 0, d = 0, b = 0, n = 0, stops = 0; for (const L of E.links) { if (L.fail) continue; v += L.vol; ton += L.vol * L.cost; if (L.tier === 'stop') stops++; if (L.vol > 0) { n++; d += (L.dsc || 0) * L.vol; b += ((L.bkF || 0) * L.fwd + (L.bkB || 0) * L.back); } } return { vol: +v.toFixed(2), volCost: +ton.toFixed(1), dsc: v ? +(d / v).toFixed(3) : 0, bk: v ? +(b / v).toFixed(3) : 0, busy: n, stops, flows: E.flows.length }; }, pickLink: k => { const E = ECON; if (!E) return null; const L = k === 'stop' ? E.links.find(L => L.tier === 'stop' && !L.fail && L.vol > 0) || E.links.find(L => L.tier === 'stop' && !L.fail) : E.links.filter(L => !L.fail && L.dsc > 0.03 && ((L.bkF || 0) + (L.bkB || 0)) > 0.02).sort((a, b) => b.vol - a.vol)[0]; if (L) selectLink(L.id); return L ? L.id : null; }, lawRows: () => ECON ? ECON.cities.map(c => { const x = c.lx; return x ? { id: c.id, st: c.st, people: c.people, a: x.a, k: x.k, base: x.base, out: x.out, fld: x.fld, dig: x.dig, kw: x.kw, pr: x.pr, lq: x.lq, Q: x.Q, kd: x.kd, cost: x.cost, L: x.L, die: x.die.reduce((a, p) => a + p[1], 0), un: x.un.reduce((a, p) => a + p[1], 0), work: c.work, fs: x.fs, fs0: x.fs0, share: x.share, ki: c.ki, reg: c.reg } : { id: c.id }; }) : [], badCats: () => ECON ? [...new Set(ECON.prod.flatMap(P => [...P.keys()]).filter(id => !ECAT[catOf(id)]).map(id => id + '>' + catOf(id)))].slice(0, 20) : null, once: () => ({ ...ONCE }), loads: () => [...LOADS].map(([id, o]) => ({ id, ...o })), busy: () => ({ dirty: econDirty, paused: econPaused, text: ECOBUSY.text(), shown: ECOBUSY.shown(), stale: document.body.classList.contains('ecostale') }), pause: v => ECOBUSY.pause(v), fuelMem: () => [...FUELMEM].map(([id, o]) => ({ id, ...o })), settleOn: v => { SETTLE.on = !!v; }, lore: () => ({ shown: !loreEl.hidden, key: LORE.cur ? LORE.cur.key : null, text: loreEl.textContent }), loreAt: (x, y) => { const n = loreAt(x, y); return n ? { k: n.k, id: n.id, name: n.name, key: n.key } : null; }, loreNames: () => loreNames().map(n => ({ k: n.k, id: n.id, name: n.name })), noteSet: (k, h) => noteSet(k, h), noteOf: k => noteOf(k), zoneAt: h => zoneOf(h), zoneName: (z, name) => { ED.zinfo.set(z, { ...(ED.zinfo.get(z) || {}), name }); }, still: () => ({ hit: STILL.hit, miss: STILL.miss, rounds: STILL.rounds, moved: STILL.moved }), stillParts: () => { const o = {}; for (const k of Object.keys(DOCS)) o[k] = JSON.stringify(serial(k)); for (const k of ['eco', 'clim']) if (SIDE[k]) o[k] = SIDE[k].ser(); return o; }, fillOf: h => fillRegion(h), layerOf: k => k === 'ground' ? groundNow().join('') : k === 'states' ? ECO.cells.join('') : k === 'cul' ? ECO.culc.join('|') : k === 'rel' ? ECO.relc.join('|') : k === 'kin' ? ECO.kinc.join('|') : k === 'feat' ? ECO.feat.join('') : k === 'zone' ? ECO.szc.join('|') : k === 'clp' ? JSON.stringify(CLO.p) : k === 'kinw' ? JSON.stringify(ECO.kinw) : k === 'wild' ? JSON.stringify(Object.fromEntries(Object.entries(ECO.wadd).map(([a, S]) => [a, [...S].sort((x, y) => x - y)]))) : null,
+    tool: o => { if (o.mode) setMode(o.mode); if (o.ip) setIptool(o.ip); if ('ecoPaint' in o) ecoPaint = o.ecoPaint; if ('bel' in o) { BEL.pick = o.bel; BEL.erase = false; } if ('kin' in o) { KIN.pick = o.kin; KIN.erase = false; KIN.pm = ''; } if ('kinw' in o) KINW.pick = o.kinw; if ('feat' in o) featPick = o.feat; if ('sz' in o) { szPick = o.sz; szErase = false; } if ('wild' in o) { wPick = o.wild; wTool = 'add'; } if ('cl' in o) clTool = o.cl; if (o.layer) clLayer = o.layer; if (o.b) setBrush(o.b); requestDraw(); return true; }, onceOff: v => { ONCE.off = !!v; }, pickTown: id => { setMode('trade'); selectTrade(id); }, tierWords: () => ({ stat: Object.fromEntries(Object.entries(STAT).map(([k, v]) => [k, v.tiers.map(t => t[1])])), pros: PROS.map(x => x[0]), hlv: HLV.map(x => x[0]), dun: DUN.map(x => x[0]), fac: FACLV.slice(), klv: KLV.map(x => x[1]) }), netHits: () => NETC ? NETC.hits : null, hooks: () => [...HOOK.hit].sort(), hookOff: list => { HOOK.off = new Set(list || []); HOOK.hit.clear(); ecoChanged(true); ecoRender(); }, sig: () => { const E = ECON; if (!E) return null; const o = { hs: 0, dy: 0, fu: 0 }; E.cities.forEach((c, k) => { for (const [cat, v] of Object.entries(E.need[k])) o['n.' + cat] = (o['n.' + cat] || 0) + v; for (const [g, v] of E.prod[k]) { const cat = catOf(g); o['p.' + cat] = (o['p.' + cat] || 0) + v; } for (const [cat, m] of Object.entries(E.MK[k])) o['m.' + cat] = (o['m.' + cat] || 0) + m[0] + m[2] + m[3]; const H = HEALTH.get(c.id); if (H) o.hs += H.score; const x = DYN.city && DYN.city.get(c.id); if (x) o.dy += x.birth * 1e3 + x.lit; const F = fuelState(c, k); if (F) o.fu += F.ratio; }); return o; }, fuelOnes: () => ECON ? ECON.cities.every(c => Math.abs(fuelMul(c) - 1) < 1e-9) : null, normals: () => { const E = ECON; if (!E) return null; let P = 0, fS = 0, fB = 0, fu = 0, fn = 0, hs = 0, b = 0, d = 0, lit = 0, broke = 0, cold = 0, wP = 0; const st = {};
       E.cities.forEach((c, k) => { const p = c.pop * ECO.unit; P += p; for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { fS += Math.max(0, m[0] - m[3] + m[2]); fB += m[1]; } }
         const F = fuelState(c, k); if (F && F.cw > 0.1) { fu += F.ratio * p; fn += p; if (F.short > 0.1) cold++; } const H = HEALTH.get(c.id); if (H) hs += H.score * p; const x = DYN.city && DYN.city.get(c.id); if (x) { b += x.birth * p; d += x.death * p; lit += x.lit * p; wP += p; }
         if (c.broke && Object.keys(c.broke).length) broke++; const s = c.st || '-'; st[s] = (st[s] || 0) + p; });
