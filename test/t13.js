@@ -1,7 +1,11 @@
 // the old Gresland page's database, played by a stand-in: the import at first visit, the late answer, and the import by hand
 const { chromium } = require('./_fit');
 const fs = require('fs');
-const edits = JSON.parse(fs.readFileSync(__dirname + '/../legacy/gresland-edits.json', 'utf8'));
+// v0.48.0: the old page's edits of Gresland live beside the map in src/maps (kept out of the repository, like the map; the folder
+// legacy/ of the first versions is gone). Without them the test has nothing to play the old database with, and says so.
+const src = [__dirname + '/../legacy/gresland-edits.json', __dirname + '/../src/maps/gresland-edits.json'].find(f => fs.existsSync(f));
+if (!src) { console.log('SKIP: no gresland-edits.json in legacy/ or src/maps/ (Gresland is kept out of the repository)'); process.exit(0); }
+const edits = JSON.parse(fs.readFileSync(src, 'utf8'));
 (async () => {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const run = async (label, delay) => {

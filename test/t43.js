@@ -40,6 +40,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   ok(await p.evaluate(() => !!document.querySelector('#layers input[data-k="pax"]') && !!document.querySelector('#layers input[data-k="rail"]')), 'the map has layers for travellers and railways');
   // a railway, laid by hand between two cities a long caravan ride apart
   const pick = T1.links.filter(L => L.dry >= 8 && L.dry <= 30 && !L.rail).sort((a, b) => b.pax - a.pax)[0];
+  // v0.48.0: since v0.33.0 a railway runs only in a state whose age has railways (from the industrial age on); the three states
+  // of this test are put in it before the journey is measured
+  await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.states.forEach(s => { s.era = 'ind'; }); x.ecoSet(e); }); await settle();
+  const T1b = await p.evaluate(() => MME.shell.cur.rt.test.trv());   // the travellers of the same age, before the railway
   const nt0 = await p.evaluate(([a, b]) => MME.shell.cur.rt.test.nt(a, b), [pick.a, pick.b]);
   await p.click('#modes button[data-mode="route"]'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => !!document.querySelector('#rtCls button[data-k="rail"]')), 'the road tool offers a railway');
@@ -54,7 +58,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const T2 = await p.evaluate(() => MME.shell.cur.rt.test.trv());
   ok(T2.links.some(L => L.rail > 0 && L.pax > 0) && T2.onRail > 0, `travellers ride the railway (${Math.round(T2.onRail)} mostly by rail)`);
   const pr = (T, a, b) => T.links.filter(L => (L.a === a && L.b === b) || (L.a === b && L.b === a)).reduce((x, L) => x + L.pax, 0);
-  ok(pr(T2, pick.a, pick.b) > pr(T1, pick.a, pick.b), `more people travel the line the railway runs along (${Math.round(pr(T1, pick.a, pick.b))} → ${Math.round(pr(T2, pick.a, pick.b))})`);
+  ok(pr(T2, pick.a, pick.b) > pr(T1b, pick.a, pick.b), `more people travel the line the railway runs along (${Math.round(pr(T1b, pick.a, pick.b))} → ${Math.round(pr(T2, pick.a, pick.b))})`);
   ok(/ทางรถไฟ/.test(await p.evaluate(() => document.getElementById('rfInfo').textContent)), 'the chosen railway is named in the route form');
   // the button that joins loose cities lays roads, never rails
   const nr = await p.evaluate(() => MME.shell.cur.rt.test.rail().rails.length);

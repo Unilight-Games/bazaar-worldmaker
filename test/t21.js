@@ -48,10 +48,14 @@ for (const [C, R] of sizes) for (const [name, f] of Object.entries(shapes)) {
       if (!['stream', 'river', 'major', 'seasonal'].includes(rv.kind) && typeof rv.kind !== 'string') { fail('rivers: a kind that is not a word'); break; }
       if (!Array.isArray(rv.pts) || rv.pts.length < 2) { fail('rivers: a river of fewer than two points'); break; }
       let on = 0, off = false, long = false;
-      for (let q = 0; q < rv.pts.length; q++) { const [x, y] = rv.pts[q]; if (!isFinite(x) || !isFinite(y)) { off = true; break; } if (x < -G.R * 2 || y < -G.R * 2 || x > G.w + G.R * 2 || y > G.h + G.R * 2) off = true; if (q && Math.hypot(x - rv.pts[q - 1][0], y - rv.pts[q - 1][1]) > G.R * 4.2) long = true; if (C <= 240) { const h = near(x, y); if (h >= 0 && !WATER(cells2[h])) on++; } }
+      for (let q = 0; q < rv.pts.length; q++) { const [x, y] = rv.pts[q]; if (!isFinite(x) || !isFinite(y)) { off = true; break; } if (x < -G.R * 2 || y < -G.R * 2 || x > G.w + G.R * 2 || y > G.h + G.R * 2) off = true; if (q && Math.hypot(x - rv.pts[q - 1][0], y - rv.pts[q - 1][1]) > G.R * 4.2) long = true; if (C <= 240 && (rv.pts.length < 3 || (q > 0 && q < rv.pts.length - 1))) { const h = near(x, y); if (h >= 0 && !WATER(cells2[h])) on++; } }
       if (off) { fail('rivers: a point off the map or not a number'); break; }
       if (long) { fail('rivers: a jump of more than two hexes between points'); break; }
-      if (C <= 240 && on < 0.5 * rv.pts.length) { fail('rivers: a river mostly over water (' + on + ' of ' + rv.pts.length + ')'); break; }
+      // v0.48.0: judged by the points between its source and its mouth. A stream out of a lake starts at the lake's shore and a
+      // river ends at its mouth, both a little way into the water by design (gen.js); a one-hex stream from a lake to the sea has
+      // three points and only the middle one stands on land
+      const inner = rv.pts.length < 3 ? rv.pts.length : rv.pts.length - 2;
+      if (C <= 240 && on < 0.5 * inner) { fail('rivers: a river mostly over water (' + on + ' of ' + inner + ' points between source and mouth)'); break; }
     }
   }
 }
