@@ -44,7 +44,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(cut.every(id => pop1[id] >= 0.05 * (pop0[id] || by0[id].base) - 10), 'the counts are written as the owner\'s own, and none below a twentieth of what the town had', `${cut.length} towns cut`);
   ok(ticked.every(id => !(pop1[id] > (pop0[id] || by0[id].base) + 10)), 'nothing grows unless asked');
   ok(others.every(id => (pop1[id] || 0) === (pop0[id] || 0) && by1[id] && Math.abs(by1[id].base - by0[id].base) < 1), 'towns not ticked keep their counts', `${others.length} towns`);
-  ok(/ปรับแล้ว/.test(res) && /ประชากรทั้งแผนที่/.test(res) && /(พอแล้ว|ขายออก|หนึ่งในยี่สิบ|ความเป็นอยู่ยังต่ำ|ครึ่งหนึ่ง|ที่ดินไม่พอ)/.test(res), 'the result names what each town came to and why', res.slice(0, 160));
+  ok(/ปรับแล้ว/.test(res) && /ประชากรทั้งแผนที่/.test(res) && /(พอแล้ว|ขายอาหารออก|ผิดชนิด|หนึ่งในยี่สิบ|ความเป็นอยู่ยังต่ำ|ครึ่งหนึ่ง|ที่ดินไม่พอ)/.test(res), 'the result names what each town came to and why', res.slice(0, 160));
   const why = await T(() => [...document.querySelectorAll('.ctfit .fittab tbody tr')].map(tr => tr.lastElementChild.textContent));
   ok(why.length > 0 && why.every(w => w.trim().length > 0), 'every row of the result has its reason', why.slice(0, 4).join(' | '));
   // the result's own button, and the economy's undo
@@ -76,7 +76,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   ok(/อาหารตอนนี้/.test(note) && /ราว/.test(note), 'and shows its guess first', note.slice(0, 100));
   await p.click('#cfFitNote [data-fitgo]'); await p.waitForFunction(() => /→/.test(document.getElementById('cfFitNote').textContent) && !/กำลังคิด/.test(document.getElementById('cfFitNote').textContent), null, { timeout: 60000 }); await settle();
   const after = await T(id => ({ pop: (MME.shell.cur.rt.test.eco().pop || {})[id], field: document.getElementById('cfPop').value, note: document.getElementById('cfFitNote').textContent }), one.id);
-  ok((after.pop > 0 && after.pop < one.base && +after.field === after.pop) || (!after.pop && after.field === '' && /ครึ่งหนึ่ง|ขายออก/.test(after.note)), 'then writes the town\'s count into its field, or says why it left it', `${Math.round(one.base)} -> ${after.pop}: ${after.note.slice(0, 90)}`);
+  ok((after.pop > 0 && after.pop < one.base && +after.field === after.pop) || (!after.pop && after.field === '' && /ครึ่งหนึ่ง|ผิดชนิด|ขายอาหารออก/.test(after.note)), 'then writes the town\'s count into its field, or says why it left it', `${Math.round(one.base)} -> ${after.pop}: ${after.note.slice(0, 90)}`);
   ok(errs.length === 0, 'no errors on the page', errs.slice(0, 3).join(' | '));
   console.log(fails ? `FAILED ${fails}` : 'ALL OK'); await browser.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('TEST FAILED', e); process.exit(1); });

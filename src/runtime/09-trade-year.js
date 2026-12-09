@@ -127,6 +127,7 @@ function econCompute() {
   let rounds = 0, phase = -1; const capHit = [];   // v0.33.0: the classes whose market ran out of rounds before it cleared
   // v0.32.0 (the owner, 30 Nov 2026): a town buys only as far as it can pay (29zzh): MONEY is what each still has to spend, in
   // base value; the needful goods are bought first and the fine ones last
+  if (typeof foodSwap === 'function') foodSwap(cities, prod, need);   // v0.51.0: a food a town has over stands in for the one it lacks (29zzv)
   const MONEY = typeof buyMoney === 'function' ? buyMoney(cities, prod, need, plan) : null;
   function allocate(cats, goodsOf) {
     if (MONEY && typeof buyOrder === 'function') cats = buyOrder(cats);

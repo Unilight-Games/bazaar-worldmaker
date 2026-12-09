@@ -36,6 +36,8 @@ function tradeCityHTML(k) {
   h += `<h3>ส่งออก</h3>` + (out.length ? partnerRows(out, 'to') : '<div class="tr w">ไม่มี</div>');
   h += `<h3>นำเข้า</h3>` + (inn.length ? partnerRows(inn, 'from') : '<div class="tr w">ไม่มี</div>');
   if (short.length) h += `<h3>ยังขาด</h3><div class="tl">${short.map(([cat, v]) => `${chipT(cat)}<span>${esc(ECAT[cat].name)}</span><span class="n">${fmtL(v)}</span>`).join('')}</div>`;
+  { const sw = typeof swapLine === 'function' ? swapLine(k) : ''; if (sw) h += `<div class="tr w">${esc(sw)}</div>`; }   // v0.51.0: one food eaten in place of another (29zzv)
+
   if (spare.length) h += `<h3>ขายไม่หมด</h3>` + goodRows(spare);
   return h;
 }
