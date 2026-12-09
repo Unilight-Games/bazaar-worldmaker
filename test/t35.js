@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
   const ok = (name, v, extra) => { if (!v) bad++; console.log((v ? 'ok   ' : 'FAIL ') + name + (extra != null ? ' | ' + extra : '')); };
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push('PAGEERR ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/fonts\.g|Failed to load resource/.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 200)); });
   await p.goto('http://localhost:8765/index.html'); await p.waitForSelector('.mapcard[data-id="gresland"]', { timeout: 60000 });
-  ok('the version badge shows on the library', await p.evaluate(() => !document.getElementById('vtag').hidden && /v0\.1[4-9]/.test(document.getElementById('vtag').textContent)));
+  ok('the version badge shows on the library', await p.evaluate(() => !document.getElementById('vtag').hidden && (m => !!m && +m[1] >= 14)(/v0\.(\d+)/.exec(document.getElementById('vtag').textContent))));
   await p.click('.mapcard[data-id="gresland"] [data-act="open"]');
   await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().editable && MME.shell.cur.rt.state().econ, null, { timeout: 90000 });
   const settle = async () => { for (let n = 0, last = -1; n < 40; n++) { await p.waitForTimeout(2000); const v = await p.evaluate(() => { const e = MME.shell.cur.rt.test.econ(); return e ? e.ver : -1; }); if (v === last && v >= 0) return; last = v; } };
@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   const G = () => p.evaluate(() => MME.shell.cur.rt.test.gdp());
   const SC = () => p.evaluate(() => MME.shell.cur.rt.test.soc());
   await settle();
-  ok('on the map the badge steps aside and the side panel carries the version at its foot', await p.evaluate(() => document.getElementById('vtag').hidden && /Bazaar Worldmaker v0\.1[4-9]/.test(document.getElementById('vfoot').textContent)));
+  ok('on the map the badge steps aside and the side panel carries the version at its foot', await p.evaluate(() => document.getElementById('vtag').hidden && (m => !!m && +m[1] >= 14)(/Bazaar Worldmaker v0\.(\d+)/.exec(document.getElementById('vfoot').textContent))));
   // ---- 1 classes ----
   const g0 = await G();
   ok('every city\'s money falls into four classes that add up to it, and its people likewise with its slaves', g0.every(r => { const c = r.cls, inc = Math.max(0, r.inc), n = c.hi.n + c.mid.n + c.low.n + c.poor.n + c.slave.n, m = c.hi.inc + c.mid.inc + c.low.inc + c.poor.inc; return Math.abs(n - r.people) < 1 && Math.abs(m - inc) <= 1e-6 * inc + 1e-6 && Object.values(c).every(q => q.n >= 0 && q.inc >= 0 && q.well >= 0 && q.well <= 100); }));
@@ -48,10 +48,13 @@ const { chromium } = require('playwright');
   await mk({ A: { sys: 'soc' } }); const nA2 = await p.evaluate(ids => ids.map(id => MME.shell.cur.rt.test.needOf(id, 'luxury')), g1.filter(r => r.st === 'A').slice(0, 30).map(r => r.id));
   ok('where the money sits high, the fine things are wanted more', avg(lux) > avg(luxC) && nA.reduce((a, b) => a + b, 0) > 1.3 * nA2.reduce((a, b) => a + b, 0), `rich share feudal ${avg(lux).toFixed(2)}, socialist ${avg(luxC).toFixed(2)}; luxury wanted ${nA.reduce((a, b) => a + b, 0).toFixed(1)} against ${nA2.reduce((a, b) => a + b, 0).toFixed(1)}`);
   await mk({});
-  const dom = await p.evaluate(() => { const x = MME.shell.cur.rt.test, g = x.gdp(); const out = []; for (const cat of ['mana', 'ore', 'stone', 'salt', 'luxury', 'rare', 'herbs']) out.push([cat, g.filter(r => r.st === 'C').reduce((a, r) => a + (x.needOf(r.id, cat) || 0), 0)]); return out; });
+  // v0.50.0: since v0.29.0 the people of a town move with the economy (births, deaths, movers), so the head count of state C
+  // differs by a few hundred with and without states; staples are read per person, luxury beside them for contrast
+  const perP = ids => p.evaluate(ids => { const x = MME.shell.cur.rt.test, g = x.gdp().filter(r => ids.includes(r.id)), P = g.reduce((a, r) => a + r.people, 0); return ['mana', 'ore', 'stone', 'salt', 'luxury', 'rare', 'herbs'].map(cat => [cat, g.reduce((a, r) => a + (x.needOf(r.id, cat) || 0), 0) / P]); }, ids);
+  const dom = await perP(g1.filter(r => r.st === 'C').map(r => r.id));
   await eco('e => { e.states = []; e.cells = e.cells.replace(/[A-Z]/g, "."); }');
-  const dom0 = await p.evaluate(ids => { const x = MME.shell.cur.rt.test; return ['mana', 'ore', 'stone', 'salt', 'luxury', 'rare', 'herbs'].map(cat => [cat, ids.reduce((a, id) => a + (x.needOf(id, cat) || 0), 0)]); }, g1.filter(r => r.st === 'C').map(r => r.id));
-  ok('staples are wanted the same whoever holds the money', [2, 3].every(i => Math.abs(dom[i][1] - dom0[i][1]) < 1e-6 * Math.max(1, dom0[i][1])));
+  const dom0 = await perP(g1.filter(r => r.st === 'C').map(r => r.id));
+  ok('staples are wanted the same whoever holds the money', [2, 3].every(i => Math.abs(dom[i][1] / dom0[i][1] - 1) < 0.015), [2, 3, 4].map(i => `${dom[i][0]} x${(dom[i][1] / dom0[i][1]).toFixed(4)}`).join(' '));
   await mk({});
   const wb = await G();
   ok('well-being falls with the staples a city lacks, a little at a time', wb.every(r => Math.abs(r.why.filter(w => w[0] === 'ของพื้นฐานที่ยังขาด').reduce((a, w) => a + w[1], 0) + (Math.abs(70 * (1 - r.metB)) >= 0.5 ? 70 * (1 - r.metB) : 0)) < 1e-6) && wb.some(r => r.metB < 0.95 && r.metB > 0.3), `${wb.filter(r => r.metB < 0.999).length} cities short of staples`);
@@ -60,13 +63,16 @@ const { chromium } = require('playwright');
   await mk({ tune: { homePref: 0 } }); const cb0 = await p.evaluate(() => MME.shell.cur.rt.test.crossBasic());
   ok('the not-so-rich buy their staples at home unless the foreign is clearly cheaper', cb2.cross < cb1.cross && cb1.cross <= cb0.cross + 1e-9, `staples across borders: ${cb0.cross.toFixed(1)} with no preference, ${cb1.cross.toFixed(1)} as set, ${cb2.cross.toFixed(1)} with a strong one`);
   // ---- 6 surplus and balance ----
-  await mk({});
+  // v0.50.0: since v0.21.0 a state with no money of its own pays in the central coin, which no balance moves, and a state within
+  // 3% of balance counts as balanced (balBand); here each state issues paper money (fiat follows the balance fully) and the band is narrow
+  const own = { A: { cur: 'เหรียญเอ', coin: { use: 'own', form: 'fiat' } }, B: { cur: 'เหรียญบี', coin: { use: 'own', form: 'fiat' } }, C: { cur: 'เหรียญซี', coin: { use: 'own', form: 'fiat' } }, tune: { balBand: 0.001 } };
+  await mk(own);
   const s6 = await SC(), b6 = Object.fromEntries(s6.books.map(b => [b.id, b])), g6 = await G();
   const sur = s6.books.filter(b => b.net > 0 && !b.stable), def = s6.books.filter(b => b.net < 0 && !b.stable);
   ok('a state in surplus has a harder coin, one in deficit a softer', s6.fx.length >= 2 && sur.every(b => b.fx > 0) && def.every(b => b.fx < 0), s6.books.map(b => `${b.id} ${b.net >= 0 ? '+' : ''}${(100 * b.net / b.gdp).toFixed(1)}% of GDP, coin ${(100 * b.fx).toFixed(1)}%`).join('; '));
   const surState = sur[0]; const gs = g6.filter(r => r.st === (surState && surState.id));
   ok('the surplus goes to the classes that trade', !!surState && Math.abs(gs.reduce((a, r) => a + r.sur, 0) - surState.net) < 1e-3 * surState.net && gs.some(r => r.sur > 0));
-  const flatFx = await (async () => { await mk({ tune: { fxBal: 0 } }); return (await SC()).fx.length; })();
+  const flatFx = await (async () => { await mk({ ...own, tune: { balBand: 0.001, fxBal: 0 } }); return (await SC()).fx.length; })();
   ok('with the coin held still, no state\'s coin moves', flatFx === 0);
   await mk({ tune: { balBand: 0.5 } });
   const gb = await G();
@@ -93,8 +99,8 @@ const { chromium } = require('playwright');
   ok('a state\'s card in the trade view carries its classes and the analysis', /ชนชั้นและความมั่งคั่ง/.test(await p.textContent('#tradebody')) && /ดัชนีความเหลื่อมล้ำ/.test(await p.textContent('#tradebody')));
   // ---- one card a state ----
   await p.click('#modes button[data-mode="econ"]'); await p.click('#ecoTab button[data-t="states"]'); await p.waitForSelector('#ecobody details.scard');
-  const scard = await p.evaluate(() => { const d = document.querySelector('#ecobody details.scard[data-fold="stA"]'); return { chips: d.querySelectorAll('summary .chip0').length, secs: [...d.querySelectorAll('.ssec h5')].map(h => h.textContent), f: ['sname', 'scolor', 'scur', 'srate', 'ssys', 'sslave', 'sspread', 'sreg', 'srel', 'spol'].every(f => d.querySelector(`[data-f="${f}"]`)), year: !!d.querySelector('details.sinner') }; });
-  ok('everything about a state sits in one card, in sections, with its numbers at the head', scard.chips >= 4 && scard.secs.join('|') === 'ชื่อ สี และเงิน|ระบอบและกฎหมาย|ผู้คนและการทำงาน|ความสัมพันธ์กับรัฐอื่น|เมื่อขาดดุลการค้า' && scard.f && scard.year, scard.secs.join(' / '));
+  const scard = await p.evaluate(() => { const d = document.querySelector('#ecobody details.scard[data-fold="stA"]'); return { chips: d.querySelectorAll('summary .chip0').length, secs: [...d.querySelectorAll('.ssec h5')].map(h => h.textContent), f: ['sname', 'scolor', 'ssys', 'sslave', 'sspread', 'law:hours', 'srel', 'spol'].every(f => d.querySelector(`[data-f="${f}"]`)) && !!d.querySelector('[data-cn="use"]')   /* v0.21.0: the money's name and rate show once the state issues its own */, year: !!d.querySelector('details.sinner') }; });
+  ok('everything about a state sits in one card, in sections, with its numbers at the head', scard.chips >= 4 && (L => ['ชื่อ สี และเงิน', 'ระบอบและกฎหมาย', 'ผู้คนและการทำงาน', 'ความสัมพันธ์กับรัฐอื่น', 'เมื่อขาดดุลการค้า'].every((h, i, a) => L.indexOf(h) >= 0 && (i === 0 || L.indexOf(h) > L.indexOf(a[i - 1]))))(scard.secs)   /* v0.50.0: the five in order, with the sections added since */ && scard.f && scard.year, scard.secs.join(' / '));
   await p.click('#ecobody [data-s="A"] [data-a="spaint"]'); await p.waitForTimeout(300);
   const painting = await p.evaluate(() => document.querySelector('#ecobody [data-s="A"] [data-a="spaint"]').classList.contains('on'));
   await p.click('#ecobody [data-s="A"] [data-a="spaint"]'); await p.waitForTimeout(300);

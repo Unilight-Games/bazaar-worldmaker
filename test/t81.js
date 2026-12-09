@@ -12,7 +12,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await p.click('#modes button[data-mode="info"]'); await p.waitForTimeout(300); await p.click('#ifTool button[data-t="animal"]'); await p.waitForTimeout(400);
   await T(() => document.querySelector('[data-wa="earth"]').click()); await p.waitForTimeout(800);
   await T(() => document.querySelector('#wPal .sw[data-ws="deer"]').click()); await p.waitForTimeout(300);
-  ok(await T(() => document.querySelectorAll('#wBn button').length === 4), 'the animals card shows four brush sizes');
+  ok(await T(() => document.querySelectorAll('#wBn button').length === 5 && !!document.querySelector('#wBn button.bkt')), 'the animals card shows four brush sizes and the bucket');   // v0.48.0 added the bucket to every brush
   await T(() => document.querySelector('#wBn button[data-bn="4"]').click()); await p.waitForTimeout(200);
   ok((await mm()).bsize === 4 && await T(() => document.querySelector('#wBn button[data-bn="4"]').getAttribute('aria-pressed') === 'true'), 'picking 37 hexes takes, and the button says so');
   await p.mouse.move(box.x + box.w * 0.5, box.y + box.h * 0.5); await p.waitForTimeout(200);
@@ -25,7 +25,7 @@ let fails = 0; const ok = (c, m, x) => { console.log((c ? 'ok   ' : 'FAIL ') + m
   await T(() => document.querySelector('#wTool button[data-wt="pin"]').click()); await p.waitForTimeout(200);
   ok(await T(() => !document.getElementById('wBn')), 'the pin tool needs no size');
   await p.click('#ifTool button[data-t="zone"]'); await p.waitForTimeout(300);
-  ok(await T(() => document.querySelectorAll('#szBn button').length === 4), 'the special zones card shows the sizes too');
+  ok(await T(() => document.querySelectorAll('#szBn button').length === 5 && !!document.querySelector('#szBn button.bkt')), 'the special zones card shows the sizes too');
   // ---- 2. government painted as a state's land is ----
   await T(() => { const t = MME.shell.cur.rt.test, d = t.eco(), g = t.grid(); let cells = ''; for (let i = 0; i < g.N; i++) { const c = i % g.COLS, r = (i / g.COLS) | 0; cells += r > g.ROWS * 0.1 && r < g.ROWS * 0.9 && c > g.COLS * 0.05 && c < g.COLS * 0.95 ? (c < g.COLS / 2 ? 'A' : 'B') : '.'; } d.cells = cells;
     d.states = [{ id: 'A', name: 'ตะวันตก', color: '#aa3333', sys: 'merc', gov: 'absmon', rel: {} }, { id: 'B', name: 'ตะวันออก', color: '#3355aa', sys: 'merc', gov: 'elective', rel: {} }]; d.adm = []; d.admc = {}; t.ecoSet(d); });
