@@ -14,7 +14,7 @@
 //   - what is asked for in pieces (the music) is left to the browser.
 //
 // The maps are not here: they live in the browser's own store (IndexedDB), as before. Nothing of another site is touched.
-const VER = '0.50.0', CACHE = 'bw-' + VER, HERE = new URL('./', self.location).href;
+const VER = '0.51.0', CACHE = 'bw-' + VER, HERE = new URL('./', self.location).href;
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('bw-') && k !== CACHE) await caches.delete(k); await self.clients.claim(); })());

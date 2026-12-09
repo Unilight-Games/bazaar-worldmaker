@@ -1969,6 +1969,7 @@ function econCompute() {
   let rounds = 0, phase = -1; const capHit = [];   // v0.33.0: the classes whose market ran out of rounds before it cleared
   // v0.32.0 (the owner, 30 Nov 2026): a town buys only as far as it can pay (29zzh): MONEY is what each still has to spend, in
   // base value; the needful goods are bought first and the fine ones last
+  if (typeof foodSwap === 'function') foodSwap(cities, prod, need);   // v0.51.0: a food a town has over stands in for the one it lacks (29zzv)
   const MONEY = typeof buyMoney === 'function' ? buyMoney(cities, prod, need, plan) : null;
   function allocate(cats, goodsOf) {
     if (MONEY && typeof buyOrder === 'function') cats = buyOrder(cats);
@@ -2329,6 +2330,8 @@ function tradeCityHTML(k) {
   h += `<h3>Exports</h3>` + (out.length ? partnerRows(out, 'to') : "<div class=\"tr w\">None</div>");
   h += `<h3>Imports</h3>` + (inn.length ? partnerRows(inn, 'from') : "<div class=\"tr w\">None</div>");
   if (short.length) h += `<h3>Still short of</h3><div class="tl">${short.map(([cat, v]) => `${chipT(cat)}<span>${esc(ECAT[cat].name)}</span><span class="n">${fmtL(v)}</span>`).join('')}</div>`;
+  { const sw = typeof swapLine === 'function' ? swapLine(k) : ''; if (sw) h += `<div class="tr w">${esc(sw)}</div>`; }   // v0.51.0: one food eaten in place of another (29zzv)
+
   if (spare.length) h += `<h3>Unsold</h3>` + goodRows(spare);
   return h;
 }
@@ -11131,7 +11134,10 @@ let rdown = null;
 cv.addEventListener('pointerdown', e => { if (e.button === 2) rdown = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('contextmenu', e => {
   const moved = rdown && Math.hypot(e.clientX - rdown.x, e.clientY - rdown.y) > 5; rdown = null; if (moved) return;
-  const painting = mode === 'terrain' || mode === 'river' || mode === 'climate' || (mode === 'info' && iptool === 'zone') || (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel' || ecoTab === 'states'));
+  // v0.51.0: every brush that rubs out with the right button. Where the menu opens on the press itself (Linux and macOS fire
+  // contextmenu on the button going down), the ring used to open under the pointer while painting counties, wild animals or
+  // kin, and the rest of the drag fell on the ring (t81 caught it now and then)
+  const painting = mode === 'terrain' || mode === 'river' || mode === 'climate' || (mode === 'info' && (iptool === 'zone' || iptool === 'animal')) || (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel' || ecoTab === 'states' || ecoTab === 'kin' || (ecoTab === 'adm' && admPainting())));
   if (painting) return; e.preventDefault(); ringOpen(e.clientX, e.clientY);
 });
 function ringOpen(ex, ey) {
@@ -18141,15 +18147,16 @@ $('mtable').onclick = ctOpen;
 // What "enough" means here (Claude's reading, for the owner to tune):
 //   - the food a community eats (grain and protein) comes to what it needs (FIT.ok, for rounding), from its own fields and what it
 //     can buy with its own money: a town eats no more than its need, so a margin above it cannot be asked; a cut aims its fields
-//     at FIT.aim of the need, a little over, so that a town that sells some still keeps enough; and
+//     at FIT.aim of the need, a little over; and
 //   - its well-being is at least 50, the band the stats call "plain" (not rich, not wanting).
 // Only the people move, and how far depends on why the town is hungry. Trying it on the test map and on Gresland:
 //   1. short of land (its fields fall short of what its people need, lack): fewer people need fewer fields, and the land a cut
 //      frees feeds its neighbours too. These are cut a step at a time, down to a twentieth if they must. On Gresland at the middle
 //      level the three desert cities of 891,199 (eating 12% to 21% of their need) came to 44,600 to 49,000 and ate 72% to 100%,
 //      their well-being from 14 to 21 up to 54 to 61;
-//   2. land enough, but hungry: most hungry towns of both maps. Cutting them seldom feeds them, because their hunger is money (a
-//      poor town sells the food it grows to richer buyers: one grew 16 times what it eats and ate 61%) or poor ground. Such a town
+//   2. land enough, but hungry: most hungry towns of both maps. Cutting them seldom feeds them, because their hunger is the kind of
+//      food (one grew 16 times the meat it eats and too little grain, and could not buy grain: v0.51.0 found this, v0.50.0 had
+//      read it as food sold away, which the market does not do below a town's own need), money, or poor ground. Such a town
 //      is cut no further than half, and keeps the cut only if it then eats its fill; otherwise it gets all its people back and the
 //      result says why. (Kept partial cuts halved Gresland's towns for a few points of food each; the owner's map is not for that.)
 // Well-being under 50 with the food enough is not a matter of people: the card names the largest thing that pulls it down.
@@ -18161,12 +18168,19 @@ function fitRead() {
   const E = ECON; if (!E || !E.MK) return new Map();
   const rows = ecoIncome(ecoGdp()), by = new Map(rows.map(r => [r.c.id, r])), out = new Map();
   E.cities.forEach((c, k) => {
-    let made = 0, need = 0, kept = 0, bought = 0;
-    for (const cat of FIT_FOOD) { const m = E.MK[k] && E.MK[k][cat]; if (!m) continue; made += m[0]; need += m[1]; kept += Math.max(0, Math.min(m[0] - m[3], m[1])); bought += m[2]; }
+    let made = 0, need = 0, kept = 0, bought = 0; const byc = {};
+    for (const cat of FIT_FOOD) { const m = E.MK[k] && E.MK[k][cat]; if (!m) continue; made += m[0]; need += m[1]; kept += Math.max(0, Math.min(m[0] - m[3], m[1])); bought += m[2]; byc[cat] = m; }
     const r = by.get(c.id);
-    out.set(c.id, { k, base: c.pop * ECO.unit, need, made, cov: need > 0 ? (kept + bought) / need : 1, q: need > 0 ? made / need : 1, lack: c.land ? c.land.lack : 0, well: r ? r.well : null, why: r && r.wellWhy ? r.wellWhy : [] });
+    out.set(c.id, { k, by: byc, base: c.pop * ECO.unit, need, made, cov: need > 0 ? (kept + bought) / need : 1, q: need > 0 ? made / need : 1, lack: c.land ? c.land.lack : 0, well: r ? r.well : null, why: r && r.wellWhy ? r.wellWhy : [] });
   });
   return out;
+}
+// why a town that grows food enough in all still goes hungry: one kind over and another short ('mix', with the two kinds), or
+// food sold below its own need ('sells', rare: the market sells only what is over a town's need)
+function fitKind(R) {
+  if (!R || !R.by) return { why: 'poor' }; const over = [], short = [];
+  for (const [cat, m] of Object.entries(R.by)) { if (m[3] > 0.01 && m[0] - m[3] < m[1] - 0.01) return { why: 'sells' }; if (m[0] > m[1] * 1.02) over.push(cat); else if (m[0] + m[2] < m[1] * 0.98) short.push(cat); }
+  return over.length && short.length ? { why: 'mix', over: over[0], short: short[0] } : { why: 'poor' };
 }
 // the largest thing that pulls a community's well-being down, in the card's own words
 const fitWhy = R => { const w = (R.why || []).filter(x => x[1] < 0).sort((a, b) => a[1] - b[1])[0]; return w ? w[0] : ''; };
@@ -18179,7 +18193,7 @@ function fitStep(R, P, P0, grow, floor) {
     if (grow && P < P0 * FIT.grow && R.q >= 1.5 * t && (R.well == null || R.well >= 50)) return { P: Math.min(P0 * FIT.grow, P * Math.min(FIT.growStep, R.q / t)), grew: true };
     return { P, done: 'ok' };
   }
-  if (R.q >= t) return { P, done: 'sells' };   // its fields grow enough; the food leaves because the town cannot pay to keep it
+  if (R.q >= t) return { P, done: fitKind(R).why };   // its fields grow enough in all: the wrong kind, or (rarely) sold below its need
   const s = clamp(Math.max(R.q, R.cov) / t, FIT.lo, FIT.hi), Pn = Math.max(P0 * (floor || FIT.floor), P * s);
   if (Pn >= P - 1) return { P, done: 'floor' };
   return { P: Pn };
@@ -18208,17 +18222,27 @@ async function fitRun(ids, grow, onRound) {
   // a town short of land (lack) is cut down to a twentieth if it must: the land it frees feeds its neighbours too. A town with land
   // enough is cut no further than half, and keeps the cut only if it comes to eat its fill; otherwise it gets all its people back,
   // since its hunger is a matter of money or of poor ground, which fewer people do not mend
-  const crowdedOf = (id, r) => (!!r && r.lack > 0.05) || (!!R0.get(id) && R0.get(id).lack > 0.05);
+  const crowdedOf = id => !!R0.get(id) && R0.get(id).lack > 0.05;   // as the year stood before the fitting: a neighbour's change does not make a town crowded midway
   const setP = (id, n) => { P.set(id, n); if (n === P0.get(id) && !(pop0[id] > 0)) delete ECO.pop[id]; else ECO.pop[id] = n; };
   const work = async () => { await new Promise(r => setTimeout(r, 0)); econCompute(); clearTimeout(econTimer); econTimer = 0; econDirty = false; };   // the page draws between workings; the settling rounds the kept state asks for are these rounds
-  let R = R0;
+  let R = R0; const hist = new Map();   // a town short of land: its people and food the round before
   try {
     for (let round = 1; round <= FIT.rounds; round++) {
       let moved = 0;
       for (const id of P.keys()) {
         if (done.has(id)) continue;
-        const r = R.get(id), crowded = crowdedOf(id, r);
-        const st = fitStep(r, P.get(id), P0.get(id), grow, crowded ? FIT.floor : FIT.floorLand);
+        const r = R.get(id), crowded = crowdedOf(id);
+        if (round > 3 && !crowded) continue;   // a town with land enough has had its three steps (to half at most): what it eats now decides it
+        let st = fitStep(r, P.get(id), P0.get(id), grow, crowded ? FIT.floor : FIT.floorLand);
+        // a town short of land that has taken one step: the food a head is read as a share fixed by the land and a share that grows
+        // with fewer people (food = a + b / people), from the two rounds, and the people that give FIT.aim are aimed at directly. On
+        // Gresland's desert cities this reaches in two or three rounds what the plain steps reached in five or six
+        const H = hist.get(id);
+        if (crowded && !st.done && H && r && r.cov > H[1] + 0.005 && P.get(id) < H[0]) {
+          const b = (r.cov - H[1]) / (1 / P.get(id) - 1 / H[0]), a = r.cov - b / P.get(id);
+          if (b > 0 && FIT.aim > a) st = { P: clamp(b / (FIT.aim - a), Math.max(P0.get(id) * FIT.floor, P.get(id) * FIT.lo), P.get(id) * FIT.hi) };
+        }
+        if (crowded && r) hist.set(id, [P.get(id), r.cov]);
         if (st.done) { if (st.done !== 'ok') done.set(id, st.done); continue; }   // 'ok' is looked at again next round: the towns round it move too
         const n = Math.min(5e7, fitNice(st.P)); if (n === Math.round(P.get(id))) continue;
         setP(id, n); moved++; if (st.grew) grew.add(id);
@@ -18228,11 +18252,15 @@ async function fitRun(ids, grow, onRound) {
       try { await work(); } catch (err) { console.error('fit', err); break; }
       R = fitRead();
     }
-    // the towns with land enough that did not come to eat their fill get their people back, and the year is worked once more
-    let back = 0;
-    for (const id of P.keys()) { const r = R.get(id); if (r && !crowdedOf(id, r) && r.cov < FIT.ok && P.get(id) < P0.get(id) - 1) { setP(id, P0.get(id)); done.set(id, r.q >= 1 ? 'sells' : 'poor'); back++; } }
-    for (const id of P.keys()) if (P.get(id) !== P0.get(id) && Math.abs(P.get(id) - P0.get(id)) < 0.01 * P0.get(id)) { setP(id, P0.get(id)); back++; }   // a change under one in a hundred is not worth a count of its own
-    if (back) { try { await work(); } catch (err) { console.error('fit', err); } R = fitRead(); }
+    // the towns with land enough that did not come to eat their fill get their people back, and the year is worked again; a town
+    // fed only while a neighbour was cut may go short when the neighbour gets its people back, so this is done until none moves
+    for (let pass = 0; pass < 3; pass++) {
+      let back = 0;
+      for (const id of P.keys()) { const r = R.get(id); if (r && !crowdedOf(id) && r.cov < FIT.ok && P.get(id) < P0.get(id) - 1) { setP(id, P0.get(id)); done.set(id, r.q >= 1 ? fitKind(r).why : 'poor'); back++; } }
+      for (const id of P.keys()) if (P.get(id) !== P0.get(id) && Math.abs(P.get(id) - P0.get(id)) < 0.01 * P0.get(id)) { setP(id, P0.get(id)); back++; }   // a change under one in a hundred is not worth a count of its own
+      if (!back) break;
+      try { await work(); } catch (err) { console.error('fit', err); break; } R = fitRead();
+    }
   } finally { FITRUN = null; }
   const res = [];
   for (const [id, p0] of P0) {
@@ -18240,8 +18268,10 @@ async function fitRun(ids, grow, onRound) {
     let why = done.get(id) || '';
     if (r.cov >= FIT.ok && r.well != null && r.well < 50) why = 'well';
     else if (r.cov >= FIT.ok) why = 'ok';
-    else if (!why || why === 'ok') why = r.q >= 1 ? 'sells' : p <= p0 * FIT.floor * 1.01 ? 'floor' : crowdedOf(id, r) ? 'short' : 'poor';
-    res.push({ id, from: Math.round(p0), to: Math.round(p), cov0: r0 ? r0.cov : 0, cov: r.cov, well0: r0 ? r0.well : null, well: r.well, why, pull: why === 'well' ? fitWhy(r) : '', grew: grew.has(id), crowded: crowdedOf(id, r0) });
+    else if (!why || why === 'ok') why = r.q >= 1 ? fitKind(r).why : p <= p0 * FIT.floor * 1.01 ? 'floor' : crowdedOf(id, r) ? 'short' : 'poor';
+    if (why === 'mix' && r.cov >= FIT.ok) why = 'ok';
+    const kd = why === 'mix' ? fitKind(r) : null;
+    res.push({ id, from: Math.round(p0), to: Math.round(p), cov0: r0 ? r0.cov : 0, cov: r.cov, well0: r0 ? r0.well : null, well: r.well, why, pull: why === 'well' ? fitWhy(r) : '', mix: kd && kd.over ? [kd.over, kd.short] : null, grew: grew.has(id), crowded: crowdedOf(id, r0) });
   }
   const changed = res.some(x => x.to !== x.from) || ECO.tier !== tier0;
   if (changed) { FITLAST = { pop: pop0, tier: tier0, total: total0 }; ecoChanged(false); } else { ECO.pop = pop0; ECO.tier = tier0; ECO.total = total0; }
@@ -18249,10 +18279,11 @@ async function fitRun(ids, grow, onRound) {
   return { res, map0, map1, tierLet: tier0 !== ECO.tier ? tier0 : null, rounds };
 }
 const FIT_WHY = {
-  ok: "Enough", well: "Food enough; well-being still low", sells: "Grows enough, but the food is sold away: too poor to keep it",
+  ok: "Enough", well: "Food enough; well-being still low", sells: "Sells its food until too little is left to eat", mix: "The wrong kind of food",
   poor: "Still short at half its people, so it keeps them all: the land is enough; the lack is money for food or poor ground",
   floor: "Still short at a twentieth of its people: this land feeds few", short: "Short of land: cut, not there yet; press again to go on", none: "Eats no grain or meat from the market"
 };
+const fitWhyText = (why, mix) => why === 'mix' && mix ? tf("The wrong kind of food: @1 over, @2 short, and none to be bought", ECAT[mix[0]] ? ECAT[mix[0]].name : mix[0], ECAT[mix[1]] ? ECAT[mix[1]].name : mix[1]) : (FIT_WHY[why] || '');
 const fitPct = v => Math.round(100 * Math.min(v, 9.99)) + '%';
 function fitResHTML(out) {
   const R = out.res, cut = R.filter(x => x.to < x.from), up = R.filter(x => x.to > x.from), ok = R.filter(x => x.why === 'ok' || x.why === 'well');
@@ -18261,7 +18292,7 @@ function fitResHTML(out) {
   if (out.tierLet) h += `<div class="tr w">${esc("The map's population level is now your own number, so other towns keep their people")}</div>`;
   const rows = R.filter(x => x.to !== x.from || x.why !== 'ok').sort((a, b) => (a.to === a.from) - (b.to === b.from) || (a.why === 'ok') - (b.why === 'ok') || b.from - a.from).slice(0, 30);   // the towns that changed first
   if (rows.length) h += `<table class="cttab fittab"><thead><tr><th>${esc("Communities")}</th><th class="n">${esc("people")}</th><th class="n">${esc("Food got")}</th><th class="n">${esc("Well-being")}</th><th>${esc("Result")}</th></tr></thead><tbody>`
-    + rows.map(x => { const c = visibleCities().find(v => v.id === x.id); return `<tr><td><button type="button" class="lnk" data-cgo="${esc(x.id)}">${esc(c ? c.name : x.id)}</button></td><td class="n">${socN(x.from)}${x.to !== x.from ? ' → ' + socN(x.to) : ''}</td><td class="n">${fitPct(x.cov0)} → ${fitPct(x.cov)}</td><td class="n">${x.well0 == null ? '-' : Math.round(x.well0)} → ${x.well == null ? '-' : Math.round(x.well)}</td><td>${esc(FIT_WHY[x.why] || '')}${x.pull ? ' ' + esc(tf("because of @1", x.pull)) : ''}${x.grew ? ' <small>' + esc("(people added)") + '</small>' : ''}</td></tr>`; }).join('') + '</tbody></table>';
+    + rows.map(x => { const c = visibleCities().find(v => v.id === x.id); return `<tr><td><button type="button" class="lnk" data-cgo="${esc(x.id)}">${esc(c ? c.name : x.id)}</button></td><td class="n">${socN(x.from)}${x.to !== x.from ? ' → ' + socN(x.to) : ''}</td><td class="n">${fitPct(x.cov0)} → ${fitPct(x.cov)}</td><td class="n">${x.well0 == null ? '-' : Math.round(x.well0)} → ${x.well == null ? '-' : Math.round(x.well)}</td><td>${esc(fitWhyText(x.why, x.mix))}${x.pull ? ' ' + esc(tf("because of @1", x.pull)) : ''}${x.grew ? ' <small>' + esc("(people added)") + '</small>' : ''}</td></tr>`; }).join('') + '</tbody></table>';
   return h;
 }
 function fitPlanHTML(plan) {
@@ -18313,7 +18344,7 @@ const cfFitShow = (h) => { const n = $('cfFitNote'); if (!n) return; n.innerHTML
 $('cfFit').onclick = () => {
   if (!sel || !editable || !ECON) return; const plan = fitPlan([sel], false)[0];
   if (!plan) { cfFitShow(esc("No results for this year yet")); return; }
-  if (plan.done) { cfFitShow(esc(FIT_WHY[plan.done] || '') + ` <button type="button" class="btn" data-fitx="1">${esc("Close")}</button>`); return; }
+  if (plan.done) { const kd = plan.done === 'mix' ? fitKind(fitRead().get(sel)) : null; cfFitShow(esc(fitWhyText(plan.done, kd && kd.over ? [kd.over, kd.short] : null)) + ` <button type="button" class="btn" data-fitx="1">${esc("Close")}</button>`); return; }
   cfFitShow(`${esc(tf("Food now @1 of what is needed; first guess @2 → about @3 people", fitPct(plan.cov), socN(plan.from), socN(plan.to)))} <button type="button" class="btn brass" data-fitgo="1">${esc("Uses")}</button><button type="button" class="btn" data-fitx="1">${esc("Cancel")}</button>`);
 };
 $('cfFitNote') && $('cfFitNote').addEventListener('click', async e => {
@@ -18323,10 +18354,46 @@ $('cfFitNote') && $('cfFitNote').addEventListener('click', async e => {
     const id = sel; cfFitShow(esc(tf("Working round @1 of @2", 1, FIT.rounds)));
     const out = await fitRun([id], false, r => cfFitShow(esc(tf("Working round @1 of @2", Math.min(FIT.rounds, r + 1), FIT.rounds))));
     const x = out && out.res[0]; if (sel === id) ecoCityForm();
-    cfFitShow(x ? `${esc(tf("@1 → @2 people · food @3 → @4", socN(x.from), socN(x.to), fitPct(x.cov0), fitPct(x.cov)))} · ${esc(FIT_WHY[x.why] || '')}${x.pull ? ' ' + esc(tf("because of @1", x.pull)) : ''}${FITLAST && x.to !== x.from ? ` <button type="button" class="btn" data-fitundo="1">${esc("Undo")}</button>` : ''} <button type="button" class="btn" data-fitx="1">${esc("Close")}</button>` : '');
+    cfFitShow(x ? `${esc(tf("@1 → @2 people · food @3 → @4", socN(x.from), socN(x.to), fitPct(x.cov0), fitPct(x.cov)))} · ${esc(fitWhyText(x.why, x.mix))}${x.pull ? ' ' + esc(tf("because of @1", x.pull)) : ''}${FITLAST && x.to !== x.from ? ` <button type="button" class="btn" data-fitundo="1">${esc("Undo")}</button>` : ''} <button type="button" class="btn" data-fitx="1">${esc("Close")}</button>` : '');
   }
 });
 { const rf = refreshForm; refreshForm = function () { const was = $('cfFitNote') ? $('cfFitNote').dataset.for : null; rf.apply(this, arguments); if ($('cfFitNote') && was !== sel) { $('cfFitNote').dataset.for = sel || ''; cfFitShow(''); } }; }
+// ---------- one food in place of another (v0.51.0) ----------
+// The owner (9 Dec 2026) took Claude's recommendation of a rule that a town's own food feeds its people before the market takes it.
+// Looking for where to put it, Claude found the market already does so (a town eats its own make up to its need, and sells only
+// what is over, 09-trade-year), and that the hunger it meant to mend had another cause: a town counts its grain and its protein
+// (meat, milk, fish, beans) apart, and one cannot stand for the other. On Gresland at the middle level 37 of the 42 towns that
+// were hungry with food enough in all were hungry so: a herding town with ten times the meat it eats and too little grain, and
+// no buyer near for the meat. In our own world people eat what there is: herders live mostly on milk and meat, fishers on fish,
+// and grain farmers make up for little meat with more grain and pulses (general knowledge, not looked up this time).
+// So before the market, the food a town grows over its own need stands in for the food it lacks, up to a share of that need
+// (foodSwap, Claude's half, in the tuning panel; 0 switches it off). A load stands for a load, as the market counts them; what
+// it covers is no longer asked of the market, and what is eaten so is no longer for sale. Quality of diet is the business of the
+// five parts of food (v0.43.0), which still see a town that eats meat in place of bread as eating less grain.
+Object.assign(ETUNE, {
+  foodSwap: [0.5, 0, 1, 0.05, "A food a town has over (grain, or meat, milk, fish, beans) stands in for the other it lacks, up to this share of its need; 0 switches it off", "Prices and demand"],
+});
+const FSWAP = [['grain', 'protein'], ['protein', 'grain']];   // [the one short, the one over]
+let SWAPBOOK = null;                                          // what each town ate of one food in place of the other, for its card
+function foodSwap(cities, prod, need) {
+  const share = TU('foodSwap'); SWAPBOOK = cities.map(() => null); if (!(share > 0)) return;
+  cities.forEach((c, k) => {
+    const made = { grain: 0, protein: 0 };
+    for (const [id, x] of prod[k]) { const cat = catOf(id); if (cat === 'grain' || cat === 'protein') made[cat] += x; }
+    for (const [short, over] of FSWAP) {
+      const nS = need[k][short] || 0, nO = need[k][over] || 0, gap = nS - made[short], spare = made[over] - nO;
+      if (!(gap > 0.001 && spare > 0.001)) continue;
+      const x = Math.min(gap, spare, share * nS);
+      need[k][short] = nS - x; need[k][over] = nO + x;
+      (SWAPBOOK[k] || (SWAPBOOK[k] = {}))[short] = [over, x, nS];
+    }
+  });
+}
+// the town's card says so, in the food it ate in place of the other
+function swapLine(k) {
+  const S = SWAPBOOK && SWAPBOOK[k]; if (!S) return '';
+  return Object.entries(S).map(([short, [over, x, nS]]) => tf("Ate its spare @1 in place of the @2 it lacked: @3 of the need", ECAT[over] ? ECAT[over].name : over, ECAT[short] ? ECAT[short].name : short, Math.round(100 * x / Math.max(1e-9, nS)) + '%')).join(' · ');
+}
 // ---------- what is being typed survives a redraw (v0.19.6) ----------
 // The owner and a friend working in one room found that text being typed sometimes vanished (26 Nov 2026). A change heard
 // from the room reloads a document and redraws the panels: the economy card is written afresh and the community's form is
@@ -18803,7 +18870,7 @@ return {
       const B = typeof buyOf === 'function' ? buyOf(k) : null; if (B) { x.have += B.have || 0; x.spent += B.spent || 0; } const r = DYN.city && DYN.city.get(c.id); if (r) x.gdp += r.gdp || 0;
       for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { x.food += Math.max(0, m[0] - m[3] + m[2]); x.fneed += m[1]; } } const F = fuelState(c, k); if (F) { x.fuel += F.ratio * p; x.fw += p; } });
       for (const x of Object.values(o)) { x.madePrice = x.mn ? x.mp / x.mn : null; x.food = x.fneed ? x.food / x.fneed : null; x.fuel = x.fw ? x.fuel / x.fw : null; delete x.mp; delete x.mn; delete x.fneed; delete x.fw; } return o; }, logi: () => { const E = ECON; if (!E) return null; const L = E.links || [], C = E.cities; const lone = C.filter((c, k) => !L.some(l => !l.fail && (l.ia === k || l.ib === k))).map(c => c.name); const fail = L.filter(l => l.fail).length; const ntInf = []; C.forEach((c, i) => { let n = 0; C.forEach((d, j) => { if (i !== j && !isFinite(E.NT[i][j])) n++; }); if (n) ntInf.push([c.name, n]); }); let wet = 0, dry = 0, rail = 0, road = 0; for (const l of L) { wet += l.wet || 0; dry += l.dry || 0; rail += l.rail || 0; road += l.road || 0; } const vs = L.filter(l => !l.fail).map(l => ({ t: l.tier, v: +l.vol.toFixed(2), cap: isFinite(l.cap) ? +l.cap.toFixed(1) : null, u: l.load != null ? +l.load.toFixed(2) : null, g: l.cong != null ? +l.cong.toFixed(2) : null })).sort((a, b) => b.v - a.v); const pc = f => vs.length ? vs[Math.floor(f * (vs.length - 1))].v : 0; return { local: L.filter(l => l.tier === 'local' && !l.fail).length, volTop: vs.slice(0, 6), volP50: vs.length ? vs[Math.floor(vs.length / 2)].v : 0, volP10: pc(0.1), over: vs.filter(x => x.u > 1).length, towns: C.length, links: L.length, fail, lone, ntInf: ntInf.slice(0, 12), ntInfN: ntInf.length, rounds: E.rounds, prof: E.prof, ms: E.ms, steps: { wet, dry, rail, road }, km: ECOX.km, heapMax: HMAX2, N, EMAX, capHit: E.capHit }; }, detour: lim => { const E = ECON; if (!E) return null; const C = E.cities, out = []; C.forEach((a, i) => { const s = eSearch(a.h, null); C.forEach((b, j) => { if (j <= i) return; const t = b.h * 2, d = S2[t] === s ? G2[t] : Infinity; if (!(d < (lim || 30)) || !(d > 0)) return; const cost = Math.min(...E.links.filter(L => !L.fail).map(L => L.cost)); out.push([a.name, b.name, +d.toFixed(2), +E.NT[i][j].toFixed(2), +(E.NT[i][j] / d).toFixed(2)]); }); }); out.sort((x, y) => y[4] - x[4]); const r = out.map(x => x[4]).sort((x, y) => x - y), q = f => r.length ? r[Math.floor(f * (r.length - 1))] : null; return { pairs: out.length, med: q(0.5), p90: q(0.9), max: q(1), worst: out.slice(0, 6) }; }, netShape: () => ECON ? JSON.stringify({ L: ECON.links.map(L => [L.id, L.tier, L.a, L.b, +L.cost.toFixed(6), L.states ? L.states.length : -1, L.cF ? +(L.cF.w + L.cF.r + L.cF.l + L.cF.q).toFixed(6) : 0, L.cB ? +(L.cB.w + L.cB.r + L.cB.l + L.cB.q).toFixed(6) : 0]).sort(), C: ECON.cities.map(c => [c.id, c.rank, c.home >= 0 ? ECON.cities[c.home].id : null, c.hub, c.mesh]) }) : null, wetCosts: () => { const E = ECON; let w = 0, asym = 0; for (const L of E.links) { if (L.fail || !L.cF) continue; w += L.cF.w + L.cB.w; if (Math.abs(L.cF.w - L.cB.w) > 0.01) asym++; } return { w, asym }; }, railLine: () => { const E = ECON; const L = E.links.filter(L => !L.fail && L.rail > 0).sort((a, b) => b.rail - a.rail)[0]; if (!L) return null; const d = document.createElement('div'); d.innerHTML = tradeLinkHTML(L); return { id: L.id, rail: L.rail, cost: linkDirCost(L, E.cities, 1), card: d.textContent }; }, passBy: () => { const E = ECON; const at = new Map(E.cities.map((c, k) => [c.h, k])); let n = 0, both = 0; const towns = new Set(); for (const L of E.links) { if (L.fail || !L.states) continue; for (const t of L.states.slice(1, -1)) { const k = at.get(t >> 1); if (k != null && k !== L.ia && k !== L.ib) { n++; towns.add(k); if (E.links.some(M => !M.fail && ((M.ia === k && (M.ib === L.ia || M.ib === L.ib)) || (M.ib === k && (M.ia === L.ia || M.ia === L.ib))))) both++; break; } } } return { lines: E.links.filter(L => !L.fail).length, linesThroughTowns: n, alreadyLinked: both, townsPassed: towns.size, towns: E.cities.length }; }, haulSum: () => { const E = ECON; if (!E) return null; let v = 0, ton = 0, d = 0, b = 0, n = 0, stops = 0; for (const L of E.links) { if (L.fail) continue; v += L.vol; ton += L.vol * L.cost; if (L.tier === 'stop') stops++; if (L.vol > 0) { n++; d += (L.dsc || 0) * L.vol; b += ((L.bkF || 0) * L.fwd + (L.bkB || 0) * L.back); } } return { vol: +v.toFixed(2), volCost: +ton.toFixed(1), dsc: v ? +(d / v).toFixed(3) : 0, bk: v ? +(b / v).toFixed(3) : 0, busy: n, stops, flows: E.flows.length }; }, pickLink: k => { const E = ECON; if (!E) return null; const L = k === 'stop' ? E.links.find(L => L.tier === 'stop' && !L.fail && L.vol > 0) || E.links.find(L => L.tier === 'stop' && !L.fail) : E.links.filter(L => !L.fail && L.dsc > 0.03 && ((L.bkF || 0) + (L.bkB || 0)) > 0.02).sort((a, b) => b.vol - a.vol)[0]; if (L) selectLink(L.id); return L ? L.id : null; }, lawRows: () => ECON ? ECON.cities.map(c => { const x = c.lx; return x ? { id: c.id, st: c.st, people: c.people, a: x.a, k: x.k, base: x.base, out: x.out, fld: x.fld, dig: x.dig, kw: x.kw, pr: x.pr, lq: x.lq, Q: x.Q, kd: x.kd, cost: x.cost, L: x.L, die: x.die.reduce((a, p) => a + p[1], 0), un: x.un.reduce((a, p) => a + p[1], 0), work: c.work, fs: x.fs, fs0: x.fs0, share: x.share, ki: c.ki, reg: c.reg } : { id: c.id }; }) : [], badCats: () => ECON ? [...new Set(ECON.prod.flatMap(P => [...P.keys()]).filter(id => !ECAT[catOf(id)]).map(id => id + '>' + catOf(id)))].slice(0, 20) : null, once: () => ({ ...ONCE }), loads: () => [...LOADS].map(([id, o]) => ({ id, ...o })), busy: () => ({ dirty: econDirty, paused: econPaused, text: ECOBUSY.text(), shown: ECOBUSY.shown(), stale: document.body.classList.contains('ecostale') }), pause: v => ECOBUSY.pause(v), fuelMem: () => [...FUELMEM].map(([id, o]) => ({ id, ...o })), settleOn: v => { SETTLE.on = !!v; }, lore: () => ({ shown: !loreEl.hidden, key: LORE.cur ? LORE.cur.key : null, text: loreEl.textContent }), loreAt: (x, y) => { const n = loreAt(x, y); return n ? { k: n.k, id: n.id, name: n.name, key: n.key } : null; }, loreNames: () => loreNames().map(n => ({ k: n.k, id: n.id, name: n.name })), noteSet: (k, h) => noteSet(k, h), noteOf: k => noteOf(k), zoneAt: h => zoneOf(h), labelPut: (x, y, text) => { const o = { id: newLabelId(), text, x, y, size: 'mid', ang: 0, color: '#f3ead2' }; ED.labels.set(o.id, o); scheduleSave('marks'); requestDraw(); return o.id; }, labels: () => visibleLabels().map(l => ({ id: l.id, text: l.text, x: l.x, y: l.y })), lineOf: (a, b) => { const E = ECON; if (!E) return null; const ia = E.cities.findIndex(c => c.id === a), ib = E.cities.findIndex(c => c.id === b); const L = E.links.find(L => (L.ia === ia && L.ib === ib) || (L.ia === ib && L.ib === ia)); if (!L) return null; const o = LOADS.get(L.id); return { id: L.id, pax: L.pax || 0, by: L.paxBy || null, vol: L.vol || 0, load: L.load || 0, cong: L.cong || 1, cap: L.cap || 0, kept: o ? { v: o.v, f: o.f, b: o.b } : null, rail: L.rail || 0, road: L.road || 0, dry: L.dry, wet: L.wet, dsc: L.dsc || 0, bkF: L.bkF || 0, bkB: L.bkB || 0, cost: L.cost, nt: E.NT[ia][ib] }; }, zoneName: (z, name) => { ED.zinfo.set(z, { ...(ED.zinfo.get(z) || {}), name }); }, still: () => ({ hit: STILL.hit, miss: STILL.miss, rounds: STILL.rounds, moved: STILL.moved }), stillParts: () => { const o = {}; for (const k of Object.keys(DOCS)) o[k] = JSON.stringify(serial(k)); for (const k of ['eco', 'clim']) if (SIDE[k]) o[k] = SIDE[k].ser(); return o; }, fillOf: h => fillRegion(h), layerOf: k => k === 'ground' ? groundNow().join('') : k === 'states' ? ECO.cells.join('') : k === 'cul' ? ECO.culc.join('|') : k === 'rel' ? ECO.relc.join('|') : k === 'kin' ? ECO.kinc.join('|') : k === 'feat' ? ECO.feat.join('') : k === 'zone' ? ECO.szc.join('|') : k === 'clp' ? JSON.stringify(CLO.p) : k === 'kinw' ? JSON.stringify(ECO.kinw) : k === 'wild' ? JSON.stringify(Object.fromEntries(Object.entries(ECO.wadd).map(([a, S]) => [a, [...S].sort((x, y) => x - y)]))) : null,
-    tool: o => { if (o.mode) setMode(o.mode); if (o.ip) setIptool(o.ip); if ('ecoPaint' in o) ecoPaint = o.ecoPaint; if ('bel' in o) { BEL.pick = o.bel; BEL.erase = false; } if ('kin' in o) { KIN.pick = o.kin; KIN.erase = false; KIN.pm = ''; } if ('kinw' in o) KINW.pick = o.kinw; if ('feat' in o) featPick = o.feat; if ('sz' in o) { szPick = o.sz; szErase = false; } if ('wild' in o) { wPick = o.wild; wTool = 'add'; } if ('cl' in o) clTool = o.cl; if (o.layer) clLayer = o.layer; if (o.b) setBrush(o.b); requestDraw(); return true; }, onceOff: v => { ONCE.off = !!v; }, pickTown: id => { setMode('trade'); selectTrade(id); }, tierWords: () => ({ stat: Object.fromEntries(Object.entries(STAT).map(([k, v]) => [k, v.tiers.map(t => t[1])])), pros: PROS.map(x => x[0]), hlv: HLV.map(x => x[0]), dun: DUN.map(x => x[0]), fac: FACLV.slice(), klv: KLV.map(x => x[1]) }), netHits: () => NETC ? NETC.hits : null, hooks: () => [...HOOK.hit].sort(), find: q => findSearch(q).map(h => ({ k: h.k, id: h.id, name: h.name, sub: h.sub, note: h.note || null })), findGo: (k, id, note) => { const h = findSearch('').concat(findItems()).find(x => x.k === k && x.id === id) || (k === 'h' ? { k, id, name: '' } : null); if (h) findGo(note ? { ...h, note } : h); return !!h; }, findPos: (k, id) => findPos({ k, id }), ctRows: () => ctShown(ctRows()).map(r => ({ id: r.id, name: r.name, kind: r.kind, st: r.st, people: r.people, well: r.well, short: r.short.map(x => x[0]) })), ctView: o => { Object.assign(CTV, o || {}); if (o && o.sel) CTV.sel = new Set(o.sel); ctRender(); return { k: CTV.k, d: CTV.d, sel: [...CTV.sel] }; }, ctCsv: () => ctCsv(), ctImport: t => ctImport(t), ctApply: () => ctApply(), wayOf: (a, b, cat) => { if (!ECOX.on || !ECOX.NT) return null; const C = ECOX.C, i = C.findIndex(c => c.id === a), j = C.findIndex(c => c.id === b); if (i < 0 || j < 0) return null; const w = ecoWay(i, j, cat || null); return { broker: w.broker >= 0 ? C[w.broker].id : null, t: w.t }; }, landOf: id => { const c = ECON ? ECON.cities.find(c => c.id === id) : null; return c && c.land ? +c.land.lack.toFixed(3) : null; }, fitRead: () => [...fitRead().entries()].map(([id, r]) => ({ id, base: r.base, need: r.need, made: r.made, cov: r.cov, q: r.q, lack: r.lack, well: r.well })), fitPlan: (ids, grow) => fitPlan(ids, !!grow), fitRun: (ids, grow) => fitRun(ids, !!grow), hookOff: list => { HOOK.off = new Set(list || []); HOOK.hit.clear(); ecoChanged(true); ecoRender(); }, sig: () => { const E = ECON; if (!E) return null; const o = { hs: 0, dy: 0, fu: 0 }; E.cities.forEach((c, k) => { for (const [cat, v] of Object.entries(E.need[k])) o['n.' + cat] = (o['n.' + cat] || 0) + v; for (const [g, v] of E.prod[k]) { const cat = catOf(g); o['p.' + cat] = (o['p.' + cat] || 0) + v; } for (const [cat, m] of Object.entries(E.MK[k])) o['m.' + cat] = (o['m.' + cat] || 0) + m[0] + m[2] + m[3]; const H = HEALTH.get(c.id); if (H) o.hs += H.score; const x = DYN.city && DYN.city.get(c.id); if (x) o.dy += x.birth * 1e3 + x.lit; const F = fuelState(c, k); if (F) o.fu += F.ratio; }); return o; }, fuelOnes: () => ECON ? ECON.cities.every(c => Math.abs(fuelMul(c) - 1) < 1e-9) : null, normals: () => { const E = ECON; if (!E) return null; let P = 0, fS = 0, fB = 0, fu = 0, fn = 0, hs = 0, b = 0, d = 0, lit = 0, broke = 0, cold = 0, wP = 0; const st = {};
+    tool: o => { if (o.mode) setMode(o.mode); if (o.ip) setIptool(o.ip); if ('ecoPaint' in o) ecoPaint = o.ecoPaint; if ('bel' in o) { BEL.pick = o.bel; BEL.erase = false; } if ('kin' in o) { KIN.pick = o.kin; KIN.erase = false; KIN.pm = ''; } if ('kinw' in o) KINW.pick = o.kinw; if ('feat' in o) featPick = o.feat; if ('sz' in o) { szPick = o.sz; szErase = false; } if ('wild' in o) { wPick = o.wild; wTool = 'add'; } if ('cl' in o) clTool = o.cl; if (o.layer) clLayer = o.layer; if (o.b) setBrush(o.b); requestDraw(); return true; }, onceOff: v => { ONCE.off = !!v; }, pickTown: id => { setMode('trade'); selectTrade(id); }, tierWords: () => ({ stat: Object.fromEntries(Object.entries(STAT).map(([k, v]) => [k, v.tiers.map(t => t[1])])), pros: PROS.map(x => x[0]), hlv: HLV.map(x => x[0]), dun: DUN.map(x => x[0]), fac: FACLV.slice(), klv: KLV.map(x => x[1]) }), netHits: () => NETC ? NETC.hits : null, hooks: () => [...HOOK.hit].sort(), find: q => findSearch(q).map(h => ({ k: h.k, id: h.id, name: h.name, sub: h.sub, note: h.note || null })), findGo: (k, id, note) => { const h = findSearch('').concat(findItems()).find(x => x.k === k && x.id === id) || (k === 'h' ? { k, id, name: '' } : null); if (h) findGo(note ? { ...h, note } : h); return !!h; }, findPos: (k, id) => findPos({ k, id }), ctRows: () => ctShown(ctRows()).map(r => ({ id: r.id, name: r.name, kind: r.kind, st: r.st, people: r.people, well: r.well, short: r.short.map(x => x[0]) })), ctView: o => { Object.assign(CTV, o || {}); if (o && o.sel) CTV.sel = new Set(o.sel); ctRender(); return { k: CTV.k, d: CTV.d, sel: [...CTV.sel] }; }, ctCsv: () => ctCsv(), ctImport: t => ctImport(t), ctApply: () => ctApply(), wayOf: (a, b, cat) => { if (!ECOX.on || !ECOX.NT) return null; const C = ECOX.C, i = C.findIndex(c => c.id === a), j = C.findIndex(c => c.id === b); if (i < 0 || j < 0) return null; const w = ecoWay(i, j, cat || null); return { broker: w.broker >= 0 ? C[w.broker].id : null, t: w.t }; }, landOf: id => { const c = ECON ? ECON.cities.find(c => c.id === id) : null; return c && c.land ? +c.land.lack.toFixed(3) : null; }, fitRead: () => [...fitRead().entries()].map(([id, r]) => ({ id, base: r.base, need: r.need, made: r.made, cov: r.cov, q: r.q, lack: r.lack, well: r.well })), fitPlan: (ids, grow) => fitPlan(ids, !!grow), fitRun: (ids, grow) => fitRun(ids, !!grow), swapOf: id => { const k = ECON ? ECON.cities.findIndex(c => c.id === id) : -1; return k >= 0 && SWAPBOOK && SWAPBOOK[k] ? JSON.parse(JSON.stringify(SWAPBOOK[k])) : null; }, hookOff: list => { HOOK.off = new Set(list || []); HOOK.hit.clear(); ecoChanged(true); ecoRender(); }, sig: () => { const E = ECON; if (!E) return null; const o = { hs: 0, dy: 0, fu: 0 }; E.cities.forEach((c, k) => { for (const [cat, v] of Object.entries(E.need[k])) o['n.' + cat] = (o['n.' + cat] || 0) + v; for (const [g, v] of E.prod[k]) { const cat = catOf(g); o['p.' + cat] = (o['p.' + cat] || 0) + v; } for (const [cat, m] of Object.entries(E.MK[k])) o['m.' + cat] = (o['m.' + cat] || 0) + m[0] + m[2] + m[3]; const H = HEALTH.get(c.id); if (H) o.hs += H.score; const x = DYN.city && DYN.city.get(c.id); if (x) o.dy += x.birth * 1e3 + x.lit; const F = fuelState(c, k); if (F) o.fu += F.ratio; }); return o; }, fuelOnes: () => ECON ? ECON.cities.every(c => Math.abs(fuelMul(c) - 1) < 1e-9) : null, normals: () => { const E = ECON; if (!E) return null; let P = 0, fS = 0, fB = 0, fu = 0, fn = 0, hs = 0, b = 0, d = 0, lit = 0, broke = 0, cold = 0, wP = 0; const st = {};
       E.cities.forEach((c, k) => { const p = c.pop * ECO.unit; P += p; for (const cat of ['grain', 'protein']) { const m = E.MK[k][cat]; if (m) { fS += Math.max(0, m[0] - m[3] + m[2]); fB += m[1]; } }
         const F = fuelState(c, k); if (F && F.cw > 0.1) { fu += F.ratio * p; fn += p; if (F.short > 0.1) cold++; } const H = HEALTH.get(c.id); if (H) hs += H.score * p; const x = DYN.city && DYN.city.get(c.id); if (x) { b += x.birth * p; d += x.death * p; lit += x.lit * p; wP += p; }
         if (c.broke && Object.keys(c.broke).length) broke++; const s = c.st || '-'; st[s] = (st[s] || 0) + p; });
