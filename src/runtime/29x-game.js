@@ -223,7 +223,10 @@ let rdown = null;
 cv.addEventListener('pointerdown', e => { if (e.button === 2) rdown = { x: e.clientX, y: e.clientY }; });
 cv.addEventListener('contextmenu', e => {
   const moved = rdown && Math.hypot(e.clientX - rdown.x, e.clientY - rdown.y) > 5; rdown = null; if (moved) return;
-  const painting = mode === 'terrain' || mode === 'river' || mode === 'climate' || (mode === 'info' && iptool === 'zone') || (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel' || ecoTab === 'states'));
+  // v0.51.0: every brush that rubs out with the right button. Where the menu opens on the press itself (Linux and macOS fire
+  // contextmenu on the button going down), the ring used to open under the pointer while painting counties, wild animals or
+  // kin, and the rest of the drag fell on the ring (t81 caught it now and then)
+  const painting = mode === 'terrain' || mode === 'river' || mode === 'climate' || (mode === 'info' && (iptool === 'zone' || iptool === 'animal')) || (mode === 'econ' && (ecoTab === 'cul' || ecoTab === 'rel' || ecoTab === 'states' || ecoTab === 'kin' || (ecoTab === 'adm' && admPainting())));
   if (painting) return; e.preventDefault(); ringOpen(e.clientX, e.clientY);
 });
 function ringOpen(ex, ey) {

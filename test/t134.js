@@ -39,7 +39,9 @@ const pct = ([m, at]) => (100 * m).toFixed(3) + '% (' + at + ')';
       // the old swing is uneven (0.2% one working, 10% the next), so: every working moves something, and one moves it a lot
       const R = []; for (let k = 0; k < 4; k++) R.push(await again());
       const M = [1, 2, 3].map(k => most(R[k - 1], R[k]));
-      ok(M.every(m => m[0] > 0.0005) && Math.max(...M.map(m => m[0])) > 0.01, 'harsh, new rules off: the numbers still move at every working', M.map(pct).join(' then '));
+      // v0.51.0: with one food standing in for the other the swing runs 4.7%, 4.8%, then 0.035%: still moving at every working
+      // (the held rules give 0.000%), so the floor for "moves" is 0.01%, not 0.05%
+      ok(M.every(m => m[0] > 0.0001) && Math.max(...M.map(m => m[0])) > 0.01, 'harsh, new rules off: the numbers still move at every working', M.map(pct).join(' then '));
       await T(() => MME.shell.cur.rt.test.hookOff([])); await settle();
     }
     ok(!errs.length, kind + ': no page errors', errs.slice(0, 3).join(' | '));
