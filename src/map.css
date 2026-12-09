@@ -419,3 +419,10 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .cttab tr.on td { background: rgba(200, 162, 74, .12); }
 .mfhit { animation: mfhit 1.5s ease-out; border-radius: 4px; }
 @keyframes mfhit { 0%, 40% { background: rgba(200, 162, 74, .45); } 100% { background: transparent; } }
+/* v0.50.0: fitting people to what a community can feed (29zzu) */
+.ctfit { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgba(200, 162, 74, .06); font-size: .86rem; }
+.ctfit .btns { margin: 6px 0 0; display: flex; gap: 6px; }
+.ctfit .fittab { margin-top: 6px; }
+.fitgrow { display: inline-flex; align-items: center; gap: 4px; font-size: .84rem; }
+.fitnote { font-size: .84rem; gap: 6px; flex-wrap: wrap; }
+.fitnote .btn { margin-left: 4px; }
