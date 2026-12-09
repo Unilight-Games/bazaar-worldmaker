@@ -123,7 +123,7 @@ function fitResHTML(out) {
   let h = `<div class="tr">${esc(tf('ปรับแล้ว @1 ชุมชน: ลด @2 เพิ่ม @3 · อาหารพอ @4 จาก @5 ชุมชน', cut.length + up.length, cut.length, up.length, ok.length, R.length))}`
     + ` · ${esc(tf('ประชากรทั้งแผนที่ @1 → @2 คน', socN(out.map0), socN(out.map1)))}</div>`;
   if (out.tierLet) h += `<div class="tr w">${esc('ระดับประชากรทั้งแผนที่เปลี่ยนเป็นกำหนดเอง เมืองอื่นจึงคงจำนวนคนเดิม')}</div>`;
-  const rows = R.filter(x => x.to !== x.from || x.why !== 'ok').sort((a, b) => (a.why === 'ok') - (b.why === 'ok') || b.from - a.from).slice(0, 30);
+  const rows = R.filter(x => x.to !== x.from || x.why !== 'ok').sort((a, b) => (a.to === a.from) - (b.to === b.from) || (a.why === 'ok') - (b.why === 'ok') || b.from - a.from).slice(0, 30);   // the towns that changed first
   if (rows.length) h += `<table class="cttab fittab"><thead><tr><th>${esc('ชุมชน')}</th><th class="n">${esc('คน')}</th><th class="n">${esc('อาหารที่ได้')}</th><th class="n">${esc('ความเป็นอยู่')}</th><th>${esc('ผล')}</th></tr></thead><tbody>`
     + rows.map(x => { const c = visibleCities().find(v => v.id === x.id); return `<tr><td><button type="button" class="lnk" data-cgo="${esc(x.id)}">${esc(c ? c.name : x.id)}</button></td><td class="n">${socN(x.from)}${x.to !== x.from ? ' → ' + socN(x.to) : ''}</td><td class="n">${fitPct(x.cov0)} → ${fitPct(x.cov)}</td><td class="n">${x.well0 == null ? '-' : Math.round(x.well0)} → ${x.well == null ? '-' : Math.round(x.well)}</td><td>${esc(FIT_WHY[x.why] || '')}${x.pull ? ' ' + esc(tf('เพราะ@1', x.pull)) : ''}${x.grew ? ' <small>' + esc('(เพิ่มคน)') + '</small>' : ''}</td></tr>`; }).join('') + '</tbody></table>';
   return h;
