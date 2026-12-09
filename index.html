@@ -431,6 +431,13 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .cttab tr.on td { background: rgba(200, 162, 74, .12); }
 .mfhit { animation: mfhit 1.5s ease-out; border-radius: 4px; }
 @keyframes mfhit { 0%, 40% { background: rgba(200, 162, 74, .45); } 100% { background: transparent; } }
+/* v0.50.0: fitting people to what a community can feed (29zzu) */
+.ctfit { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgba(200, 162, 74, .06); font-size: .86rem; }
+.ctfit .btns { margin: 6px 0 0; display: flex; gap: 6px; }
+.ctfit .fittab { margin-top: 6px; }
+.fitgrow { display: inline-flex; align-items: center; gap: 4px; font-size: .84rem; }
+.fitnote { font-size: .84rem; gap: 6px; flex-wrap: wrap; }
+.fitnote .btn { margin-left: 4px; }
 
 /* ---------- Bazaar Worldmaker: the menu, the library and the room, in the map's own ink and brass ---------- */
 :root { --good: #7cc47f; --warn: #e2748a; --panel2: #262a33; }
@@ -1439,19 +1446,19 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.49.0"></script>
+<script src="firebase-config.js?v=0.50.0"></script>
 <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\.mp3(\?|$)/.test(u); })) }); }; sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>
-<script src="engine/gen.js?v=0.49.0"></script>
-<script src="engine/store.js?v=0.49.0"></script>
-<script src="engine/backup.js?v=0.49.0"></script>
-<script src="engine/net.js?v=0.49.0"></script>
-<script src="engine/fire.js?v=0.49.0"></script>
-<script src="engine/defaults.js?v=0.49.0"></script>
-<script src="engine/runtime.js?v=0.49.0"></script>
-<script src="engine/shell.js?v=0.49.0"></script>
-<script src="engine/hub.js?v=0.49.0"></script>
-<script src="engine/policy.js?v=0.49.0"></script>
-<script src="engine/tutor-lines.js?v=0.49.0"></script>
-<script src="engine/tutor.js?v=0.49.0"></script>
+<script src="engine/gen.js?v=0.50.0"></script>
+<script src="engine/store.js?v=0.50.0"></script>
+<script src="engine/backup.js?v=0.50.0"></script>
+<script src="engine/net.js?v=0.50.0"></script>
+<script src="engine/fire.js?v=0.50.0"></script>
+<script src="engine/defaults.js?v=0.50.0"></script>
+<script src="engine/runtime.js?v=0.50.0"></script>
+<script src="engine/shell.js?v=0.50.0"></script>
+<script src="engine/hub.js?v=0.50.0"></script>
+<script src="engine/policy.js?v=0.50.0"></script>
+<script src="engine/tutor-lines.js?v=0.50.0"></script>
+<script src="engine/tutor.js?v=0.50.0"></script>
 </body>
 </html>

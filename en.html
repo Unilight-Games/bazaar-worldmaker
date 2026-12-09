@@ -431,6 +431,13 @@ svg.ico { width: 1.1em; height: 1.1em; vertical-align: -0.2em; fill: currentColo
 .cttab tr.on td { background: rgba(200, 162, 74, .12); }
 .mfhit { animation: mfhit 1.5s ease-out; border-radius: 4px; }
 @keyframes mfhit { 0%, 40% { background: rgba(200, 162, 74, .45); } 100% { background: transparent; } }
+/* v0.50.0: fitting people to what a community can feed (29zzu) */
+.ctfit { margin: 0 0 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: rgba(200, 162, 74, .06); font-size: .86rem; }
+.ctfit .btns { margin: 6px 0 0; display: flex; gap: 6px; }
+.ctfit .fittab { margin-top: 6px; }
+.fitgrow { display: inline-flex; align-items: center; gap: 4px; font-size: .84rem; }
+.fitnote { font-size: .84rem; gap: 6px; flex-wrap: wrap; }
+.fitnote .btn { margin-left: 4px; }
 
 /* ---------- Bazaar Worldmaker: the menu, the library and the room, in the map's own ink and brass ---------- */
 :root { --good: #7cc47f; --warn: #e2748a; --panel2: #262a33; }
@@ -1406,7 +1413,7 @@ b.warn { color: var(--warn); font-weight: 600; }
       <div class="layers" id="layers" hidden></div>
       <div class="layers nsize" id="nsize" hidden></div>
       <div class="mfind" id="mfindBox" hidden><input type="search" id="mfind" placeholder="Search the map" title="Find a community, state, unit of rule, organisation, region, place name, people, dish, or a word in the notes (/ or Ctrl+K)" autocomplete="off" spellcheck="false" aria-controls="mfindList"><div class="mfindlist" id="mfindList" role="listbox" hidden></div></div>
-      <div class="zoom"><button type="button" id="mfindBtn" title="ค้นหาบนแผนที่ (/ หรือ Ctrl+K)" aria-label="Search the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button type="button" id="mtable" title="Every community on the map: sort, filter, edit many at once, and export or import CSV" aria-label="Every community on the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8h14M3 12.3h14M8 8v8.5" stroke="currentColor" stroke-width="1.6"/></svg></button><span class="zgap"></span><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Show the whole continent" aria-label="Show the whole continent">⤢</button></div>
+      <div class="zoom"><button type="button" id="mfindBtn" title="Search the map (/ or Ctrl+K)" aria-label="Search the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12.6 12.6 17 17" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button><button type="button" id="mtable" title="Every community on the map: sort, filter, edit many at once, and export or import CSV" aria-label="Every community on the map"><svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><rect x="3" y="3.5" width="14" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8h14M3 12.3h14M8 8v8.5" stroke="currentColor" stroke-width="1.6"/></svg></button><span class="zgap"></span><button id="zin" title="Zoom in" aria-label="Zoom in">+</button><button id="zout" title="Zoom out" aria-label="Zoom out">−</button><button id="zfit" title="Show the whole continent" aria-label="Show the whole continent">⤢</button></div>
       <div id="scalebar"><span></span><i></i></div>
       <div class="tip" id="tip"></div>
       <div class="toast" id="toast" aria-live="polite"></div>
@@ -1439,19 +1446,19 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.49.0"></script>
+<script src="firebase-config.js?v=0.50.0"></script>
 <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\.mp3(\?|$)/.test(u); })) }); }; sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>
-<script src="engine-en/gen.js?v=0.49.0"></script>
-<script src="engine-en/store.js?v=0.49.0"></script>
-<script src="engine-en/backup.js?v=0.49.0"></script>
-<script src="engine-en/net.js?v=0.49.0"></script>
-<script src="engine-en/fire.js?v=0.49.0"></script>
-<script src="engine-en/defaults.js?v=0.49.0"></script>
-<script src="engine-en/runtime.js?v=0.49.0"></script>
-<script src="engine-en/shell.js?v=0.49.0"></script>
-<script src="engine-en/hub.js?v=0.49.0"></script>
-<script src="engine-en/policy.js?v=0.49.0"></script>
-<script src="engine-en/tutor-lines.js?v=0.49.0"></script>
-<script src="engine-en/tutor.js?v=0.49.0"></script>
+<script src="engine-en/gen.js?v=0.50.0"></script>
+<script src="engine-en/store.js?v=0.50.0"></script>
+<script src="engine-en/backup.js?v=0.50.0"></script>
+<script src="engine-en/net.js?v=0.50.0"></script>
+<script src="engine-en/fire.js?v=0.50.0"></script>
+<script src="engine-en/defaults.js?v=0.50.0"></script>
+<script src="engine-en/runtime.js?v=0.50.0"></script>
+<script src="engine-en/shell.js?v=0.50.0"></script>
+<script src="engine-en/hub.js?v=0.50.0"></script>
+<script src="engine-en/policy.js?v=0.50.0"></script>
+<script src="engine-en/tutor-lines.js?v=0.50.0"></script>
+<script src="engine-en/tutor.js?v=0.50.0"></script>
 </body>
 </html>
