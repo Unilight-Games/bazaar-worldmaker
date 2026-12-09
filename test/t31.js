@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   await p.goto('http://localhost:8765/index.html'); await p.waitForSelector('.mapcard[data-id="gresland"]', { timeout: 60000 }); await p.click('.mapcard[data-id="gresland"] [data-act="open"]');
   await p.waitForFunction(() => MME.shell.cur && MME.shell.cur.rt && MME.shell.cur.rt.state().editable && MME.shell.cur.rt.state().econ, null, { timeout: 90000 });
   const settle = async () => { for (let n = 0, last = -1; n < 40; n++) { await p.waitForTimeout(2200); const v = await p.evaluate(() => { const e = MME.shell.cur.rt.test.econ(); return e ? e.ver : -1; }); if (v === last && v >= 0) return; last = v; } };
-  const read = () => p.evaluate(() => { const x = MME.shell.cur.rt.test, L = x.land(), e = x.eco(), g = x.gdp(), ec = x.econ(), ppl = g.reduce((a, r) => a + r.people, 0); return { total: L.total, unit: e.unit, tier: e.tier, crop: L.crop, tot: L.tot, short: L.short, ppl, pc: g.reduce((a, r) => a + r.inc, 0) / ppl, vol: ec.goods, flows: ec.gflows, rows: L.rows }; });
+  const read = () => p.evaluate(() => { const x = MME.shell.cur.rt.test, L = x.land(), e = x.eco(), g = x.gdp(), ec = x.econ(), ppl = g.reduce((a, r) => a + r.people, 0); return { total: L.total, unit: e.unit, tier: e.tier, crop: L.crop, tot: L.tot, short: L.short, ppl, pc: g.reduce((a, r) => a + r.inc, 0) / ppl, vol: ec.goods, flows: ec.gflows, rows: L.rows, food: x.flowsOf().filter(f => f.cat === 'grain' || f.cat === 'protein').reduce((a, f) => a + f.amt, 0), broke: (x.buy() || []).filter(r => r.spent >= 0.98 * r.have).length }; });
   await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.noSlave = 1; x.ecoSet(e); }); await settle();   // slaves thin out as cities grow (t32): kept out of this comparison
   const base = await read();
   await p.click('#modes button[data-mode="econ"]'); await p.click('#ecoTab button[data-t="gdp"]'); await p.waitForSelector('#ecobody select[data-f="tier"]');
@@ -20,7 +20,10 @@ const { chromium } = require('playwright');
   const xs = await typed('3 หมื่น'), m = await pick('low'), mid = await pick('mid'), h = await pick('high'), xl = await typed('2 หมื่นล้าน');
   const near = (a, b) => Math.abs(a - b) / b < 0.01;
   ok('each level sets how many people the whole map holds', near(xs.ppl, 3e4) && near(m.ppl, 3e6) && near(mid.ppl, 3e8) && near(h.ppl, 2e9) && near(xl.ppl, 2e10) && xs.tier === 'own' && m.tier === 'low' && mid.tier === 'mid' && h.tier === 'high', [xs, m, mid, h, xl].map(r => Math.round(r.ppl)).join(' '));
-  ok('a crowded world trades more goods: food for cities short of land, and the wares of cheap hands (v0.13.0)', h.vol > m.vol * 1.05, `${m.vol.toFixed(1)} loads at three million, ${h.vol.toFixed(1)} at two billion`);
+  // v0.50.0: since v0.32.0 a town buys only what it can pay for. At two billion people the towns short of land spend their money
+  // on food (on Gresland about 80 of 183 run out, against about 40 at three million), so food trade rises by about a third while
+  // cloth, fuel and salt fall, and the goods moved in all come out about the same or less. The check reads the food.
+  ok('a crowded world trades more food: cities short of land buy it (v0.13.0)', h.food > m.food * 1.1, `food ${m.food.toFixed(1)} loads at three million, ${h.food.toFixed(1)} at two billion; all goods ${m.vol.toFixed(1)} and ${h.vol.toFixed(1)}; towns out of money ${m.broke} and ${h.broke}`);
   const sum = r => r.tot.farm + r.tot.cleared + r.tot.logged + r.tot.mine;
   ok('few people leave the land as it is; billions plough it, clear forest and mine the mountains', sum(xs) === 0 && sum(m) < 30 && sum(mid) > sum(m) && sum(mid) < sum(h) && h.tot.farm > 500 && h.tot.cleared > 100 && h.tot.mine > 10, `low ${sum(m)} mid ${sum(mid)} high ${JSON.stringify(h.tot)}`);
   ok('a larger city takes more land than a smaller one', (() => { const r = [...h.rows].sort((a, b) => b.people - a.people); return r[0].need > r[r.length - 1].need * 3; })());

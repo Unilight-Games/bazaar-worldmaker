@@ -39,7 +39,12 @@ const URL = 'http://localhost:8765/index.html';
   const cross = async () => (await T(() => MME.shell.cur.rt.test.flowsOf())).filter(f => (stOf[f.a] === 'A' && stOf[f.b] === 'B') || (stOf[f.a] === 'B' && stOf[f.b] === 'A'));
   const viaAnar = (await cross()).filter(f => f.broker >= 0).length;
   ok('a land without a state trades more freely than the same land under a mercantile state', anar.val > merc.val, `value moved ${merc.val.toFixed(1)} -> ${anar.val.toFixed(1)}`);
-  ok('and its markets sell on between two rivals', viaAnar > 0, viaAnar + ' flows between the rivals through a market there');
+  // v0.50.0: on Gresland the rivals' trade is a flow or none (the land without a state lies east of both), and since v0.48.0 the
+  // working starts from what the last one left, so whether that one flow is there depends on the edits before. What must hold is
+  // the way: rivals trade only through a market of the land between, and every flow between them that there is goes so
+  const pairs = await T(st => { const cs = MME.shell.cur.rt.test.cities(); const A = cs.filter(c => st[c.id] === 'A').slice(0, 4), B = cs.filter(c => st[c.id] === 'B').slice(0, 4); return A.flatMap(a => B.map(b => MME.shell.cur.rt.test.wayOf(a.id, b.id))); }, stOf);
+  const crossF = await cross();
+  ok('and its markets sell on between two rivals', pairs.length > 0 && pairs.every(w => w && w.broker && stOf[w.broker] === 'C') && crossF.every(f => f.broker >= 0), `${pairs.filter(w => w && w.broker && stOf[w.broker] === 'C').length} of ${pairs.length} ways between the rivals go through a market there; ${viaAnar} of ${crossF.length} flows between them this year`);
   ok('the form of such a land offers no friends or enemies', await p.evaluate(async () => { document.querySelector('#ecoTab button[data-t="states"]').click(); await new Promise(r => setTimeout(r, 200)); const f = document.querySelector('#ecobody .eform[data-s="C"]'); return !!f && !f.querySelector('select[data-f="srel"]') && /อนาธิปไตย/.test(f.textContent) && !document.querySelector('#ecobody .eform[data-s="A"] select[data-f="srel"][data-o="C"]'); }));
   // a state's balance of trade: a click inside its borders in the trade view
   await p.click('#modes button[data-mode="trade"]'); await p.waitForTimeout(400);

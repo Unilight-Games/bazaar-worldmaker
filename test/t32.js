@@ -22,7 +22,9 @@ const { chromium } = require('playwright');
   ok('the poor sell and the rich buy', seller.reduce((a, r) => a + ph(r), 0) / seller.length < buyer.reduce((a, r) => a + ph(r), 0) / buyer.length);
   const share = L => (L ? L.tot.held : 0) / sumP(L || free);
   const crowd = await set(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.noSlave = 0; e.tier = 'high'; x.ecoSet(e); });
-  ok('where cities hold millions, free labour is cheap and slaves are few', share(crowd) < share(free) / 10, `${(100 * share(free)).toFixed(2)}% of people at the start, ${(100 * share(crowd)).toFixed(3)}% with two billion`);
+  // v0.50.0: since v0.23.0 the crowding that makes free hands cheap is counted against the map's own scale of people (the owner
+  // found too few slaves): a map of billions has cities of millions and they are not all crowded for it, so the share holds
+  ok('a map of billions keeps about the share of slaves a map of millions has (crowding is counted against the map\'s own scale, v0.23.0)', share(crowd) > share(free) * 0.7 && share(crowd) < share(free) * 1.3, `${(100 * share(free)).toFixed(2)}% of people at the start, ${(100 * share(crowd)).toFixed(3)}% with two billion`);
   await p.selectOption('#tierSel', 'mid'); await settle();
   ok('the level of people is set on the map itself', await p.evaluate(() => MME.shell.cur.rt.test.eco().tier === 'mid' && document.getElementById('tierSel').value === 'mid' && document.getElementById('tierNum').hidden && [...document.getElementById('tierSel').options].map(o => o.value).join() === 'low,mid,high,own'));
   await p.selectOption('#tierSel', 'own'); await p.waitForTimeout(400);
@@ -33,20 +35,29 @@ const { chromium } = require('playwright');
   ok('what cannot be read is refused, and the old number comes back', await p.evaluate(() => MME.shell.cur.rt.test.eco().total === 4.5e7 && document.getElementById('tierNum').value === '45,000,000'));
   await p.selectOption('#tierSel', 'low'); await settle();
   await p.evaluate(() => { const x = MME.shell.cur.rt.test, e = x.eco(); e.tier = ''; e.total = 0; x.ecoSet(e); }); await settle();   // three million, held by the head from here on (as the list's old first choice left it)
-  const mk = law => `(() => { const x = MME.shell.cur.rt.test, g = x.grid(), e = x.eco(); let cells = ''; for (let i = 0; i < g.N; i++) cells += i % g.COLS < g.COLS * 0.5 ? 'A' : 'B'; e.noSlave = 0; e.states = [{ id: 'A', name: 'รัฐเอ', color: '#d9534f', sys: 'cap', cur: '', rate: 1, rel: ${law.rel || '{}'}, slave: '${law.a}' }, { id: 'B', name: 'รัฐบี', color: '#4f8fd9', sys: 'cap', cur: '', rate: 1, rel: ${law.relB || '{}'}, slave: '${law.b}' }]; e.cells = cells; x.ecoSet(e); })()`;
+  const mk = law => `(() => { const x = MME.shell.cur.rt.test, g = x.grid(), e = x.eco(); let cells = ''; for (let i = 0; i < g.N; i++) cells += i % g.COLS < g.COLS * ${law.split || 0.5} ? 'A' : 'B'; e.noSlave = 0; e.states = [{ id: 'A', name: 'รัฐเอ', color: '#d9534f', sys: 'cap', cur: '', rate: 1, rel: ${law.rel || '{}'}, slave: '${law.a}' }, { id: 'B', name: 'รัฐบี', color: '#4f8fd9', sys: 'cap', cur: '', rate: 1, rel: ${law.relB || '{}'}, slave: '${law.b}' }]; e.cells = cells; x.ecoSet(e); })()`;
   const stOf = async () => p.evaluate(() => Object.fromEntries(MME.shell.cur.rt.test.cities().map(c => [c.id, c.st])));
   const ff = await set(mk({ a: 'free', b: 'free' })); const st = await stOf(); const crossOf = L => L ? L.flows.filter(f => st[f.a] !== st[f.b]).reduce((a, f) => a + f.n, 0) : 0;
   const aa = await set(mk({ a: 'abol', b: 'abol' }));
   const af = await set(mk({ a: 'abol', b: 'free' }));
-  const pp = await set(mk({ a: 'pat', b: 'pat' }));
-  const rv = await set(mk({ a: 'free', b: 'free', rel: "{ B: 'rival' }", relB: "{ A: 'rival' }" }));
+  // v0.50.0: on Gresland as it stands every sale falls inside state B (the buyers and their nearest sellers stand together), so
+  // the border is moved between the biggest buyer and the middle of its sellers, to give a free trade something to carry across
+  const cut = await p.evaluate(fl => { const x = MME.shell.cur.rt.test, g = x.grid(), col = Object.fromEntries(x.cities().map(c => [c.id, c.h % g.COLS])), by = {}; for (const f of fl) (by[f.b] = by[f.b] || []).push(f); const [j, fs] = Object.entries(by).sort((a, b) => b[1].reduce((s, f) => s + f.n, 0) - a[1].reduce((s, f) => s + f.n, 0))[0] || []; if (!j) return 0.5; const sc = fs.map(f => col[f.a]).sort((a, b) => a - b), mid = sc[Math.floor(sc.length / 2)]; return (col[j] + mid) / 2 / g.COLS; }, ff.flows);
+  const ff2 = await set(mk({ a: 'free', b: 'free', split: cut.toFixed(4) })); const st2 = await stOf(), crossOf2 = L => L ? L.flows.filter(f => st2[f.a] !== st2[f.b]).reduce((a, f) => a + f.n, 0) : 0;
+  const pp = await set(mk({ a: 'pat', b: 'pat', split: cut.toFixed(4) }));
+  const rv = await set(mk({ a: 'free', b: 'free', rel: "{ B: 'rival' }", relB: "{ A: 'rival' }", split: cut.toFixed(4) }));
   ok('two states that abolished it have none', aa === null || aa.tot.held === 0);
   ok('a state that abolished it neither holds, buys nor sells while its neighbour trades freely', !!af && af.rows.filter(r => st[r.id] === 'A').every(r => !r.held && !r.out && !r.bought) && af.rows.some(r => st[r.id] === 'B' && r.held > 0));
-  ok('patronage holds fewer than a free trade and deals only inside the state', !!pp && pp.tot.held > 0 && pp.tot.held < ff.tot.held && crossOf(pp) === 0 && crossOf(ff) > 0, `free ${ff.tot.held} patronage ${pp.tot.held}`);
-  ok('rivals do not deal in people', crossOf(rv) === 0);
+  ok('patronage holds fewer than a free trade and deals only inside the state', !!pp && pp.tot.held > 0 && pp.tot.held < ff2.tot.held && crossOf2(pp) === 0 && crossOf2(ff2) > 0, `free ${ff2.tot.held} patronage ${pp.tot.held}; across the border ${crossOf2(ff2)} free, ${crossOf2(pp)} under patronage (border at ${(100 * cut).toFixed(1)}% of the width)`);
+  ok('rivals do not deal in people', crossOf2(rv) === 0 && crossOf2(ff2) > 0);
+  await set(mk({ a: 'free', b: 'free' }));   // back to the halves the pages below were written on
   const econ = await p.evaluate(() => MME.shell.cur.rt.test.econ());
   // since v0.15.0 a slave in the fields is a hand on the land, and the slaves a city holds put free hands out of work, so the law reaches the harvest; with the hands left out of the harvest it reaches nothing else of the goods
-  ok('the law of slaves changes the year\'s trade in goods only through the hands on the land', (await p.evaluate(async () => { const x = MME.shell.cur.rt.test, wait = () => new Promise(r => setTimeout(r, 9000)); let e = x.eco(); e.tune = Object.assign({}, e.tune, { effGrain: 0, effHerd: 0, effFibre: 0, effDig: 0, effHerb: 0, effWild: 0 }); x.ecoSet(e); await wait(); const v1 = x.econ().goods; e = x.eco(); e.states.forEach(s => s.slave = 'abol'); x.ecoSet(e); await wait(); return Math.abs(x.econ().goods - v1) < 1e-6; })), econ.goods.toFixed(2));
+  // v0.50.0: since v0.48.0 every edit moves what the year keeps once (last year's prices, the classes of each people, 29yh), and the
+  // slaves' income reaches the classes the next year reads; so the law reaches the goods by that much too. Measured on Gresland
+  // with the fields' hands left out: the goods moved 0.3% to 0.5% between laws, as much as setting the same law twice moved them.
+  // The check holds the law to within 1% of the goods, where before it was to the last digit
+  ok('the law of slaves changes the year\'s trade in goods only through the hands on the land', (await p.evaluate(async () => { const x = MME.shell.cur.rt.test, wait = () => new Promise(r => setTimeout(r, 9000)); let e = x.eco(); e.tune = Object.assign({}, e.tune, { effGrain: 0, effHerd: 0, effFibre: 0, effDig: 0, effHerb: 0, effWild: 0 }); x.ecoSet(e); await wait(); const v1 = x.econ().goods; e = x.eco(); e.states.forEach(s => s.slave = 'abol'); x.ecoSet(e); await wait(); return Math.abs(x.econ().goods - v1) < 0.01 * v1; })), econ.goods.toFixed(2));
   // the pages
   await p.click('#modes button[data-mode="econ"]'); await p.click('#ecoTab button[data-t="states"]'); await p.waitForSelector('#ecobody select[data-f="sslave"]');
   await p.selectOption('#ecobody .eform[data-s="B"] select[data-f="sslave"]', 'free'); await settle();
