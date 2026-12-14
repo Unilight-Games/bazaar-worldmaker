@@ -45,11 +45,17 @@ def _swallowed(path):
             elif ch == '/' and line[i + 1] == '/': break
             i += 1
     return bad
-_bad = [b for f in order for b in _swallowed(os.path.join(SRC, 'runtime', f))] + [b for f in ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'shell.js', 'hub.js', 'policy.js', 'tutor.js'] for b in _swallowed(os.path.join(SRC, f))]
+_bad = [b for f in order for b in _swallowed(os.path.join(SRC, 'runtime', f))] + [b for f in ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'patches.js', 'shell.js', 'hub.js', 'policy.js', 'tutor.js'] for b in _swallowed(os.path.join(SRC, f))]
 assert not _bad, 'a // comment swallows code on: ' + ', '.join(_bad)
 
+# v0.52.0: a release carries its patch notes. The newest entry of src/patches.js must be the version in src/shell.js, so a
+# release that forgot its notes does not build.
+_ver = re.search(r"MME\.VERSION = '([0-9.]+)'", rd(os.path.join(SRC, 'shell.js'))).group(1)
+_pv = re.search(r"\{ v: '([0-9.]+)'", rd(os.path.join(SRC, 'patches.js')))
+assert _pv and _pv.group(1) == _ver, 'the newest patch note is v%s and the release is v%s: write the notes of this release at the top of src/patches.js' % (_pv and _pv.group(1), _ver)
+
 # ---------------------------------------------------------------- files
-ENGINE = ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'shell.js', 'hub.js', 'policy.js', 'tutor-lines.js', 'tutor.js']
+ENGINE = ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'patches.js', 'shell.js', 'hub.js', 'policy.js', 'tutor-lines.js', 'tutor.js']
 wr('engine/runtime.js', runtime)
 for f in ENGINE:
     shutil.copy(os.path.join(SRC, f), os.path.join(DIST, 'engine', f))
@@ -74,7 +80,7 @@ BG = sorted(os.listdir(os.path.join(ROOT, 'assets', 'bg')))
 for f in BG:
     shutil.copy(os.path.join(ROOT, 'assets', 'bg', f), os.path.join(DIST, 'assets', 'bg', f))
 
-SCRIPTS = ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'runtime.js', 'shell.js', 'hub.js', 'policy.js', 'tutor-lines.js', 'tutor.js']
+SCRIPTS = ['gen.js', 'store.js', 'backup.js', 'net.js', 'fire.js', 'defaults.js', 'runtime.js', 'patches.js', 'shell.js', 'hub.js', 'policy.js', 'tutor-lines.js', 'tutor.js']
 
 # ---------------------------------------------------------------- the English build (v0.22.0)
 # The sources stay Thai; tools/i18n.js writes an English twin of every built script and of the page's markup through

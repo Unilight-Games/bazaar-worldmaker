@@ -3,9 +3,12 @@
   <div class="brand">
     <h1><small>Kirana Worldbuilding Tools</small>Bazaar Worldmaker<em>ตลาดขายโลก</em></h1>
     <p>สร้างแผนที่ช่องหกเหลี่ยม ระบายภูมิประเทศ วางแม่น้ำ เมือง ถนน และเส้นทางการค้า แล้วชวนเพื่อนเข้ามาแก้แผนที่ผืนเดียวกันพร้อมกัน</p>
-    <button type="button" class="btn sharebtn" id="shareBtn">แชร์ Bazaar Worldmaker</button>
-    <button type="button" class="btn sharebtn" id="policyBtn">นโยบายการใช้งาน</button>
-    <button type="button" class="btn sharebtn" id="langBtn" hidden>English</button>
+    <div class="brandbtns">
+      <button type="button" class="btn sharebtn" id="shareBtn">แชร์ Bazaar Worldmaker</button>
+      <button type="button" class="btn sharebtn patchbtn" id="patchBtn" data-patches="">บันทึกแพทช์</button>
+      <button type="button" class="btn sharebtn" id="policyBtn">นโยบายการใช้งาน</button>
+      <button type="button" class="btn sharebtn" id="langBtn" hidden>English</button>
+    </div>
   </div>
   <nav class="gamebar" id="gameBar" aria-label="เมนูหลัก">
     <button type="button" class="gbtn main" id="gContinue" hidden><span class="gk">เล่นต่อ</span><small id="gContinueName"></small></button>
@@ -157,4 +160,4 @@
 </div>
 <div id="mtoast" role="status" hidden></div>
 <div class="uisize fixed"><span>ขนาดตัวอักษร</span><div class="seg"><button type="button" data-ui="a">อัตโนมัติ</button><button type="button" data-ui="s">เล็ก</button><button type="button" data-ui="m">กลาง</button><button type="button" data-ui="l">ใหญ่</button></div></div>
-<div id="vtag"></div>
+<button type="button" id="vtag" data-patches="" title="บันทึกแพทช์"></button>
