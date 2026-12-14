@@ -11183,7 +11183,7 @@ const uaName = () => { const u = navigator.userAgent, os = /Mac OS X|Macintosh/.
   return [b + (v ? ' ' + v : ''), os].filter(Boolean).join(" on "); };
 function keysHelp(force) {
   keysEl.hidden = force === false ? true : !keysEl.hidden; if (keysEl.hidden) return;
-  keysEl.innerHTML = `<div class="mmhead"><h3>Shortcuts</h3><button type="button" class="btn" data-k="close">Close</button></div><dl>${KEYS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="note">Screen ${innerWidth}×${innerHeight} · font ${esc(getComputedStyle(document.documentElement).fontSize)} · ${esc(uaName())}</p>`;   // v0.19.2: what to tell the owner when the screen looks wrong
+  keysEl.innerHTML = `<div class="mmhead"><h3>Shortcuts</h3><button type="button" class="btn" data-k="close">Close</button></div><dl>${KEYS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="note">Screen ${innerWidth}×${innerHeight} · font ${esc(getComputedStyle(document.documentElement).fontSize)} · ${esc(uaName())}</p><p class="note"><button type="button" class="vlink" data-patches="">Patch notes v${esc(MME.VERSION || '')}</button></p>`;   // v0.19.2: what to tell the owner when the screen looks wrong
   keysEl.style.right = (padR() + 56) + 'px'; keysEl.style.top = (uiTop() + 8) + 'px';
 }
 keysEl.addEventListener('click', e => { if (e.target.closest('[data-k="close"]')) keysHelp(false); });

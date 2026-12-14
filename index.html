@@ -1077,6 +1077,37 @@ b.warn { color: var(--warn); font-weight: 600; }
 /* v0.23.1: the government's paint row: its units wrap, and a long list scrolls inside the row */
 #admPaintRow { flex-wrap: wrap; }
 #admPaintRow .admpu { flex-wrap: wrap; max-height: 5.6em; overflow: auto; max-width: 100%; }
+/* v0.52.0: the patch notes (src/patches.js). The version tag and the foot of the side panel open them; a dot marks unread releases */
+#vtag { pointer-events: auto; cursor: pointer; font-family: inherit; line-height: 1.5; }
+#vtag:hover, #vtag:focus-visible { color: var(--text); border-color: #6b5a34; }
+.vlink { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted rgba(167, 161, 144, .55); text-underline-offset: 3px; }
+.vlink:hover, .vlink:focus-visible { color: var(--brass); }
+.pfresh [data-patches]::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); margin-left: 6px; vertical-align: 1px; box-shadow: 0 0 0 2px rgba(226, 116, 138, .25); }
+.patchveil { z-index: 120; }
+.patchsheet { width: min(780px, 96vw); max-height: 90vh; display: flex; flex-direction: column; }
+.patchtop { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.patchtop h2 { margin: 0; flex: 1 1 auto; }
+.patchtop input { flex: 0 1 240px; min-width: 150px; background: var(--ink); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font: inherit; font-size: .9rem; }
+.patchsub { color: var(--muted); font-size: .8rem; margin: 6px 0 8px; font-variant-numeric: tabular-nums; }
+.patchbody { overflow: auto; flex: 1; min-height: 120px; padding: 0 6px 4px 2px; outline: none; border-top: 1px solid var(--line); }
+.patchbody details.pv { border-bottom: 1px solid var(--line); padding: 6px 2px; }
+.patchbody summary { cursor: pointer; display: flex; align-items: baseline; gap: 10px; list-style: none; padding: 2px 0; }
+.patchbody summary::-webkit-details-marker { display: none; }
+.patchbody summary::before { content: '▸'; color: var(--muted); font-size: .75rem; width: .8em; flex: none; }
+.patchbody details[open] > summary::before { content: '▾'; }
+.patchbody summary b { color: var(--brass); font-variant-numeric: tabular-nums; flex: none; min-width: 4.6em; }
+.patchbody summary .pt { flex: 1 1 auto; }
+.punread { font-style: normal; font-size: .7rem; color: #1a1508; background: var(--warn); border-radius: 99px; padding: 0 7px; flex: none; }
+.patchbody ul { margin: 4px 0 4px 1.7em; padding: 0; list-style: none; }
+.patchbody li { line-height: 1.6; font-size: .9rem; margin: 3px 0; display: grid; grid-template-columns: 4.4rem minmax(0, 1fr); column-gap: .55rem; align-items: baseline; }
+.patchbody li[hidden] { display: none; }
+.pk { display: block; box-sizing: border-box; width: 100%; text-align: center; white-space: nowrap; font-style: normal; font-size: .7rem; border-radius: 4px; padding: 0 5px; vertical-align: 1px; border: 1px solid; }
+.pk.n { color: var(--good); border-color: rgba(124, 196, 127, .45); }
+.pk.c { color: #8fb8e8; border-color: rgba(143, 184, 232, .45); }
+.pk.f { color: var(--brass); border-color: rgba(207, 169, 94, .45); }
+/* v0.52.0: the buttons at the top of the menu (share, patch notes, terms, language) keep together at the right */
+.brandbtns { margin-left: auto; align-self: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.brandbtns .sharebtn { margin-left: 0; align-self: auto; }
 </style>
 </head>
 <body>
@@ -1085,9 +1116,12 @@ b.warn { color: var(--warn); font-weight: 600; }
   <div class="brand">
     <h1><small>Kirana Worldbuilding Tools</small>Bazaar Worldmaker<em>ตลาดขายโลก</em></h1>
     <p>สร้างแผนที่ช่องหกเหลี่ยม ระบายภูมิประเทศ วางแม่น้ำ เมือง ถนน และเส้นทางการค้า แล้วชวนเพื่อนเข้ามาแก้แผนที่ผืนเดียวกันพร้อมกัน</p>
-    <button type="button" class="btn sharebtn" id="shareBtn">แชร์ Bazaar Worldmaker</button>
-    <button type="button" class="btn sharebtn" id="policyBtn">นโยบายการใช้งาน</button>
-    <button type="button" class="btn sharebtn" id="langBtn" hidden>English</button>
+    <div class="brandbtns">
+      <button type="button" class="btn sharebtn" id="shareBtn">แชร์ Bazaar Worldmaker</button>
+      <button type="button" class="btn sharebtn patchbtn" id="patchBtn" data-patches="">บันทึกแพทช์</button>
+      <button type="button" class="btn sharebtn" id="policyBtn">นโยบายการใช้งาน</button>
+      <button type="button" class="btn sharebtn" id="langBtn" hidden>English</button>
+    </div>
   </div>
   <nav class="gamebar" id="gameBar" aria-label="เมนูหลัก">
     <button type="button" class="gbtn main" id="gContinue" hidden><span class="gk">เล่นต่อ</span><small id="gContinueName"></small></button>
@@ -1239,7 +1273,7 @@ b.warn { color: var(--warn); font-weight: 600; }
 </div>
 <div id="mtoast" role="status" hidden></div>
 <div class="uisize fixed"><span>ขนาดตัวอักษร</span><div class="seg"><button type="button" data-ui="a">อัตโนมัติ</button><button type="button" data-ui="s">เล็ก</button><button type="button" data-ui="m">กลาง</button><button type="button" data-ui="l">ใหญ่</button></div></div>
-<div id="vtag"></div>
+<button type="button" id="vtag" data-patches="" title="บันทึกแพทช์"></button>
 <template id="tpl-map">
 <header class="mapbar">
   <button type="button" class="btn" id="mmBack">← คลังแผนที่</button>
@@ -1446,19 +1480,20 @@ b.warn { color: var(--warn); font-weight: 600; }
 <section class="method"><div class="card" id="method"></div></section>
 </template>
 <script>window.MME_BUILD = "web"; window.MME_NO_GRESLAND = true;</script>
-<script src="firebase-config.js?v=0.51.0"></script>
+<script src="firebase-config.js?v=0.52.0"></script>
 <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) addEventListener("load", function () { var sw = navigator.serviceWorker, send = function () { if (!sw.controller) return; sw.controller.postMessage({ keep: [location.href.split("#")[0]].concat(performance.getEntriesByType("resource").map(function (r) { return r.name; }).filter(function (u) { return u.indexOf(location.origin) === 0 && !/\.mp3(\?|$)/.test(u); })) }); }; sw.addEventListener("controllerchange", send); sw.register("sw.js").then(function () { return sw.ready; }).then(send).catch(function () {}); });</script>
-<script src="engine/gen.js?v=0.51.0"></script>
-<script src="engine/store.js?v=0.51.0"></script>
-<script src="engine/backup.js?v=0.51.0"></script>
-<script src="engine/net.js?v=0.51.0"></script>
-<script src="engine/fire.js?v=0.51.0"></script>
-<script src="engine/defaults.js?v=0.51.0"></script>
-<script src="engine/runtime.js?v=0.51.0"></script>
-<script src="engine/shell.js?v=0.51.0"></script>
-<script src="engine/hub.js?v=0.51.0"></script>
-<script src="engine/policy.js?v=0.51.0"></script>
-<script src="engine/tutor-lines.js?v=0.51.0"></script>
-<script src="engine/tutor.js?v=0.51.0"></script>
+<script src="engine/gen.js?v=0.52.0"></script>
+<script src="engine/store.js?v=0.52.0"></script>
+<script src="engine/backup.js?v=0.52.0"></script>
+<script src="engine/net.js?v=0.52.0"></script>
+<script src="engine/fire.js?v=0.52.0"></script>
+<script src="engine/defaults.js?v=0.52.0"></script>
+<script src="engine/runtime.js?v=0.52.0"></script>
+<script src="engine/patches.js?v=0.52.0"></script>
+<script src="engine/shell.js?v=0.52.0"></script>
+<script src="engine/hub.js?v=0.52.0"></script>
+<script src="engine/policy.js?v=0.52.0"></script>
+<script src="engine/tutor-lines.js?v=0.52.0"></script>
+<script src="engine/tutor.js?v=0.52.0"></script>
 </body>
 </html>

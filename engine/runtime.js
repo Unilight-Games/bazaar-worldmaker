@@ -11183,7 +11183,7 @@ const uaName = () => { const u = navigator.userAgent, os = /Mac OS X|Macintosh/.
   return [b + (v ? ' ' + v : ''), os].filter(Boolean).join(' บน '); };
 function keysHelp(force) {
   keysEl.hidden = force === false ? true : !keysEl.hidden; if (keysEl.hidden) return;
-  keysEl.innerHTML = `<div class="mmhead"><h3>คีย์ลัด</h3><button type="button" class="btn" data-k="close">ปิด</button></div><dl>${KEYS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="note">หน้าจอ ${innerWidth}×${innerHeight} · ตัวอักษร ${esc(getComputedStyle(document.documentElement).fontSize)} · ${esc(uaName())}</p>`;   // v0.19.2: what to tell the owner when the screen looks wrong
+  keysEl.innerHTML = `<div class="mmhead"><h3>คีย์ลัด</h3><button type="button" class="btn" data-k="close">ปิด</button></div><dl>${KEYS.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><p class="note">หน้าจอ ${innerWidth}×${innerHeight} · ตัวอักษร ${esc(getComputedStyle(document.documentElement).fontSize)} · ${esc(uaName())}</p><p class="note"><button type="button" class="vlink" data-patches="">บันทึกแพทช์ v${esc(MME.VERSION || '')}</button></p>`;   // v0.19.2: what to tell the owner when the screen looks wrong
   keysEl.style.right = (padR() + 56) + 'px'; keysEl.style.top = (uiTop() + 8) + 'px';
 }
 keysEl.addEventListener('click', e => { if (e.target.closest('[data-k="close"]')) keysHelp(false); });
